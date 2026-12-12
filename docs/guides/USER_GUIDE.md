@@ -47,7 +47,7 @@ graph TB
         B1[Material-Erkennung<br/>16 Trägermedien]
         B2[Era-Klassifikation<br/>1900–2025]
         B3[Genre-Erkennung<br/>19 Profile]
-        B4[Defect-Scanner<br/>62 Defekttypen]
+        B4[Defect-Scanner<br/>65 Defekttypen]
         B5[Restorability-Score<br/>0–100]
     end
 
