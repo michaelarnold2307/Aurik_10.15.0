@@ -41,6 +41,7 @@ _GATE_B = (0, 2, 3, 1)  # Bias: gespeicherte Ordnung (i, c, f, o) → (i, f, g, 
 _lock = threading.Lock()
 _core = None
 _core_resolved = False
+_core_building = False
 
 
 def _first_consumer(graph, tensor_name: str):
@@ -159,7 +160,7 @@ def _build_core():
 
 def get_banquet_torch_core():
     """Lazy-Singleton: ROCm-Kern oder None (fail-closed, §V6 (copilot-instructions.md))."""
-    global _core, _core_resolved
+    global _core, _core_resolved, _core_building
     try:
         import torch  # pylint: disable=import-outside-toplevel
 
@@ -170,17 +171,30 @@ def get_banquet_torch_core():
     with _lock:
         if _core_resolved:
             return _core
-        _core_resolved = True
-        try:
-            if not torch.cuda.is_available() or force_cpu_requested():
-                logger.debug("§SOTA-ML-V5 BANQUET-torch-ROCm nicht verfügbar — ONNX-Pfad bleibt")
-                return None
-            _core = _build_core().to("cuda")
-            logger.info("§SOTA-ML-V5 BANQUET-Kern auf ROCm geladen (%s)", torch.cuda.get_device_name(0))
-            return _core
-        except Exception as exc:  # pylint: disable=broad-except
-            logger.warning("§SOTA-ML-V5 BANQUET-torch-Kern nicht ladbar: %s — ONNX-Pfad bleibt", exc)
+        if _core_building:
+            # Ein anderer Aufrufer führt bereits den (einzigen) Ladeversuch aus;
+            # dieser Aufruf fällt fail-closed auf den ONNX-Pfad zurück
+            # (§V6 (copilot-instructions.md)).
             return None
+        _core_building = True
+    # Zustands-Lock nur für die Auflösung — der teure Build (Gewichte, .to("cuda"))
+    # läuft außerhalb des Locks, damit parallele Reload-Aufrufer ihn nicht blockieren
+    # (CHANGELOG 10.14.1 „Session-Reload außerhalb des Zustands-Locks“).
+    try:
+        if not torch.cuda.is_available() or force_cpu_requested():
+            logger.debug("§SOTA-ML-V5 BANQUET-torch-ROCm nicht verfügbar — ONNX-Pfad bleibt")
+            return None
+        core_local = _build_core().to("cuda")
+        logger.info("§SOTA-ML-V5 BANQUET-Kern auf ROCm geladen (%s)", torch.cuda.get_device_name(0))
+    except Exception as exc:  # pylint: disable=broad-except
+        logger.warning("§SOTA-ML-V5 BANQUET-torch-Kern nicht ladbar: %s — ONNX-Pfad bleibt", exc)
+        core_local = None
+    finally:
+        with _lock:
+            _core = core_local
+            _core_resolved = True
+            _core_building = False
+    return _core
 
 
 def restore_banquet_torch(core, feat: np.ndarray) -> np.ndarray:

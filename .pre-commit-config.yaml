@@ -75,6 +75,13 @@ repos:
         pass_filenames: false
         files: (\.py$|(^|/)(requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|Pipfile(\.lock)?|setup\.cfg|package(-lock)?\.json)$|^\.pre-commit-config\.yaml$)
 
+      - id: aurik-ci-gate-parity
+        name: "CI-Parität der Gates (N2 — Ledger vs. Hooks vs. Workflows, fail-closed)"
+        entry: .venv_aurik/bin/python scripts/ci_gate_parity_check.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
   # ---------------------------------------------------------------------------
   # 2. Ruff — Schneller Linter + Formatter (ersetzt Black, isort, autoflake)
   # ---------------------------------------------------------------------------
