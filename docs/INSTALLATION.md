@@ -13,8 +13,8 @@ Umgebung, PyTorch (CPU/GPU), Python-Pakete, Modell-Prüfung und Launcher-Integra
 ### Schritt 1: Repository holen
 
 ```bash
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 ```
 
 ### Schritt 2: Komplett-Installation
@@ -83,8 +83,8 @@ paritätsverifizierte Torch-Pfade.
 ### Schritt 2: Aurik installieren
 
 ```bash
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 bash scripts/install_macos.sh
 ```
 
@@ -114,8 +114,8 @@ python3 Aurik10/main.py
 ### Schritt 3: Aurik installieren
 
 ```powershell
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 powershell -ExecutionPolicy Bypass -File scripts/install_windows.ps1
 ```
 
@@ -160,12 +160,12 @@ python3 scripts/detect_gpu_capabilities.py --json
 
 ```bash
 # Linux/macOS
-rm -rf Aurik_10.0.20
+rm -rf Aurik_10.15.0
 rm -rf ~/.aurik
 rm -f ~/.local/share/applications/aurik.desktop ~/.local/bin/aurik
 
 # Windows
-# Ordner Aurik_10.0.20 löschen
+# Ordner Aurik_10.15.0 löschen
 # %USERPROFILE%\.aurik löschen
 ```
 

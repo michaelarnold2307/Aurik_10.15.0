@@ -36,7 +36,7 @@ Aurik 10.0.0 is a professional-grade audio restoration and enhancement software 
 
 ```bash
 # Clone the repository
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
 cd Aurik_Standalone
 
 # Create and activate virtual environment
@@ -342,7 +342,7 @@ def test_denoise_phase():
 ```bash
 # Fork the repository on GitHub
 # Clone your fork
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
 cd Aurik_Standalone
 
 # Create a feature branch

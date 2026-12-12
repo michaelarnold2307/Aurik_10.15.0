@@ -14,7 +14,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10.12"
 authors = [{ name = "Aurik Team" }]
-urls = { "Homepage" = "https://github.com/michaelarnold2307/Aurik_10.0.20", "Repository" = "https://github.com/michaelarnold2307/Aurik_10.0.20", "Issues" = "https://github.com/michaelarnold2307/Aurik_10.0.20/issues", "Changelog" = "https://github.com/michaelarnold2307/Aurik_10.0.20/blob/main/CHANGELOG.md" }
+urls = { "Homepage" = "https://github.com/michaelarnold2307/Aurik_10.15.0", "Repository" = "https://github.com/michaelarnold2307/Aurik_10.15.0", "Issues" = "https://github.com/michaelarnold2307/Aurik_10.15.0/issues", "Changelog" = "https://github.com/michaelarnold2307/Aurik_10.15.0/blob/main/CHANGELOG.md" }
 keywords = [
     "audio",
     "music",

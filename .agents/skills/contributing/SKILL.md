@@ -36,8 +36,8 @@ Aurik 10.0.8 is a professional-grade audio restoration and enhancement software 
 
 ```bash
 # Clone the repository
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 
 # Create and activate virtual environment
 python -m venv .venv_aurik
@@ -342,8 +342,8 @@ def test_denoise_phase():
 ```bash
 # Fork the repository on GitHub
 # Clone your fork
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 
 # Create a feature branch
 git checkout -b feature/your-feature-name

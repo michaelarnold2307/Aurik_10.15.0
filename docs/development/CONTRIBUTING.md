@@ -105,8 +105,8 @@ Warum ist die Funktion nützlich?
 
 ```bash
 # 1. Fork & Clone
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 
 # 2. Virtual Environment
 python3.11 -m venv .venv_aurik
@@ -629,8 +629,8 @@ result = feature.process(data)
 
 **Unsicher bei etwas?**
 
-1. Check [Existing Issues](https://github.com/michaelarnold2307/Aurik_10.0.20/issues)
-2. Check [Discussions](https://github.com/michaelarnold2307/Aurik_10.0.20/discussions)
+1. Check [Existing Issues](https://github.com/michaelarnold2307/Aurik_10.15.0/issues)
+2. Check [Discussions](https://github.com/michaelarnold2307/Aurik_10.15.0/discussions)
 3. Open a new Issue mit Tag `question`
 
 ---

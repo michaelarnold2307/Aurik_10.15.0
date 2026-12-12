@@ -115,8 +115,8 @@ lokal, im Hook und in der CI gilt dieselbe Version.
 ## 📊 Status-Badges
 
 ```markdown
-[![CI Lite](https://github.com/michaelarnold2307/Aurik_10.0.20/actions/workflows/ci-lite.yml/badge.svg)](https://github.com/michaelarnold2307/Aurik_10.0.20/actions/workflows/ci-lite.yml)
-[![Solo Release Gate](https://github.com/michaelarnold2307/Aurik_10.0.20/actions/workflows/solo-release-gate.yml/badge.svg)](https://github.com/michaelarnold2307/Aurik_10.0.20/actions/workflows/solo-release-gate.yml)
+[![CI Lite](https://github.com/michaelarnold2307/Aurik_10.15.0/actions/workflows/ci-lite.yml/badge.svg)](https://github.com/michaelarnold2307/Aurik_10.15.0/actions/workflows/ci-lite.yml)
+[![Solo Release Gate](https://github.com/michaelarnold2307/Aurik_10.15.0/actions/workflows/solo-release-gate.yml/badge.svg)](https://github.com/michaelarnold2307/Aurik_10.15.0/actions/workflows/solo-release-gate.yml)
 ```
 
 ---

@@ -10,7 +10,7 @@ Windows) findest du in [`../INSTALLATION.md`](../INSTALLATION.md).**
 Kurzfassung (Linux):
 
 ```bash
-git clone https://github.com/michaelarnold2307/Aurik_10.0.20.git
-cd Aurik_10.0.20
+git clone https://github.com/michaelarnold2307/Aurik_10.15.0.git
+cd Aurik_10.15.0
 bash scripts/install_aurik.sh
 ```

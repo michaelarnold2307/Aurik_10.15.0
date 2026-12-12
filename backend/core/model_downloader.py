@@ -47,7 +47,7 @@ _SOTA_MANIFEST = Path.home() / ".aurik" / "sota_manifest.json"
 # aus GitHub Releases — kostenlos, kein LFS-Quota, Resume via Range-Requests.
 # URL-Basis per Env überschreibbar (Mirrors, Forks, Self-Hosting).
 # ──────────────────────────────────────────────────────────────────────────────
-_RELEASE_REPO = os.environ.get("AURIK_RELEASE_REPO", "michaelarnold2307/Aurik_10.0.20")
+_RELEASE_REPO = os.environ.get("AURIK_RELEASE_REPO", "michaelarnold2307/Aurik_10.15.0")
 _RELEASE_URL_BASE = os.environ.get(
     "AURIK_RELEASE_URL_BASE",
     f"https://github.com/{_RELEASE_REPO}/releases/download",
