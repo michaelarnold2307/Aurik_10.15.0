@@ -193,3 +193,31 @@ def test_verarbeitung_mit_modell_falls_vorhanden() -> None:
     assert res1.audio.shape == x.shape
     assert np.isfinite(res1.audio).all()
     assert np.array_equal(res1.audio, res2.audio)  # deterministisch (§G5, copilot-instructions.md)
+
+
+def test_vinylnet_retrain_candidates_default_off() -> None:
+    """Retrain-Präferenz AUS lässt die Basis-Checkpoint-Priorität unverändert (D-K3-178)."""
+    from plugins.vinylnet_decrackle_plugin import _vinylnet_candidates
+
+    cands = _vinylnet_candidates(False)
+    assert cands[0] == "vinylnet_base_best.pt"
+    assert "runs/vinylnet/final_infer.pt" not in cands
+
+
+def test_vinylnet_retrain_candidates_preferred() -> None:
+    """Retrain-Präferenz AN zieht final_infer.pt vor, Basis bleibt Fallback (D-K3-178)."""
+    from plugins.vinylnet_decrackle_plugin import _vinylnet_candidates
+
+    cands = _vinylnet_candidates(True)
+    assert cands[0] == "runs/vinylnet/final_infer.pt"
+    assert "vinylnet_base_best.pt" in cands  # fail-closed Fallback
+
+
+def test_vinylnet_retrain_preference_setter() -> None:
+    """Präferenz-Setter ist deterministisch und stellt zurück (D-K3-178)."""
+    import plugins.vinylnet_decrackle_plugin as p
+
+    p.set_vinylnet_retrain_preference(True)
+    assert p._PREFER_RETRAIN is True
+    p.set_vinylnet_retrain_preference(False)
+    assert p._PREFER_RETRAIN is False

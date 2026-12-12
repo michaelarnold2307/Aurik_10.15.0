@@ -50,6 +50,24 @@ _DETECTOR_CANDIDATES: tuple[str, ...] = (
     "runs/detector/detector.pt",
 )
 
+# Retrain-Deploy-Präferenz: Der objektiv überlegene Retrain (`final_infer.pt`) ist klangwirksam
+# (§4) — bis zum Sign-off bleibt er AUS und der Pfad lädt unverändert die Basis.
+_RETRAIN_CANDIDATE = "runs/vinylnet/final_infer.pt"
+_PREFER_RETRAIN = False
+
+
+def _vinylnet_candidates(prefer_retrain: bool) -> tuple[str, ...]:
+    """Checkpoint-Kandidaten in Preset-Priorität; Retrain wird vorgezogen, nicht erzwungen."""
+    if prefer_retrain:
+        return (_RETRAIN_CANDIDATE, *_VINYLNET_CANDIDATES)
+    return _VINYLNET_CANDIDATES
+
+
+def set_vinylnet_retrain_preference(enabled: bool) -> None:
+    """Setzt die Deploy-Präferenz; der Flag-Wert kommt aus dem Core (D-K3-90-Muster)."""
+    global _PREFER_RETRAIN
+    _PREFER_RETRAIN = bool(enabled)
+
 
 def _dc_dir() -> Path:
     return Path(__file__).resolve().parent.parent / _WEIGHTS_DIR
@@ -115,7 +133,7 @@ class VinylNetDeCracklePlugin:
             # über sys.modules["aurik_dc_infer"] referenziert (keine lokale Variable nötig).
             self._import_dc("infer")
 
-            vinylnet_path = _first_existing(d, _VINYLNET_CANDIDATES)
+            vinylnet_path = _first_existing(d, _vinylnet_candidates(_PREFER_RETRAIN))
             if vinylnet_path is None:
                 logger.warning(
                     "VinylNetDeCrackle: kein Checkpoint gefunden (Preset-Priorität: %s)",

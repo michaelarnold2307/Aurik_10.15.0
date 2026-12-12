@@ -52,6 +52,11 @@ use_bmld_audibility: bool = False  # BMLD-Freisetzung (Hörordnung §4 L3, D-K3-
 # interaural_cues.bmld_release_db; N0S0 0 dB, NuS0 ≈ 2,7 dB, NπS0 ≈ 15 dB — nur Schwellensenkung, nie
 # -anhebung). Klangwirksam ⇒ §4-Sign-off vor Flip (§G9 (copilot-instructions.md)); bis dahin bit-identisch
 # (Flag AUS). Verdrahtet in declick_core._log_repair_objective → audibility_targets.repair_objective_met.
+use_vinylnet_retrain: bool = False  # VinylNet-Retrain-Deploy (CC0-Leerrillen-Bank, 100 Epochen; SI-SDR
+# +4,89 dB, Never-worsen auf allen 4 Schweregraden BESTANDEN, Clean 14,91→19,54 dB — Gate 2026-11-23,
+# `docs/reports/current/2026-11-23_vinylnet_retrain_never_worsen.md`). Klangwirksam ⇒ §4-Sign-off vor Flip
+# (D-K1-4/D-K3-94); bis dahin lädt der Pfad die Basis `vinylnet_base_best.pt` (bit-identisch).
+# Verdrahtet in phase_68_vinylnet_decrackle._get_plugin → plugin.set_vinylnet_retrain_preference.
 use_scnet_music: bool = False  # SCNet-4-Stems-Tier (§P1-2/TODO-P1-2) — A/B gegen die FAIR gemessene
 # Demucs-v4-Stufe gewonnen (+1,96…+3,59 dB SI-SDR; docs/reports/current/2026-10-06_p1_2_scnet_vs_demucs_fair_ab.md),
 # danach aber OHNE Hörordnungs-Sign-off (§v10.802 copilot-instructions.md) und auf CPU ~7× langsamer

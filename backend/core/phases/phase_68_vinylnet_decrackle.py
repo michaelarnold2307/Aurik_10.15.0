@@ -77,8 +77,13 @@ class VinylNetDeCracklePhase(PhaseInterface):
         """Lazy-Singleton auf das kanonische Plugin (§G9 copilot-instructions.md)."""
         if self._plugin is None:
             try:
-                from plugins.vinylnet_decrackle_plugin import get_vinylnet_decrackle_plugin
+                from backend.core.music_model_flags import use_vinylnet_retrain
+                from plugins.vinylnet_decrackle_plugin import (
+                    get_vinylnet_decrackle_plugin,
+                    set_vinylnet_retrain_preference,
+                )
 
+                set_vinylnet_retrain_preference(use_vinylnet_retrain)
                 self._plugin = get_vinylnet_decrackle_plugin()
             except Exception as exc:  # pragma: no cover - Fallback-Pfad
                 logger.warning(
