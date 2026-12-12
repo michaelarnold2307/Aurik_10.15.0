@@ -63,6 +63,63 @@ _MAX_TRIGGER_ANTEIL = 0.5  # DRT-11: breiter Trigger = Material-Kontext
 _MIN_FENSTER_KONTEXT = 3  # DRT-11: Sperre erst ab mehreren Fenstern
 
 
+def _masken_regionen(maske: np.ndarray, schwelle: float = 0.5) -> list[tuple[int, int]]:
+    """Kontinuierliche Trigger-Regionen (maske > schwelle) als (start, ende)."""
+    oben = np.asarray(maske, dtype=np.float32) > schwelle
+    if not np.any(oben):
+        return []
+    oben_i = np.where(oben, 1, 0)
+    diff = np.diff(np.concatenate(([0], oben_i, [0])))
+    starts = list(np.flatnonzero(diff == 1))
+    ends = list(np.flatnonzero(diff == -1))
+    return [(int(s), int(e)) for s, e in zip(starts, ends)]
+
+
+def _maske_auslauf_fade(maske: np.ndarray, fade: int) -> np.ndarray:
+    """Weiche Auslauf-Kante an jedem Trigger-Regionen-Ende (§III (copilot-instructions.md) 6 dB/200 ms).
+
+    Die Trigger-Schleife fadet nur Fenster-ANFÄNGE ein — isolierte Regionen
+    enden mit einer harten 1→0-Kante (Click-Risiko, Widerspruch zum Soft-Fade-
+    Vertrag dieses Moduls). Diese Nachbearbeitung erzwingt einen gespiegelten
+    Hann-Auslauf an jedem Regionen-Ende VOR dem Signal-Ende; Regionen, die
+    exakt am Signal-Ende enden, bleiben unverändert (Gate-Parität: k398-
+    1-s-Regionen enden am Signal-Ende). Deterministisch (§G5 (copilot-instructions.md)).
+    """
+    aus = np.asarray(maske, dtype=np.float32).copy()
+    for rs, re in _masken_regionen(aus):
+        if re >= len(aus) or (re - rs) <= fade:
+            continue
+        n = min(fade, re - rs)
+        rampe = 0.5 * (1.0 + np.cos(np.pi * np.arange(n) / fade)).astype(np.float32)
+        aus[re - n : re] = np.minimum(aus[re - n : re], rampe)
+    return aus  # type: ignore[no-any-return]  # np-Wert; Gate nutzt --follow-imports=skip
+
+
+def _never_worsen_guard(
+    p_in_werte: list[float],
+    p_out_werte: list[float],
+    trigger_indizes: list[int],
+    margin: float,
+) -> tuple[bool, float, float]:
+    """Never-worsen auf der TRIGGER-Fenster-Domäne (W4-Fix 2026-12-12).
+
+    Außerhalb der Trigger-Maske ist der Kandidat bit-identisch zum Eingang —
+    der alte Guard mittelte den Witness-Gewinn über ALLE Fenster und verdünnte
+    lokale Reparaturen dadurch um den Faktor Trigger-Anteil (Befund: lokaler
+    Gewinn 0,9→0,3 wird bei 10 % Trigger-Anteil abgelehnt → Unter-Reparatur).
+    Der Guard vergleicht Ein-/Ausgangs-P jetzt NUR auf den Trigger-Fenstern;
+    bei einem Fenster (k398-Gate) identisch zur alten Semantik. Fail-closed
+    bei leeren/ungültigen Indizes. Rückgabe: (akzeptiert, P_in, P_out).
+    """
+    n = min(len(p_in_werte), len(p_out_werte))
+    idx = [i for i in trigger_indizes if 0 <= i < n]
+    if not idx:
+        return False, 0.0, 0.0
+    pin = float(np.mean([p_in_werte[i] for i in idx]))
+    pout = float(np.mean([p_out_werte[i] for i in idx]))
+    return pout <= pin - float(margin), pin, pout
+
+
 def _mel_torch(audio: torch.Tensor) -> torch.Tensor:
     """Produktions-konsistente differenzierbare Mel (slaney + power_to_db, 64 Frames).
 
@@ -198,6 +255,10 @@ def witness_kopf_dropout_oxide(
                 else:
                     maske[lo:hi] = 1.0
 
+        # Weiche Auslauf-Kante (W4 2026-12-12): isolierte Trigger-Regionen enden
+        # sonst mit einer harten 1→0-Kante (§III (copilot-instructions.md) Soft-Knee-Verstoß, Click-Risiko).
+        maske = _maske_auslauf_fade(maske, _FADE)
+
         # DRT-11 (Spec 26, 2026-11-15): Kontext-Sperre — ein breiter, homogener Trigger
         # ist Material-Kontext, kein lokaler k398-Defekt. Sperre ⇒ Bypass.
         anteil_trigger = sum(1 for p in p_werte if p > theta) / max(1, len(p_werte))
@@ -217,22 +278,21 @@ def witness_kopf_dropout_oxide(
 
         kandidat = maske * kopf_signal + (1.0 - maske) * x
 
-        # Never-worsen-Guard: nur bei striktem Witness-Gewinn übernehmen.
-        p_in = float(np.mean(p_werte)) if p_werte else 0.0
-        p_out = 0.0
-        n = 0
+        # Never-worsen-Guard: nur bei striktem Witness-Gewinn übernehmen —
+        # auf der TRIGGER-Fenster-Domäne (W4 2026-12-12, Unter-Reparatur-Fix).
+        _trigger_indizes = [i for i, p in enumerate(p_werte) if p > theta]
+        _p_out_werte: list[float] = []
         for start in range(0, max(1, len(kandidat) - _FENSTER + 1), _HOP):
             seg = kandidat[start : start + _FENSTER]
             if len(seg) < _FENSTER:
                 break
-            p_out += _witness_p(witness, seg)
-            n += 1
-        p_out = p_out / max(1, n)
-        if p_out > p_in - _NW_MARGIN:
+            _p_out_werte.append(_witness_p(witness, seg))
+        _ok_nw, _p_in_nw, _p_out_nw = _never_worsen_guard(p_werte, _p_out_werte, _trigger_indizes, _NW_MARGIN)
+        if not _ok_nw:
             logger.info(
-                "Witness-Kopf dropout_oxide: Kandidat abgelehnt (Witness P_out=%.4f nicht strikt < P_in=%.4f − %.2f) — Eingang bleibt",
-                p_out,
-                p_in,
+                "Witness-Kopf dropout_oxide: Kandidat abgelehnt (Witness P_out=%.4f nicht strikt < P_in=%.4f − %.2f, Trigger-Fenster) — Eingang bleibt",
+                _p_out_nw,
+                _p_in_nw,
                 _NW_MARGIN,
             )
             return None

@@ -11,6 +11,13 @@ reparierenden Phasen (Rollout gemäß Roadmap-Expansionsmatrix PSY-A1):
   - Phasen-Konvention: `audible=False` ⇒ Defekt überspringen (keine
     Reparatur nötig, Never-worsen durch Nichtstun gewahrt) und im
     Metadaten-Zähler `subaudible_defects_skipped` führen.
+  - BMLD (D-K3-179, Hörordnung §4 L3): optional — hinter ``use_bmld`` bzw.
+    dem Produktions-Flag ``use_bmld_audibility`` (Default AUS ⇒
+    bit-identisch zum Bestandsverhalten) senkt die EC-Freisetzung
+    (interaural_cues.bmld_release_db, Durlach 1963, NπS0 ≈ 15 dB,
+    Breitband-Cap 6 dB) die Schwelle NUR nach unten (Defekt hörbarer, nie
+    unhörbarer); konservative Regel: der lautere/audiblere der beiden
+    Befunde gewinnt (mono OR binaural).
 
 Deterministisch (§G5 (GEBOTE.md)); rein numpy/scipy.
 """
@@ -66,13 +73,24 @@ class SanitizedSignal:
     Gesamtlaufzeit. Die Sanitisierung hängt nicht vom Defekt ab ⇒ einmal
     je Signal; die Verdikte bleiben bit-identisch (gleiche Operationen,
     gleiche Werte).
+
+    ``stereo`` (D-K3-179): optionales channels-first-Paar (2, N) desselben
+    Signals — nur belegt, wenn der Aufrufer es explizit mitgibt (BMLD-
+    Freisetzung hinter ``use_bmld_audibility``). ``arr`` bleibt in jedem
+    Fall exakt die bisherige Mono-Kollabierung (bit-identisches
+    Bestandsverhalten); unbrauchbare Paare werden verworfen (fail-closed).
     """
 
-    __slots__ = ("arr", "n")
+    __slots__ = ("arr", "n", "stereo")
 
-    def __init__(self, x: np.ndarray) -> None:
+    def __init__(self, x: np.ndarray, *, stereo: np.ndarray | None = None) -> None:
         self.arr = np.nan_to_num(np.asarray(x, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0).ravel()
         self.n = len(self.arr)
+        self.stereo = None
+        if stereo is not None:
+            _st = np.nan_to_num(np.asarray(stereo, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+            if _st.ndim == 2 and _st.shape[0] == 2 and _st.shape[1] > 0:
+                self.stereo = _st
 
 
 def defect_audibility(
@@ -84,6 +102,7 @@ def defect_audibility(
     hi_hz: float = _DEFAULT_HI_HZ,
     context_ms: float = _DEFAULT_CONTEXT_MS,
     model: str = "mpeg1",
+    use_bmld: bool = False,
 ) -> dict[str, float | bool]:
     """Verdikt über die Hörbarkeit eines Defekts oberhalb der Maskierungsschwelle.
 
@@ -98,14 +117,35 @@ def defect_audibility(
             das Bestandsverhalten NICHT (§G5 (GEBOTE.md) Determinismus);
             bei Import-/Berechnungsfehlern des Zwicker-Pfades wird auf
             MPEG-1 zurückgefallen (fail-open §V6 (copilot-instructions.md)).
+        use_bmld: D-K3-179 (Hörordnung §4 L3) — bei Stereo-Eingang (2, N)
+            wird das channels-first-Paar mitgereicht, damit die
+            EC-Freisetzung (Durlach 1963) die effektive Schwelle nur SENKEN
+            kann (fail-closed boost=0). Default AUS ⇒ bit-identisch zum
+            Bestandsverhalten; Aktivierung nur über
+            ``music_model_flags.use_bmld_audibility`` (§4-Sign-off vor Flip).
 
     Returns:
         {"audible", "delta_db", "threshold_db", "skippable"} — deterministisch.
         skippable = True, wenn der Defekt unter der Schwelle liegt (keine
-        Reparatur nötig — §4-Vertrag).
+        Reparatur nötig — §4-Vertrag). Bei ``use_bmld=True`` zusätzlich
+        ``binaural_release_db``, ``threshold_db_bmld``, ``audible_bmld``,
+        ``bmld_ctx_corr``, ``bmld_rest_corr``.
     """
+    _st: np.ndarray | None = None
+    if use_bmld:
+        _x = np.asarray(x, dtype=np.float32)
+        if _x.ndim == 2 and _x.shape[0] == 2 and _x.shape[1] > 0:
+            _st = _x
     return defect_audibility_from_signal(
-        SanitizedSignal(x), sr, defect_start, defect_end, lo_hz, hi_hz, context_ms, model
+        SanitizedSignal(x, stereo=_st),
+        sr,
+        defect_start,
+        defect_end,
+        lo_hz,
+        hi_hz,
+        context_ms,
+        model,
+        use_bmld=use_bmld,
     )
 
 
@@ -118,10 +158,14 @@ def defect_audibility_from_signal(
     hi_hz: float = _DEFAULT_HI_HZ,
     context_ms: float = _DEFAULT_CONTEXT_MS,
     model: str = "mpeg1",
+    use_bmld: bool = False,
 ) -> dict[str, float | bool]:
     """§PERF-R6: Verdikt auf vorbereitetem Signal — identische Semantik/Werte zu
     ``defect_audibility`` (bit-identisch), aber ohne erneute Vollsignal-
     Sanitisierung je Aufruf.
+
+    ``use_bmld`` (D-K3-179): nutzt ``sig.stereo`` für die EC-Freisetzung
+    (nur Schwellensenkung, fail-closed boost=0) — s. ``_apply_bmld_verdict``.
     """
     arr = sig.arr
     n = sig.n
@@ -136,7 +180,19 @@ def defect_audibility_from_signal(
     before[d0 - w0 : d1 - w0] = 0.0
     if model == "zwicker":
         try:
-            return _defect_audibility_zwicker(arr, sr, d0, d1, before, lo_hz, hi_hz)
+            _zv = _defect_audibility_zwicker(arr, sr, d0, d1, before, lo_hz, hi_hz)
+            return _apply_bmld_verdict(
+                bool(_zv["audible"]),
+                float(_zv["delta_db"]),
+                float(_zv["threshold_db"]),
+                sig,
+                sr,
+                d0,
+                d1,
+                w0,
+                w1,
+                use_bmld,
+            )
         except Exception as _exc:  # §V6 (copilot-instructions.md): Rückfall MPEG-1
             logger.debug(
                 "Zwicker-Gate fehlgeschlagen (%s) — Rückfall auf MPEG-1 (§V6 (copilot-instructions.md)).", _exc
@@ -180,17 +236,93 @@ def defect_audibility_from_signal(
         )
         delta_db = float(10.0 * np.log10(np.max(e_d) + 1e-12))
         audible = bool(delta_db > threshold_db)
-        return {
-            "audible": audible,
-            "delta_db": round(delta_db, 2),
-            "threshold_db": round(threshold_db, 2),
-            "skippable": not audible,
-        }
+        return _apply_bmld_verdict(audible, delta_db, threshold_db, sig, sr, d0, d1, w0, w1, use_bmld)
     except Exception as _exc:  # §V6 (copilot-instructions.md): nie blockieren
         logger.warning(
             "Audibility-Gate fehlgeschlagen (%s) — Reparatur freigegeben (§V6 (copilot-instructions.md)).", _exc
         )
         return {"audible": True, "delta_db": 0.0, "threshold_db": 0.0, "skippable": False}
+
+
+def _binaural_release(rest_st: np.ndarray, ctx_st: np.ndarray, sr: int) -> tuple[float, float, float]:
+    """EC-Freisetzung (Durlach 1963) aus den Lowband-Korrelationen (250 Hz–1 kHz).
+
+    Argument-Reihenfolge wie in ``audibility_targets.residual_audibility``
+    (D-K3-177): Masker = Kontext, Ziel = Rest. Breitband-Cap identisch zur
+    Zielabnahme (``audibility_targets._BINAURAL_RELEASE_MAX_DB`` = 6 dB) — die
+    vollen ~15 dB gelten bei ~500 Hz, oberhalb ~1,5 kHz fällt der Effekt auf
+    wenige dB (Durlach & Colburn 1978). Fehler propagieren zum Aufrufer
+    (dort fail-closed 0 dB, §V6 (copilot-instructions.md)).
+    """
+    from backend.core.dsp.interaural_cues import bmld_release_db, compute_interaural_profile
+
+    rest_corr = float(compute_interaural_profile(rest_st, sr).lowband_corr)
+    ctx_corr = float(compute_interaural_profile(ctx_st, sr).lowband_corr)
+    try:
+        from backend.core.dsp.audibility_targets import _BINAURAL_RELEASE_MAX_DB
+
+        _cap_db = float(_BINAURAL_RELEASE_MAX_DB)
+    except Exception:  # fail-closed: lokaler Konstanten-Fallback (6 dB)
+        _cap_db = 6.0
+    release_db = float(min(float(_cap_db), bmld_release_db(ctx_corr, rest_corr)))
+    return release_db, ctx_corr, rest_corr
+
+
+def _apply_bmld_verdict(
+    audible: bool,
+    delta_db: float,
+    threshold_db: float,
+    sig: SanitizedSignal,
+    sr: int,
+    d0: int,
+    d1: int,
+    w0: int,
+    w1: int,
+    use_bmld: bool,
+) -> dict[str, float | bool]:
+    """D-K3-179: EC-Freisetzung in der Gate-Entscheidung (nur bei ``use_bmld``).
+
+    Ohne Flag: exakt das bisherige 4-Schlüssel-Verdikt (bit-identisch zum
+    Bestandsverhalten). Mit Flag wird die binaurale Maskierungs-Freisetzung
+    (Durlach 1963, NπS0 ≈ 15 dB, Breitband-Cap 6 dB) von der MPEG-1-/
+    Zwicker-Schwelle ABGEZOGEN — die Freisetzung kann die Schwelle nur SENKEN
+    (Defekt hörbarer, nie unhörbarer), nie anheben. Konservative Regel: der
+    lautere/audiblere der beiden Befunde gewinnt (mono OR binaural).
+    Fail-closed (§V6 (copilot-instructions.md)): fehlendes/unbrauchbares Paar
+    oder Messfehler ⇒ Freisetzung 0 dB ⇒ Mono-Verdikt.
+    """
+    base: dict[str, float | bool] = {
+        "audible": audible,
+        "delta_db": round(delta_db, 2),
+        "threshold_db": round(threshold_db, 2),
+        "skippable": not audible,
+    }
+    if not use_bmld:
+        return base
+    release_db = 0.0
+    ctx_corr = 0.0
+    rest_corr = 0.0
+    if sig.stereo is not None:
+        try:
+            _st = sig.stereo
+            _rest_st = _st[:, d0:d1]
+            _ctx_st = _st[:, w0:w1].copy()
+            _ctx_st[:, d0 - w0 : d1 - w0] = 0.0  # Masker ohne Ziel (kein Selbst-Maskieren)
+            release_db, ctx_corr, rest_corr = _binaural_release(_rest_st, _ctx_st, sr)
+        except Exception as _exc:  # §V6 (copilot-instructions.md): fail-closed 0 dB
+            logger.debug("audibility_gate: BMLD-Freisetzung nicht berechenbar (fail-closed 0 dB): %s", _exc)
+            release_db = 0.0
+    thr_bmld = threshold_db - release_db
+    audible_bmld = bool(delta_db > thr_bmld)
+    out = dict(base)
+    out["audible"] = bool(audible or audible_bmld)
+    out["skippable"] = not bool(out["audible"])
+    out["threshold_db_bmld"] = round(thr_bmld, 2)
+    out["binaural_release_db"] = round(release_db, 2)
+    out["audible_bmld"] = audible_bmld
+    out["bmld_ctx_corr"] = round(ctx_corr, 3)
+    out["bmld_rest_corr"] = round(rest_corr, 3)
+    return out
 
 
 def _defect_audibility_zwicker(

@@ -42,6 +42,17 @@ WITNESS_CHECKPOINT_PFADE: dict[str, str] = {
     "compression_artifacts": "models/witness_compression_artifacts/witness.pt",
     "transport_bump": "models/witness_transport_bump/witness.pt",
     "clipping": "models/witness_clipping/witness.pt",
+    # Kanal-Gerüst Master-Finish/Lautheit (Disziplin OFFEN, .kun/research/w2-dynamik-master-kanal.md):
+    # Klasse registriert, Checkpoint steht aus — Paar-Erzeugung (data/klassen_paare) und
+    # Training sind spätere Schritte; bis dahin fail-closed 0.0 mit §V6-Warnung.
+    "lautheit": "models/witness_lautheit/witness.pt",
+    # Kanal-Gerüste der OFFEN-Disziplinen Pitch/Speed und Phasen/Kammfilter
+    # (WETTBEWERBS_PARITAET.md, 2026-12-12): Klassen registriert, Checkpoints
+    # noch nicht trainiert — `witness_kanal_verfuegbar` bleibt fail-closed False
+    # und `witness_schaden_kanal` liefert 0.0 mit §V6-Warnung, bis der
+    # Trainingslauf (scripts/train_witness_detektor.py) die Modelle erzeugt.
+    "pitch_drift": "models/witness_pitch_drift/witness.pt",
+    "kammfilter": "models/witness_kammfilter/witness.pt",
 }
 
 _cache: dict[str, Any] = {}

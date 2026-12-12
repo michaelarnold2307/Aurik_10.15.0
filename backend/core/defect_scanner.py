@@ -5708,12 +5708,17 @@ class DefectScanner:
         freqs_stft = np.fft.rfftfreq(win_len, 1.0 / sample_rate)
         win_h = np.hanning(win_len)
 
-        for fi in range(n_frames):
-            start = fi * hop
-            seg = audio[start : start + win_len] * win_h
-            mag = np.abs(np.fft.rfft(seg))
-            total_mag = float(np.sum(mag) + 1e-12)
-            centroid_series[fi] = float(np.sum(freqs_stft * mag) / total_mag)
+        # §W3-Echtzeit (2026-12-12): batch-weise rfft statt per-Frame-Python-Loop.
+        # Pro Zeile identische Arithmetik (Fensterprodukt, rfft, Summen, Division
+        # in derselben Reihenfolge) ⇒ bit-identisch zum Loop-Original (§G5 (copilot-instructions.md)); gepinnt durch
+        # tests/unit/test_perf_flutter_centroid_vectorized.py.
+        if n_frames > 0:
+            _cf_src = np.ascontiguousarray(audio, dtype=np.float64)
+            _cf_starts = np.arange(n_frames) * hop
+            _cf_frames = np.lib.stride_tricks.sliding_window_view(_cf_src, win_len)[_cf_starts] * win_h
+            _cf_mag = np.abs(np.fft.rfft(_cf_frames, axis=1))
+            _cf_total = np.sum(_cf_mag, axis=1) + 1e-12
+            centroid_series = np.sum(freqs_stft * _cf_mag, axis=1) / _cf_total
 
         # Tonaler Zweig (Nacht-Befund): Die Centroid-Reihe eines reinen Tons
         # jittert durch die Fenster-Phase (±20 %) und aliasiert ins Flutter-Band.

@@ -66,6 +66,81 @@ from .phase_interface import PhaseCategory, PhaseInterface, PhaseMetadata, Phase
 
 logger = logging.getLogger(__name__)
 
+# ── UAT-R5-Korrelations-Deckel (W4 2026-12-12) ──────────────────────────────
+# R5 (tests/test_uat_acceptance_criteria.py Z. 1016–1032): Segment-Deckel
+# corr_after ≤ min(0.995, corr_before + 0.10), Global-Deckel corr_before + 0.08.
+# Das Design-Ziel dieser Phase (QUALITY TARGETS: „+0,1 bis +0,3“) liegt ÜBER
+# beiden R5-Deckeln — der Phasen-Ausgang kann die Segment-Korrelation
+# reproduzierbar über die UAT-Grenze heben (Befund Vocals-Segment
+# 0,595 → 0,758). Der Deckel begrenzt den Gesamt-Korrelations-Zuwachs der
+# Phase auf _KORRELATIONS_DECKEL_DEFAULT (0,08 = schärfere R5-Grenze),
+# deterministisch über Wet-Bisektion (§G5 (copilot-instructions.md)).
+# Aktiv NUR hinter use_phase14_korrelations_deckel (Default AUS) — kein Flip.
+_KORRELATIONS_DECKEL_DEFAULT: float = 0.08
+_KORRELATIONS_DECKEL_TOLERANZ: float = 1e-4
+_KORRELATIONS_DECKEL_ITERATIONEN: int = 12
+
+
+def _pearson_lr(audio: np.ndarray) -> float:
+    """Guarded Pearson-Korrelation L/R — Metrik-Parität zu UAT-R5 `_safe_corr`."""
+    x = np.asarray(audio, dtype=np.float64)
+    if x.ndim != 2:
+        return 1.0
+    if x.shape[0] == 2 and x.shape[1] > 2:
+        x = x.T  # channels-first → channels-last
+    if x.shape[1] < 2:
+        return 1.0
+    left = x[:, 0]
+    right = x[:, 1]
+    n = min(len(left), len(right))
+    if n < 1024:
+        return 1.0
+    left = left[:n]
+    right = right[:n]
+    left = left - left.mean()
+    right = right - right.mean()
+    nl = float(np.linalg.norm(left))
+    nr = float(np.linalg.norm(right))
+    if nl < 1e-9 or nr < 1e-9:
+        return 1.0
+    return float(np.clip(np.dot(left, right) / (nl * nr + 1e-15), -1.0, 1.0))
+
+
+def _decke_korrelations_zuwachs(
+    original: np.ndarray,
+    kandidat: np.ndarray,
+    deckel: float,
+) -> tuple[np.ndarray, float, float]:
+    """Deckelt den L/R-Korrelations-Zuwachs von `kandidat` vs. `original` auf `deckel`.
+
+    Deterministische Bisektion über den Wet-Anteil w ∈ [0, 1]: Ergebnis ist das
+    nasseste Signal, dessen Zuwachs ≤ deckel + Toleranz bleibt. Nur verifizierte
+    Mischungen werden übernommen (fail-safe auch bei nicht-monotonem Verlauf).
+    Rückgabe: (Signal, Wet, gemessener Zuwachs des Kandidaten vor dem Deckel).
+    """
+    korr_in = _pearson_lr(original)
+    korr_kandidat = _pearson_lr(kandidat)
+    if korr_kandidat <= korr_in + deckel + _KORRELATIONS_DECKEL_TOLERANZ:
+        return np.asarray(kandidat, dtype=np.float32), 1.0, float(korr_kandidat - korr_in)
+
+    original_f = np.asarray(original, dtype=np.float32)
+    kandidat_f = np.asarray(kandidat, dtype=np.float32)
+    lo, hi = 0.0, 1.0
+    wet = 0.0
+    for _ in range(_KORRELATIONS_DECKEL_ITERATIONEN):
+        mid = 0.5 * (lo + hi)
+        mix = original_f + mid * (kandidat_f - original_f)
+        if _pearson_lr(mix) <= korr_in + deckel + _KORRELATIONS_DECKEL_TOLERANZ:
+            lo = mid
+            wet = mid
+        else:
+            hi = mid
+    if wet <= 0.0:
+        return np.asarray(original, dtype=np.float32), 0.0, float(korr_kandidat - korr_in)
+    mix_final = original_f + wet * (kandidat_f - original_f)
+    mix_final = np.clip(np.nan_to_num(mix_final, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
+    return np.asarray(mix_final, dtype=np.float32), float(wet), float(korr_kandidat - korr_in)
+
 
 class PhaseCorrection(PhaseInterface):
     """Professional multi-band phase correction for stereo imaging."""
@@ -458,6 +533,24 @@ class PhaseCorrection(PhaseInterface):
         if _local_coverage14 > 0.0:
             corrected_audio = self._blend_with_locality(audio, corrected_audio, _local_profile14)
 
+        # UAT-R5-Korrelations-Deckel (W4 2026-12-12): deckelt den Gesamt-
+        # Korrelations-Zuwachs dieser Phase auf die R5-Grenzen. Modellfrei,
+        # deterministisch; aktiv NUR hinter use_phase14_korrelations_deckel
+        # (Default AUS = bit-identisches Bestandsverhalten, kein Flip).
+        _deckel_flag_p14 = False
+        _korr_deckel_wet_p14 = 1.0
+        _korr_deckel_max_p14 = 0.0
+        try:
+            from backend.core.music_model_flags import use_phase14_korrelations_deckel as _deckel_flag_p14
+        except Exception:  # pragma: no cover - Import-Resilienz (§V6 (copilot-instructions.md))
+            logger.debug("Korrelations-Deckel (Stufe 14): Flag nicht lesbar — Deckel AUS.")
+        if _deckel_flag_p14:
+            _deckel_wert_p14 = float(kwargs.get("korrelations_deckel", _KORRELATIONS_DECKEL_DEFAULT))
+            if _deckel_wert_p14 > 0.0 and corrected_audio.ndim == 2:
+                corrected_audio, _korr_deckel_wet_p14, _korr_deckel_max_p14 = _decke_korrelations_zuwachs(
+                    audio, corrected_audio, _deckel_wert_p14
+                )
+
         # §PHROT-1 v10.13: MP3-Phasenrotator (20–200 Hz, ≤30°).
         # Verbessert Mono-Kompatibilität bei MP3-kodiertem Material, ohne
         # die Ära-Authentizität zu zerstören. Non-blocking.
@@ -489,6 +582,9 @@ class PhaseCorrection(PhaseInterface):
                 "per_band_correlation_after": [float(c) for c in correlations_after],
                 "delays_corrected_samples": delays_corrected,
                 "correction_strength": strength,
+                "korrelations_deckel_aktiv": bool(_deckel_flag_p14),
+                "korrelations_deckel_wet": float(_korr_deckel_wet_p14),
+                "korrelations_deckel_max": float(_korr_deckel_max_p14),
                 "material": material_enum.value,
             },
             execution_time_seconds=processing_time,
@@ -503,6 +599,9 @@ class PhaseCorrection(PhaseInterface):
                 "repair_locality_coverage": round(float(_local_coverage14), 6),
                 "phase_locality_factor": phase_locality_factor,
                 "effective_strength": _effective_strength,
+                "korrelations_deckel_aktiv": bool(_deckel_flag_p14),
+                "korrelations_deckel_wet": float(_korr_deckel_wet_p14),
+                "korrelations_deckel_max": float(_korr_deckel_max_p14),
                 "rms_drop_db": 0.0,
                 "loudness_makeup_db": 0.0,
             },

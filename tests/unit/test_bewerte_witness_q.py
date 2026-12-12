@@ -62,4 +62,11 @@ def test_klassen_liste_stimmt_mit_checkpoint_pfaden_ueberein() -> None:
         "compression_artifacts",
         "transport_bump",
         "clipping",
+        # Kanal-Gerüst Master-Finish/Lautheit (2026-12-12, W2): registriert,
+        # Checkpoint noch nicht trainiert.
+        "lautheit",
+        # Kanal-Gerüste der OFFEN-Disziplinen Pitch/Speed + Phasen/Kammfilter
+        # (2026-12-12): registriert, Checkpoints noch nicht trainiert.
+        "pitch_drift",
+        "kammfilter",
     }

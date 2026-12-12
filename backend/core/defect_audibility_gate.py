@@ -278,6 +278,7 @@ def canonical_audibility_verdicts(
     types: list[str] | None = None,
     *,
     model: str = "mpeg1",
+    use_bmld: bool | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Kanonische Hörbarkeits-Verdikte je Defekttyp (eine Hör-Instanz, Slice 2).
 
@@ -286,6 +287,16 @@ def canonical_audibility_verdicts(
     Maskierungsmodell + Pegel-JND-Floor). Pro Typ wird die Sanitisierung des
     Signals EINMAL durchgeführt (§PERF-R6) und höchstens
     ``_CANONICAL_MAX_LOCATIONS_PER_TYPE`` Locations geprüft.
+
+    ``use_bmld`` (D-K3-179, Hörordnung §4 L3): ``None`` ⇒ liest das
+    Produktions-Flag ``music_model_flags.use_bmld_audibility`` (Default AUS
+    ⇒ bit-identisch zum Bestandsverhalten, fail-closed AUS bei
+    Importfehlern §V6 (copilot-instructions.md)). AN ⇒ bei Stereo-Eingang wird das
+    channels-first-Paar an die Gate-Instanz gereicht, damit die
+    EC-Freisetzung (Durlach 1963, nur Schwellensenkung, fail-closed
+    boost=0) in die Verdikte einfließt — der lautere/audiblere Befund
+    gewinnt. Klangwirksam ⇒ Aktivierung nur nach §4-Sign-off;
+    kein Flag-Flip.
 
     Returns:
         {type: {"audible": bool, "checked": int, "locations": int}} -
@@ -306,6 +317,15 @@ def canonical_audibility_verdicts(
         return {}
     if sr <= 0:
         return {}
+    if use_bmld is None:
+        # D-K3-179: BMLD-Freisetzung nur bei Flag AN; Flag nicht ladbar ⇒ AUS
+        # (fail-closed §V6 (copilot-instructions.md)) — Default bit-identisch.
+        try:
+            from backend.core.music_model_flags import use_bmld_audibility
+
+            use_bmld = bool(use_bmld_audibility)
+        except Exception:
+            use_bmld = False
     try:
         import numpy as np
 
@@ -318,11 +338,16 @@ def canonical_audibility_verdicts(
         return {}
     try:
         a = np.asarray(audio, dtype=np.float32)
+        stereo: np.ndarray | None = None
         if a.ndim > 1:  # Stereo-Layout-Invariante (AGENTS.md §3)
             if a.shape[0] == 2 and a.shape[1] > 2:
                 mono = a.mean(axis=0)
+                if use_bmld:
+                    stereo = a
             else:
                 mono = a.mean(axis=1)
+                if use_bmld and a.shape[1] == 2 and a.shape[0] > 2:
+                    stereo = a.T
         else:
             mono = a
     except Exception as _np_exc:  # pragma: no cover - Defensivpfad
@@ -341,14 +366,16 @@ def canonical_audibility_verdicts(
         checked = 0
         audible = False
         try:
-            sig = SanitizedSignal(mono)
+            sig = SanitizedSignal(mono, stereo=stereo)
             for loc in list(locs)[:_CANONICAL_MAX_LOCATIONS_PER_TYPE]:
                 start_s, end_s = float(loc[0]), float(loc[1])
                 d0 = int(round(start_s * sr))
                 d1 = int(round(end_s * sr))
                 if d1 <= d0:
                     continue
-                verdict = defect_audibility_from_signal(sig, sr, d0, d1, lo_hz=lo_hz, hi_hz=hi_hz, model=model)
+                verdict = defect_audibility_from_signal(
+                    sig, sr, d0, d1, lo_hz=lo_hz, hi_hz=hi_hz, model=model, use_bmld=bool(use_bmld)
+                )
                 checked += 1
                 if bool(verdict.get("audible")):
                     audible = True

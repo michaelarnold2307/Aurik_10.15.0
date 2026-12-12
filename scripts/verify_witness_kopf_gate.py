@@ -81,6 +81,13 @@ PRODUKTIONS_SEMANTIK: dict[str, tuple[str, str]] = {
         "witness_kopf_tape_splice_artifact",
     ),
     "wow": ("witness_kopf_wow", "witness_kopf_wow"),
+    # Kanal-Gerüste der OFFEN-Disziplinen Pitch/Speed und Phasen/Kammfilter
+    # (WETTBEWERBS_PARITAET.md, 2026-12-12): Produktions-Semantik registriert,
+    # Kopf/Witness noch nicht trainiert — die DSP-Gerüste
+    # (witness_kanal_geruest_pitch_drift/witness_kanal_geruest_kammfilter) sind fail-closed
+    # (None = Pass-Through) bis zur Gate-Bestehung.
+    "pitch_drift": ("witness_kanal_geruest_pitch_drift", "witness_kopf_pitch_drift"),
+    "kammfilter": ("witness_kanal_geruest_kammfilter", "witness_kopf_kammfilter"),
 }
 
 

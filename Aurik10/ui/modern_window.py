@@ -1243,12 +1243,19 @@ def _playback_gated_rms_db(audio: np.ndarray) -> float:
     return 20.0 * math.log10(max(gated, 1e-10))
 
 
-def _match_playback_loudness_to_reference(audio: np.ndarray, reference: np.ndarray | None) -> tuple[np.ndarray, float]:
-    """Pegelmatch nur für A/B-Playback; Export-Audio bleibt unverändert."""
+def _match_playback_loudness_to_reference(
+    audio: np.ndarray, reference: np.ndarray | None, ref_gated_db: float | None = None
+) -> tuple[np.ndarray, float]:
+    """Pegelmatch nur für A/B-Playback; Export-Audio bleibt unverändert.
+
+    ref_gated_db: optional vorgerechneter Gated-RMS der Referenz (§W3-Echtzeit,
+    2026-12-12) — reine Funktion der (pro Song konstanten) Referenz,
+    bit-identisch zur Neuberechnung.
+    """
     prepared = _normalize_audio(audio)
     if reference is None or prepared.size == 0:
         return prepared, 0.0
-    target_db = _playback_gated_rms_db(reference)
+    target_db = ref_gated_db if ref_gated_db is not None else _playback_gated_rms_db(reference)
     source_db = _playback_gated_rms_db(prepared)
     if target_db <= -110.0 or source_db <= -110.0:
         return prepared, 0.0
@@ -1264,14 +1271,16 @@ def _match_playback_loudness_to_reference(audio: np.ndarray, reference: np.ndarr
     return np.clip(matched, -0.98, 0.98).astype(np.float32, copy=False), gain_db
 
 
-def _guard_preview_short_term_loudness(audio: np.ndarray, reference: np.ndarray | None, sr: int) -> np.ndarray:
+def _guard_preview_short_term_loudness(
+    audio: np.ndarray, reference: np.ndarray | None, sr: int, ref_gated_db: float | None = None
+) -> np.ndarray:
     """Nur fuer Live-Vorschau: kurzzeitige Pegelspitzen gegen Referenz abfangen.
 
     Die Restaurierung und der Export bleiben unveraendert. Dieser Schutz verhindert,
     dass Zwischenstands-Preview und Live-Waveform bei Declip-/Uebersteuerungsphasen
     sprungartig lauter werden, waehrend der Gesamtpegel weiter A/B-gematcht bleibt.
     """
-    prepared, _ = _match_playback_loudness_to_reference(audio, reference)
+    prepared, _ = _match_playback_loudness_to_reference(audio, reference, ref_gated_db)
     if reference is None or prepared.size == 0:
         return prepared
 
@@ -12891,6 +12900,13 @@ class ModernMainWindow(QMainWindow):
         # btn_play_restored während laufender Batch-Verarbeitung verwendet.
         self._live_preview_audio: np.ndarray | None = None
         self._live_preview_sr: int = 48000
+        # §W3-Echtzeit (2026-12-12): Identitäts-Cache für den Gated-RMS der
+        # A/B-Referenz — siehe _preview_ref_gated_rms_db().
+        self._cached_orig_audio: np.ndarray | None = None
+        self._cached_orig_gated_rms_db: float | None = None
+        # §W3-Echtzeit (2026-12-12): Array, auf dem der letzte Snapshot-Guard
+        # lief — Dedupe-Marker für _poll_audio_ring (Wert-basiert).
+        self._live_preview_guard_input: np.ndarray | None = None
         # §v10.999: Live-Mithören — Toggle + Positionsgedächtnis
         self._playback_is_live_preview: bool = False
         self._live_playback_frac: float = 0.0
@@ -24129,6 +24145,26 @@ class ModernMainWindow(QMainWindow):
         except Exception as _exc:
             logger.debug("Waveform-Aktualisierung fehlgeschlagen: %s", _exc)
 
+    def _preview_ref_gated_rms_db(self) -> float | None:
+        """Gated-RMS der A/B-Referenz mit Identitäts-Cache (§W3-Echtzeit, 2026-12-12).
+
+        self._orig_audio ist pro Song konstant (nur Zuweisung bei Song-Load,
+        keine In-Place-Mutation). Der Gated-RMS wird daher einmal je Song
+        berechnet statt bei jedem 30-Hz-Poll. Die starke Referenz
+        _cached_orig_audio verhindert id()-Wiederverwendung nach Austausch;
+        ein neues Array-Objekt erzwingt die Neuberechnung. Ergebnis
+        bit-identisch zu _playback_gated_rms_db (reine Funktion, §G5 (copilot-instructions.md)).
+        """
+        _ref = getattr(self, "_orig_audio", None)
+        if _ref is None:
+            self._cached_orig_audio = None
+            self._cached_orig_gated_rms_db = None
+            return None
+        if getattr(self, "_cached_orig_audio", None) is not _ref:
+            self._cached_orig_audio = _ref
+            self._cached_orig_gated_rms_db = _playback_gated_rms_db(_ref)
+        return self._cached_orig_gated_rms_db
+
     def _poll_audio_ring(self) -> None:
         """Pollt den SharedAudioRing mit 30 Hz für Live-Audio-Preview.
 
@@ -24148,18 +24184,38 @@ class ModernMainWindow(QMainWindow):
             _audio = latest.audio
             _sr = latest.sample_rate
             _pid = latest.phase_id
+            _audio_live = None
             try:
-                self._update_waveform_live(_audio, _sr, _pid)
+                _audio_live = _normalize_audio(_audio)
+                self._update_waveform_live(_audio, _sr, _pid, _audio_live)
             except Exception:
                 logger.debug(
                     "Live-Wellenform konnte nicht aktualisiert werden (Best-Effort-GUI-Refresh)", exc_info=True
                 )
             try:
-                _audio_live = _normalize_audio(_audio)
                 if isinstance(_audio_live, np.ndarray) and _audio_live.size > 0:
-                    _preview = _guard_preview_short_term_loudness(_audio_live, self._orig_audio, int(_sr))
-                    self._live_preview_audio = _preview.copy()
-                    self._live_preview_sr = int(_sr)
+                    # §W3-Echtzeit (2026-12-12): Dedupe über den WERT des
+                    # Guard-Eingangs statt Objekt-Identität über die Aufrufgrenze.
+                    # _update_waveform_live merkt sich das Array, auf dem der
+                    # Snapshot-Guard lief (_live_preview_guard_input). Gleiche
+                    # Werte ⇒ gleiche Funktion ⇒ gleiche Bytes (bit-identisch,
+                    # §G5 (copilot-instructions.md)) — keine zweite Volltrack-
+                    # Berechnung je 30-Hz-Poll. Abweichende Werte (z. B.
+                    # Stereo-View-Sonderfall: Guard lief auf der Stereo-Ansicht
+                    # statt auf dem Mono-Phasen-Audio) ⇒ Legacy-Nachrechnung.
+                    _guard_src = getattr(self, "_live_preview_guard_input", None)
+                    _needs_guard = (
+                        not isinstance(_guard_src, np.ndarray)
+                        or _guard_src.shape != _audio_live.shape
+                        or not np.array_equal(_guard_src, _audio_live)
+                    )
+                    if _needs_guard:
+                        _preview = _guard_preview_short_term_loudness(
+                            _audio_live, self._orig_audio, int(_sr), self._preview_ref_gated_rms_db()
+                        )
+                        self._live_preview_audio = _preview.copy()
+                        self._live_preview_sr = int(_sr)
+                        self._live_preview_guard_input = _audio_live
                     if hasattr(self, "btn_play_restored") and self._rest_audio is None:
                         if not self.btn_play_restored.isEnabled():
                             self.btn_play_restored.setEnabled(True)
@@ -24173,14 +24229,22 @@ class ModernMainWindow(QMainWindow):
         except Exception as _e:
             logger.debug("_poll_audio_ring Fehler: %s", _e)
 
-    def _update_waveform_live(self, audio, sr, phase_id):
+    def _update_waveform_live(self, audio, sr, phase_id, _audio_live: np.ndarray | None = None):
         """Live-Waveform-Update nach jeder UV3-Phase — KEIN Zoom-Reset, KEIN Spektrogramm.
 
         Wird pro Phase (und bei Per-Channel-Phasen pro Kanal) aufgerufen.
         Zeigt den aktuellen Audio-Zustand in Echtzeit während der Restaurierung.
+
+        Returns: das exakt für den Snapshot-Guard verwendete normalisierte Array
+        (oder None, wenn kein Guard lief). §W3-Echtzeit (2026-12-12): der Poll
+        reicht sein bereits normalisiertes Array herein; die Dedupe läuft
+        wert-basiert über den Instanz-Marker _live_preview_guard_input —
+        keine doppelte Volltrack-Guard-Berechnung je 30-Hz-Tick.
         """
+        _guard_input: np.ndarray | None = None
         try:
-            _audio_live = _normalize_audio(audio)
+            if _audio_live is None:
+                _audio_live = _normalize_audio(audio)
             _pid = str(phase_id or "").lower()
 
             # Keep stereo visualization stable: when a phase yields mono while source
@@ -24267,9 +24331,15 @@ class ModernMainWindow(QMainWindow):
             # Phase überschrieben wird.  Kein Lock nötig: GUI-Thread liest/schreibt beide.
             try:
                 if isinstance(_audio_live, np.ndarray) and _audio_live.size > 0:
-                    _preview_audio = _guard_preview_short_term_loudness(_audio_live, self._orig_audio, int(sr))
+                    _preview_audio = _guard_preview_short_term_loudness(
+                        _audio_live, self._orig_audio, int(sr), self._preview_ref_gated_rms_db()
+                    )
                     self._live_preview_audio = _preview_audio.copy()
                     self._live_preview_sr = int(sr)
+                    _guard_input = _audio_live
+                    # §W3-Echtzeit (2026-12-12): merkt sich das Array, auf dem
+                    # der Snapshot-Guard lief — Dedupe-Marker für _poll_audio_ring.
+                    self._live_preview_guard_input = _audio_live
                     if _is_overload_live:
                         _audio_display_live = _preview_audio
                     # Aktiviere den "Zwischenstand hören"-Button falls noch nicht geschehen.
@@ -24306,6 +24376,7 @@ class ModernMainWindow(QMainWindow):
                 self._pending_step_info = None
         except Exception as _exc:
             logger.debug("Live-Waveform-Aktualisierung fehlgeschlagen (%s): %s", phase_id, _exc)
+        return _guard_input
 
     def _on_waveform_resolved_defects_changed(self) -> None:
         """Aktualisiert Defektstatus sofort, wenn die Wellenform einen Marker als behoben meldet."""

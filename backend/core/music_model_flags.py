@@ -51,7 +51,10 @@ use_bmld_audibility: bool = False  # BMLD-Freisetzung (Hörordnung §4 L3, D-K3-
 # Zielabnahme rechnet mit binauraler Maskierungs-Freisetzung (EC-Modell Durlach 1963,
 # interaural_cues.bmld_release_db; N0S0 0 dB, NuS0 ≈ 2,7 dB, NπS0 ≈ 15 dB — nur Schwellensenkung, nie
 # -anhebung). Klangwirksam ⇒ §4-Sign-off vor Flip (§G9 (copilot-instructions.md)); bis dahin bit-identisch
-# (Flag AUS). Verdrahtet in declick_core._log_repair_objective → audibility_targets.repair_objective_met.
+# (Flag AUS). Verdrahtet in declick_core._log_repair_objective → audibility_targets.repair_objective_met
+# (D-K3-177) und in defect_audibility_gate.canonical_audibility_verdicts →
+# audibility_gate.defect_audibility_from_signal (D-K3-179: EC-Freisetzung erreicht damit auch den
+# Produktions-Defekt-Audibility-Gate — dort ebenfalls nur Schwellensenkung, lautere/audiblere Befunde gewinnen).
 use_vinylnet_retrain: bool = False  # VinylNet-Retrain-Deploy (CC0-Leerrillen-Bank, 100 Epochen; SI-SDR
 # +4,89 dB, Never-worsen auf allen 4 Schweregraden BESTANDEN, Clean 14,91→19,54 dB — Gate 2026-11-23,
 # `docs/reports/current/2026-11-23_vinylnet_retrain_never_worsen.md`). Klangwirksam ⇒ §4-Sign-off vor Flip
@@ -158,6 +161,12 @@ use_witness_kopf_dropouts: bool = False
 use_witness_kopf_dropout_oxide: bool = False
 use_witness_kopf_tape_splice_artifact: bool = False
 use_witness_kopf_wow: bool = False
+# Phase-14-Korrelations-Deckel (UAT-R5, Befund 2026-11-15/23: Vocals-Segment corr
+# 0,595→0,758, MUST-FAIL gegen Segment-Deckel +0,10 / Global-Deckel +0,08): deckelt
+# den Gesamt-Korrelations-Zuwachs der Phasenkorrektur auf 0,08 (die schaerfere R5-
+# Grenze) per deterministischer Wet-Bisektion. Modellfrei, §G5 (copilot-instructions.md).
+# Default AUS = bit-identisches Bestandsverhalten; Flip nur nach §4-Verfahren.
+use_phase14_korrelations_deckel: bool = False
 # (MediumDetector.detect, Roh-Aufruf) statt 9 handgebaute Skalar-Features/Gauss-Mixture. Default AUS =
 # bisheriges Verhalten. Gelernte Spektrogramm-Repraesentation: 95.3% vs. 59-63% (gemessen). Flag-Flip
 # offen — nur nach §4-Verfahren (scripts/flag_freigabe.py: Verdikt → Register-Buchung → Flag-Flip → Commit).

@@ -3,6 +3,9 @@
 Abdeckung:
   - Referenz-Kalibrierung: 1 kHz Sinus bei 40 dB SPL ⇒ N ≈ 1 sone (±15 %),
     L_N ≈ 40 phon.
+  - D-K3-175 (Rest-Lücken der Kalibrierungs-Invariante 22): DIN-45692-Schärfe
+    des 1-kHz-/40-dB-Referenztons ≈ 1,0 acum (±0,1) und Schärfe-Dauerinvarianz
+    des ISO-Kerns (Gegenstück zur Rauigkeits-Dauerinvarianz).
   - Pegel-Monotonie: lauteres Signal ⇒ größeres N (sone).
   - Determinismus: zwei identische Aufrufe bit-identisch (§G5 (GEBOTE.md)).
   - NaN/Inf-Freiheit bei Stille und Impulsen (§0a).
@@ -172,3 +175,30 @@ def test_single_dbfs_to_spl_calibration_assumption():
     assert pa._DBFS_TO_SPL_OFFSET == zl.DB_SPL_FULL_SCALE
     assert cnp._MASKING_ASSUMED_DB_SPL == zl.DB_SPL_FULL_SCALE
     assert not hasattr(pa, "_DBFS_TO_SPL_OFFSET_ZWICKER")
+
+
+def test_sharpness_reference_1khz_40db_spl_is_1_acum() -> None:
+    """D-K3-175 / Invariante 22: 1-kHz-Referenzton bei 40 dB SPL ⇒ Schärfe ≈ 1,0 acum.
+
+    Exakter Spiegel des Invariante-22-Aufrufs in scripts/horordnung_calibration.py
+    (referenzton · 0,001 = −60 dBFS = 40 dB SPL, gleiche Toleranz ±0,1 acum):
+    der Schärfe-Kalibrierungsanker war bisher nur im Harness, nicht als
+    Unit-Regressionstest gepinnt.
+    """
+    reference_tone = _sine(1000.0, 1.0)
+    measured = zl.compute_sharpness_acum(reference_tone * 0.001, SR)
+    assert measured == pytest.approx(1.0, abs=0.1)
+
+
+def test_sharpness_duration_invariance_iso_kernel() -> None:
+    """D-K3-175: stationärer Ton ⇒ DIN-45692-Schärfe unabhängig von der Signaldauer.
+
+    Gegenstück zur Rauigkeits-Dauerinvarianz (test_psychoacoustic_frame.py):
+    der Alt-API-Befund „Schärfe nur am Anfang" darf auf dem ISO-Kern nicht
+    wiederkehren — 1 s vs. viermal aneinandergereiht muss dieselbe Schärfe
+    ergeben (gleiche rel-Toleranz 0,02 wie die Asper-Dauerinvarianz).
+    """
+    x = _sine(1000.0, 0.001)
+    einmal = zl.compute_sharpness_acum(x, SR)
+    wiederholt = zl.compute_sharpness_acum(np.tile(x, 4), SR)
+    assert wiederholt == pytest.approx(einmal, rel=0.02)
