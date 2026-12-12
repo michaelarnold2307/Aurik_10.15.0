@@ -40,6 +40,7 @@ Maskierungsschwelle −6 dB, Musik/Gesang/Naturklang unangetastet; Priorität Sc
 - `b3a011bc`: Handover §7 um Tiefeninventur ergänzt.
 - `ed086eb8`: D-K3-159-Ereignis dokumentiert (10.15.0-Bump invalidierte Sweep-Beleg).
 - `3b31ae02`: **BMLD-Entscheidungsverdrahtung** hinter `use_bmld_audibility` (Default AUS; EC-Modell Durlach 1963, NπS0 ≈ 15 dB; D-K3-177) + **§V5-Dither** im BANQUET-PCM16-Pfad + mypy-Fix. Tier 1, System-Abnahme: 91 Tests grün, Defizit-Gate 209/0, mypy 0.
+- `f5010cd0`: **VinylNet-Retrain-Deploy** hinter `use_vinylnet_retrain` (Default AUS = Basis; AN = `final_infer.pt`, SI-SDR +4,89 dB, Clean repariert; D-K3-178). Tier 1, System-Abnahme: 21 Tests grün, Defizit-Gate 210/0, ruff clean.
 
 ## 5. Korrekturen aus der Querprüfung (Wichtig — nicht neu erheben)
 
