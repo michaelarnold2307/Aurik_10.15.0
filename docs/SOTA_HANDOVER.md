@@ -973,6 +973,8 @@ Wer eine Lücke schließt: Roadmap-Checkbox mit Beleg abhaken,
 (sonst verliert die nächste KI den Faden).
 
 **Letztes Update 2026-12-12 (Tiefeninventur, Commit `cc908173` lokal, NICHT gepusht):**
+**Kanonischer Einstiegspunkt jetzt: `docs/reports/current/2026-12-12_tiefeninventur_gesamt.md`**
+(kompaktes Inventar + Kostenklassen A–D + Session-Log — zuerst lesen statt Neu-Analyse).
 Komplette Tiefeninventur durch 8 parallele, rein lesende Analyse-Worker, alle
 quergeprüft (Verdicts passed). Berichte: `.kun/research/sota-inventur-*.md`
 (disziplinen/defizite/phasen/modelle/metriken-hoerordnung/produktreife/
