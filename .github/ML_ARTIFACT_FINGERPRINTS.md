@@ -1153,7 +1153,7 @@
 
 | Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
 | --- | --- | --- | --- |
-| `witness.pt` | 2.6 MB | `42d6e917352d516e…` | 0.67 M Params; 3 Stubs ohne Formangabe |
+| `witness.pt` | 2.6 MB | `a2c08175b7c9979b` | 0,67 M Params im Checkpoint; aktiver Head = 1→1-Linear (Flat-Top-Waveform-Feature, 2026-12-12 — Mel-CRNN war clipping-blind) |
 
 ### `witness_compression_artifacts`
 

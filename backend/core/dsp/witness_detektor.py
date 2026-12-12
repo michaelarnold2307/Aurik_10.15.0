@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 _ROOT = Path(__file__).resolve().parents[3]  # backend/core/dsp/witness_detektor.py → Repo-Root
 MODELS_DIR = _ROOT / "models"
 FRAMES = 64
+FLAT_TOP_SCALE = 100.0  # Feature-Skalierung (identisch zu scripts/train_witness_detektor.py, §V25-Parität)
 
 # Kanonische Klassen→Checkpoint-Zuordnung. Die LITERALEN Pfadnamen sind
 # zugleich der Verdrahtungs-Nachweis des Modell-Audits (§G9 (copilot-instructions.md)):
@@ -66,11 +67,29 @@ def _lade_model(klasse: str) -> Any | None:
     from scripts.train_witness_detektor import WitnessCRNN
 
     daten = torch.load(str(checkpoint), map_location="cpu", weights_only=False)
-    model = WitnessCRNN(int(daten["n_mels"]))
+    model = WitnessCRNN(
+        int(daten["n_mels"]),
+        rms_skip=bool(daten.get("rms_skip", False)),
+        flat_top=bool(daten.get("flat_top", False)),
+    )
     model.load_state_dict(daten["state_dict"])
     model.eval()
     _cache[klasse] = model
     return model
+
+
+def _flat_top_ratio(x: np.ndarray) -> float:
+    """Anteil der an der Pegel-Decke gepinnten Samples (M1-Erkennung: identische
+    Samples am Plateau). Formel-identisch zu `scripts/train_witness_detektor.py`
+    (Paritäts-Pflicht — Training und Inferenz müssen dasselbe Feature sehen,
+    inkl. `FLAT_TOP_SCALE`).
+    """
+    a = np.abs(np.asarray(x, dtype=np.float64).reshape(-1))
+    if a.size == 0:
+        return 0.0
+    top = float(np.quantile(a, 0.999))
+    tol = max(1e-5, top * 1e-3)
+    return min(1.0, float(np.sum(a >= top - tol)) / float(a.size)) * FLAT_TOP_SCALE
 
 
 def witness_schaden_kanal(audio: Any, sample_rate: int, klasse: str) -> float:
@@ -101,8 +120,11 @@ def witness_schaden_kanal(audio: Any, sample_rate: int, klasse: str) -> float:
         pad = np.full((m.shape[0], FRAMES - m.shape[1]), m.min(), dtype=np.float32)
         m = np.concatenate([m, pad], axis=1)
     x_t = torch.from_numpy(m.astype(np.float32)[None, None, :, :])
+    flat_top = None
+    if getattr(model, "flat_top", False):
+        flat_top = torch.tensor([_flat_top_ratio(mono)], dtype=torch.float32)
     with torch.no_grad():
-        logit = model(x_t)
+        logit = model(x_t, flat_top=flat_top)
         p = float(torch.sigmoid(logit).item())
     return round(p, 4)
 

@@ -56,6 +56,7 @@ LR = 1e-3
 AUC_ZIEL = 0.80
 SR = 44100
 SCHEMA = "aurik.witness_training/1"
+FLAT_TOP_SCALE = 100.0  # Feature-Skalierung (Training + Produktions-Inferenz identisch, §V25-Parität)
 
 
 class _BestCheckpoint(TypedDict):
@@ -111,11 +112,11 @@ def _mel_fest_abs(audio: np.ndarray, sr: int) -> np.ndarray:
     return db
 
 
-_RMS_ZIEL = 0.2
-# Spiegel von ``scripts/train_witness_kopf.py::RMS_ZIEL`` (Produktions-
-# Normalisierung). Kanonisch ist die Definition im Kopf-Trainer — dieser Wert
-# darf nur dort geändert werden und ist über einen Paritäts-Test gepinnt
-# (test_witness_detektor.py::test_rms_ziel_spiegel_pin). Der Import vom
+RMS_ZIEL = 0.2
+# Namensidentischer Spiegel von ``scripts/train_witness_kopf.py::RMS_ZIEL``
+# (Produktions-Normalisierung). Kanonisch ist die Definition im Kopf-Trainer —
+# dieser Wert darf nur dort geändert werden und ist über einen Paritäts-Test
+# gepinnt (test_witness_detektor.py::test_rms_ziel_spiegel_pin). Der Import vom
 # Kopf-Trainer wäre zirkulär (train_witness_kopf importiert dieses Modul).
 
 
@@ -144,7 +145,7 @@ def _mel_fest_abs_normiert(audio: np.ndarray, sr: int) -> np.ndarray:
     """
     x1 = _fenster_1s(audio)
     rms = float(np.sqrt(np.mean(x1.astype(np.float64) ** 2)) + 1e-8)
-    return _mel_fest_abs((x1 / rms * _RMS_ZIEL).astype(np.float32), sr)
+    return _mel_fest_abs((x1 / rms * RMS_ZIEL).astype(np.float32), sr)
 
 
 def witness_rms_global_db(audio: np.ndarray) -> float:
@@ -181,8 +182,12 @@ def _rms_pad(audio: np.ndarray) -> float:
 
 
 def lade_witness(wd: dict) -> WitnessCRNN:
-    """Witness aus Checkpoint-Daten laden — rms_skip-kompatibel (eine Quelle, §V25)."""
-    return WitnessCRNN(int(wd["n_mels"]), rms_skip=bool(wd.get("rms_skip", False)))
+    """Witness aus Checkpoint-Daten laden — rms_skip-/flat_top-kompatibel (eine Quelle, §V25)."""
+    return WitnessCRNN(
+        int(wd["n_mels"]),
+        rms_skip=bool(wd.get("rms_skip", False)),
+        flat_top=bool(wd.get("flat_top", False)),
+    )
 
 
 def witness_rms_tensor(x: torch.Tensor) -> torch.Tensor:
@@ -192,6 +197,38 @@ def witness_rms_tensor(x: torch.Tensor) -> torch.Tensor:
     """
     power = torch.mean(x.reshape(len(x), -1) ** 2, dim=1)
     return 10.0 * torch.log10(power + 1e-10)
+
+
+def witness_flat_top_ratio(x: np.ndarray) -> float:
+    """Anteil der Samples, die an der Pegel-Decke gepinnt sind (M1-Erkennung: identische
+    Samples am Plateau). Hard-Clipping ist ein Waveform-Defekt — dieses Feature macht ihn
+    für den Witness sichtbar. Formel-identisch zur Produktions-Inferenz
+    (`backend/core/dsp/witness_detektor.py`); der Rückgabewert ist mit ``FLAT_TOP_SCALE``
+    skaliert (sonst verschwindet das 0,07-Signal im Gradienten neben den 192 GRU-Dimensionen).
+    """
+    a = np.abs(np.asarray(x, dtype=np.float64).reshape(-1))
+    if a.size == 0:
+        return 0.0
+    top = float(np.quantile(a, 0.999))
+    tol = max(1e-5, top * 1e-3)
+    return min(1.0, float(np.sum(a >= top - tol)) / float(a.size)) * FLAT_TOP_SCALE
+
+
+def witness_flat_top_nativ(pfad: Path) -> float:
+    """Flat-Top-Anteil auf der NATIVEN Sample-Rate der Datei.
+
+    Befund 2026-12-12: Resampling (48 kHz → 44,1 kHz) interpoliert die Plateaus weg
+    (7,0 % → 0,14 %) — das Waveform-Merkmal überlebt nur auf der nativen Rate.
+    """
+    from scipy.io import wavfile
+
+    roh = wavfile.read(str(pfad))
+    if not isinstance(roh, tuple) or len(roh) != 2:
+        return 0.0  # fail-closed (§V36): ohne lesbare Daten kein Flat-Top-Beleg
+    d = roh[1]
+    x = np.asarray(d, np.float64) / 32768.0
+    mono = x.mean(axis=1) if x.ndim == 2 else x
+    return witness_flat_top_ratio(mono)
 
 
 def _lade_region(pfad: Path, sr: int) -> np.ndarray | None:
@@ -216,12 +253,17 @@ class WitnessCRNN(nn.Module):
     `rms_skip=True`: der globale Pegel (dBFS) wird am BatchNorm vorbei als
     Skip-Feature an den Head geführt (Befund 2026-11-22: BatchNorm löscht die
     Pegel-Dimension, die pegellebende Defekte erst sichtbar macht).
+
+    `flat_top=True`: Anteil der an der Decke gepinnten Samples als Skip-Feature
+    (Befund 2026-12-12: Hard-Clipping ist ein Waveform-Defekt — das Mel-Bild zeigt
+    ihn bei milder Schwere kaum, der Witness blieb blind (Kontrast < 0,05)).
     """
 
-    def __init__(self, n_mels: int, rms_skip: bool = False):
+    def __init__(self, n_mels: int, rms_skip: bool = False, flat_top: bool = False):
         super().__init__()
         self.n_mels = n_mels
         self.rms_skip = bool(rms_skip)
+        self.flat_top = bool(flat_top)
         self.conv = nn.Sequential(
             nn.Conv2d(1, 16, 3, padding=1),
             nn.BatchNorm2d(16),
@@ -237,9 +279,24 @@ class WitnessCRNN(nn.Module):
             nn.MaxPool2d(2),
         )
         self.gru = nn.GRU(64 * (n_mels // 8), 96, batch_first=True, bidirectional=True)
-        self.head = nn.Linear(192 + (1 if self.rms_skip else 0), 1)
+        if self.flat_top:
+            # Reiner Feature-Head: Der Mel-Pfad ist für Hard-Clipping nachweislich blind
+            # (Befund 2026-12-12: CRNN-Kontrast 0,016–0,028 trotz 70×-diskriminativem
+            # Waveform-Feature) — der Witness wird zur 1-Feature-Logistik auf dem
+            # Flat-Top-Anteil statt das Feature neben 192 GRU-Dimensionen zu ertränken.
+            self.head = nn.Linear(1, 1)
+        else:
+            self.head = nn.Linear(192 + (1 if self.rms_skip else 0), 1)
+        if self.flat_top:
+            # Deterministischer Positiv-Prior (§G5 (GEBOTE.md), kein RNG):
+            # Flat-Top ⇒ Clipping ⇒ Schaden (ft≈7 ⇒ p≈1, ft≈0,1 ⇒ p≈0,02).
+            with torch.no_grad():
+                self.head.weight.data[0, 0] = 20.0
+                self.head.bias.data[0] = -6.0
 
-    def forward(self, x, rms_global=None):
+    def forward(self, x, rms_global=None, flat_top=None):
+        if self.flat_top:
+            return self.head(flat_top.view(x.shape[0], 1)).squeeze(-1)
         b = x.shape[0]
         h = self.conv(x)
         h = h.permute(0, 3, 1, 2).contiguous().view(b, -1, 64 * (x.shape[2] // 8))
@@ -251,8 +308,8 @@ class WitnessCRNN(nn.Module):
 
 
 def _baue_dataset(
-    klasse: str, manifest: Path | None = None, abs_mel: bool = False, rms_skip: bool = False
-) -> tuple[list[tuple[np.ndarray, int, str, float]], list[str], int]:
+    klasse: str, manifest: Path | None = None, abs_mel: bool = False, rms_skip: bool = False, flat_top: bool = False
+) -> tuple[list[tuple[np.ndarray, int, str, float, float]], list[str], int]:
     # None-Default statt `= MANIFEST`: Default-Argumente binden zur Definitionszeit,
     # sonst sieht ein Monkeypatch auf das Modul-MANIFEST (Tests) den alten Pfad.
     if manifest is None:
@@ -264,7 +321,7 @@ def _baue_dataset(
             eintraege.append(d)
     titel = sorted({e["titel"] for e in eintraege})
     holdout_titel = max(titel, key=lambda t: sum(1 for e in eintraege if e["titel"] == t))
-    daten: list[tuple[np.ndarray, int, str, float]] = []
+    daten: list[tuple[np.ndarray, int, str, float, float]] = []
     uebersprungen = 0
     for e in eintraege:
         c = _lade_region(Path(e["clean"]), SR)
@@ -281,8 +338,10 @@ def _baue_dataset(
         else:
             mel_c = _mel_fest(c, SR)
             mel_s = _mel_fest(s, SR)
-        daten.append((mel_c, 0, e["titel"], _rms_pad(c)))
-        daten.append((mel_s, 1, e["titel"], _rms_pad(s)))
+        daten.append((mel_c, 0, e["titel"], _rms_pad(c), witness_flat_top_nativ(Path(e["clean"])) if flat_top else 0.0))
+        daten.append(
+            (mel_s, 1, e["titel"], _rms_pad(s), witness_flat_top_nativ(Path(e["schaden"])) if flat_top else 0.0)
+        )
     return daten, [holdout_titel], uebersprungen
 
 
@@ -312,26 +371,29 @@ def trainiere(
     clean_gewicht: float = 1.0,
     abs_mel: bool = False,
     rms_skip: bool = False,
+    flat_top: bool = False,
     init_von: str | None = None,
 ) -> dict[str, Any]:
-    daten, holdouts, uebersprungen = _baue_dataset(klasse, manifest, abs_mel, rms_skip)
+    daten, holdouts, uebersprungen = _baue_dataset(klasse, manifest, abs_mel, rms_skip, flat_top)
     if not daten:
         return {"klasse": klasse, "fehler": "keine verwertbaren Regionen"}
-    train = [(m, l, r) for m, l, _t, r in daten if _t not in holdouts]
-    hold = [(m, l, r) for m, l, _t, r in daten if _t in holdouts]
+    train = [(m, l, r, f) for m, l, _t, r, f in daten if _t not in holdouts]
+    hold = [(m, l, r, f) for m, l, _t, r, f in daten if _t in holdouts]
     rng = np.random.default_rng(SEED)
     train = [train[i] for i in rng.permutation(len(train))]
     hold = [hold[i] for i in rng.permutation(len(hold))]
-    X_tr = np.stack([m for m, _, _ in train])[:, None, :, :]
-    y_tr = np.asarray([l for _, l, _ in train], dtype=np.float32)
-    R_tr = np.asarray([r for _, _, r in train], dtype=np.float32)
-    X_ho = np.stack([m for m, _, _ in hold])[:, None, :, :]
-    y_ho = np.asarray([l for _, l, _ in hold], dtype=np.float32)
-    R_ho = np.asarray([r for _, _, r in hold], dtype=np.float32)
+    X_tr = np.stack([m for m, _, _, _ in train])[:, None, :, :]
+    y_tr = np.asarray([l for _, l, _, _ in train], dtype=np.float32)
+    R_tr = np.asarray([r for _, _, r, _ in train], dtype=np.float32)
+    F_tr = np.asarray([f for _, _, _, f in train], dtype=np.float32)
+    X_ho = np.stack([m for m, _, _, _ in hold])[:, None, :, :]
+    y_ho = np.asarray([l for _, l, _, _ in hold], dtype=np.float32)
+    R_ho = np.asarray([r for _, _, r, _ in hold], dtype=np.float32)
+    F_ho = np.asarray([f for _, _, _, f in hold], dtype=np.float32)
     n_mels = X_tr.shape[2]
 
     _seed_all(SEED)
-    model = WitnessCRNN(n_mels, rms_skip=rms_skip)
+    model = WitnessCRNN(n_mels, rms_skip=rms_skip, flat_top=flat_top)
     if init_von is not None:
         # Transfer-Warmstart innerhalb derselben Defekt-Familie (D-K3-95-Nacharbeit
         # 2026-11-22, Spec-27-Zeile-7-Maximalausbau): daten-arme Klassen starten aus
@@ -345,9 +407,11 @@ def trainiere(
             )
         init_daten = torch.load(str(init_pfad), map_location="cpu", weights_only=False)
         init_skip = bool(init_daten.get("rms_skip", False))
-        if init_skip != bool(rms_skip):
+        init_ft = bool(init_daten.get("flat_top", False))
+        if init_skip != bool(rms_skip) or init_ft != bool(flat_top):
             raise ValueError(
-                f"Init-Witness {init_von} hat rms_skip={init_skip}, Ziel rms_skip={bool(rms_skip)} — "
+                f"Init-Witness {init_von} hat rms_skip={init_skip}/flat_top={init_ft}, "
+                f"Ziel rms_skip={bool(rms_skip)}/flat_top={bool(flat_top)} — "
                 "Repräsentationen unvereinbar (fail-closed, §V6 (VERBOTEN.md))"
             )
         model.load_state_dict(init_daten["state_dict"], strict=True)
@@ -360,8 +424,10 @@ def trainiere(
     Xt = torch.from_numpy(X_tr)
     yt = torch.from_numpy(y_tr)
     Rt = torch.from_numpy(R_tr)
+    Ft = torch.from_numpy(F_tr)
     Xho_t = torch.from_numpy(X_ho)
     Rho_t = torch.from_numpy(R_ho)
+    Fho_t = torch.from_numpy(F_ho)
     best: _BestCheckpoint = {"auc": 0.0, "epoch": -1, "state": None}
     for ep in range(EPOCHS):
         model.train()
@@ -369,7 +435,7 @@ def trainiere(
         for i in range(0, len(Xt), BATCH):
             idx = perm[i : i + BATCH]
             opt.zero_grad()
-            logits = model(Xt[idx], rms_global=Rt[idx] if rms_skip else None)
+            logits = model(Xt[idx], rms_global=Rt[idx] if rms_skip else None, flat_top=Ft[idx] if flat_top else None)
             yb = yt[idx]
             bce = loss_fn(logits, yb)
             gewichte = torch.where(yb > 0.5, torch.ones_like(bce), torch.full_like(bce, clean_gewicht))
@@ -383,7 +449,9 @@ def trainiere(
             opt.step()
         model.eval()
         with torch.no_grad():
-            p_ho = torch.sigmoid(model(Xho_t, rms_global=Rho_t if rms_skip else None)).numpy()
+            p_ho = torch.sigmoid(
+                model(Xho_t, rms_global=Rho_t if rms_skip else None, flat_top=Fho_t if flat_top else None)
+            ).numpy()
         auc_ho = _auc(y_ho, p_ho)
         if auc_ho > best["auc"]:
             best = {"auc": auc_ho, "epoch": ep, "state": {k: v.cpu().clone() for k, v in model.state_dict().items()}}
@@ -396,8 +464,10 @@ def trainiere(
     model.load_state_dict(best_state)
     model.eval()
     with torch.no_grad():
-        p_ho = torch.sigmoid(model(Xho_t, rms_global=Rho_t if rms_skip else None)).numpy()
-        p_tr = torch.sigmoid(model(Xt, rms_global=Rt if rms_skip else None)).numpy()
+        p_ho = torch.sigmoid(
+            model(Xho_t, rms_global=Rho_t if rms_skip else None, flat_top=Fho_t if flat_top else None)
+        ).numpy()
+        p_tr = torch.sigmoid(model(Xt, rms_global=Rt if rms_skip else None, flat_top=Ft if flat_top else None)).numpy()
     richtung_ok = bool(np.mean(p_ho[y_ho == 1]) > np.mean(p_ho[y_ho == 0]))
     gate = bool(best["auc"] >= AUC_ZIEL and richtung_ok)
 
@@ -405,7 +475,14 @@ def trainiere(
     out_dir.mkdir(parents=True, exist_ok=True)
     checkpoint = out_dir / "witness.pt"
     torch.save(
-        {"state_dict": best_state, "n_mels": n_mels, "frames": FRAMES, "seed": SEED, "rms_skip": bool(rms_skip)},
+        {
+            "state_dict": best_state,
+            "n_mels": n_mels,
+            "frames": FRAMES,
+            "seed": SEED,
+            "rms_skip": bool(rms_skip),
+            "flat_top": bool(flat_top),
+        },
         checkpoint,
     )
     report = {
@@ -428,6 +505,7 @@ def trainiere(
         "clean_gewicht": clean_gewicht,
         "abs_mel": bool(abs_mel),
         "rms_skip": bool(rms_skip),
+        "flat_top": bool(flat_top),
         "init_von": init_von,
         "checkpoint": str(checkpoint.relative_to(_ROOT)),
     }
@@ -450,6 +528,11 @@ def main(argv: list[str] | None = None) -> int:
         "--rms-skip",
         action="store_true",
         help="Globaler Pegel (dBFS) als Skip-Feature am BatchNorm vorbei in den Head (pegellebende Defekte, D-K3-95-Nacharbeit 2026-11-22)",
+    )
+    ap.add_argument(
+        "--flat-top",
+        action="store_true",
+        help="Anteil der an der Decke gepinnten Samples als Skip-Feature (Hard-Clipping-Waveform-Merkmal, Befund 2026-12-12: Mel-CRNN ist clipping-blind)",
     )
     ap.add_argument(
         "--lambda-kontrast",
@@ -489,6 +572,7 @@ def main(argv: list[str] | None = None) -> int:
             args.clean_gewicht,
             args.abs_mel,
             args.rms_skip,
+            args.flat_top,
             args.init_von,
         )
         for k in klassen

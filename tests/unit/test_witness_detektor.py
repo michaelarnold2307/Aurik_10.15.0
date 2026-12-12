@@ -45,11 +45,11 @@ def test_seed_konstanten() -> None:
 
 def test_training_without_selected_checkpoint_fails_explicitly(monkeypatch: pytest.MonkeyPatch) -> None:
     mel = np.zeros((64, tw.FRAMES), dtype=np.float32)
-    daten = [(mel, 0, "train", -20.0), (mel, 1, "holdout", -20.0)]
+    daten = [(mel, 0, "train", -20.0, 0.0), (mel, 1, "holdout", -20.0, 0.0)]
     monkeypatch.setattr(
         tw,
         "_baue_dataset",
-        lambda klasse, manifest=None, abs_mel=False, rms_skip=False: (daten, ["holdout"], 0),
+        lambda klasse, manifest=None, abs_mel=False, rms_skip=False, flat_top=False: (daten, ["holdout"], 0),
     )
     monkeypatch.setattr(tw, "EPOCHS", 0)
 
@@ -93,10 +93,10 @@ def test_dataset_leak_frei_nach_titel(monkeypatch: pytest.MonkeyPatch, tmp_path:
     daten, holdouts, _ = tw._baue_dataset("groove_echo")
     assert len(holdouts) == 1
     holdout_titel = holdouts[0]
-    train_titel = {t for _, _, t, _ in daten if t != holdout_titel}
+    train_titel = {t for _, _, t, _, _ in daten if t != holdout_titel}
     assert holdout_titel not in train_titel
-    # jedes Titel-Label kommt genau zweimal vor (clean=0, schaden=1)
-    assert {t for _, _, t, _ in daten} == {"TitelA", "TitelB", "TitelC"}
+    # jedes Titel-Label kommt je Region genau zweimal vor (clean=0, schaden=1)
+    assert {t for _, _, t, _, _ in daten} == {"TitelA", "TitelB", "TitelC"}
 
 
 # ---------------------------------------------------------------------------
@@ -176,7 +176,7 @@ def test_rms_ziel_spiegel_pin() -> None:
     entsprechen (eine Quelle der Wahrheit, §V25; Import wäre zirkulär)."""
     from scripts import train_witness_kopf as kopf
 
-    assert tw._RMS_ZIEL == kopf.RMS_ZIEL
+    assert tw.RMS_ZIEL == kopf.RMS_ZIEL
 
 
 def test_fenster_1s_pad_und_crop_konvention() -> None:
@@ -199,11 +199,53 @@ def test_abs_mel_normiert_entspricht_produktions_normalisierung() -> None:
     audio = (rng.standard_normal(50000) * 0.1).astype(np.float32)
     x1 = tw._fenster_1s(audio)
     rms = float(np.sqrt(np.mean(x1.astype(np.float64) ** 2)) + 1e-8)
-    manuell = tw._mel_fest_abs((x1 / rms * tw._RMS_ZIEL).astype(np.float32), 44100)
+    manuell = tw._mel_fest_abs((x1 / rms * tw.RMS_ZIEL).astype(np.float32), 44100)
     normiert = tw._mel_fest_abs_normiert(audio, 44100)
     assert np.allclose(normiert, manuell, atol=1e-6)
     # Normalisiertes Fenster hat tatsächlich RMS_ZIEL als Pegel-Ziel
-    assert float(np.sqrt(np.mean((x1 / rms * tw._RMS_ZIEL) ** 2))) == pytest.approx(tw._RMS_ZIEL, rel=1e-5)
+    assert float(np.sqrt(np.mean((x1 / rms * tw.RMS_ZIEL) ** 2))) == pytest.approx(tw.RMS_ZIEL, rel=1e-5)
+
+
+def test_flat_top_paritaet_training_inferenz():
+    """Training und Produktions-Inferenz müssen dasselbe Flat-Top-Feature sehen (§V25-Parität)."""
+    rng = np.random.default_rng(42)
+    x = rng.standard_normal(48000) * 0.1
+    x[: int(0.07 * len(x))] = 0.9  # hartes Plateau wie die Clipping-Rezepte
+    assert tw.witness_flat_top_ratio(x) == pytest.approx(wd._flat_top_ratio(x), abs=1e-9)
+    assert tw.witness_flat_top_ratio(x) == pytest.approx(7.0, rel=0.05)
+
+
+def test_flat_top_erkennt_hartes_clipping():
+    """Hartes Clipping erzeugt einen hohen Flat-Top-Anteil, Sinus bleibt niedrig (M1-Prinzip)."""
+    t = np.linspace(0, 1.0, 48000, endpoint=False)
+    sinus = 0.5 * np.sin(2 * np.pi * 440.0 * t)
+    clip = np.clip(2.0 * sinus, -0.6, 0.6)
+    assert tw.witness_flat_top_ratio(clip) > 50.0  # 7 % × FLAT_TOP_SCALE=100
+    assert tw.witness_flat_top_ratio(sinus) < 5.0
+
+
+def test_flat_top_resampling_zerstoert_plateaus_pin():
+    """Pin des Befunds 2026-12-12: Resampling interpoliert die Plateaus weg (7,0 % → 0,14 %)."""
+    from scipy.signal import resample_poly
+
+    t = np.linspace(0, 1.0, 48000, endpoint=False)
+    x = np.clip(2.0 * np.sin(2 * np.pi * 440.0 * t), -0.6, 0.6)
+    nativ = tw.witness_flat_top_ratio(x)
+    danach = tw.witness_flat_top_ratio(resample_poly(x, 44100, 48000))
+    assert nativ > 10.0 * danach
+
+
+def test_flat_top_head_reagiert_auf_feature():
+    """Das Flat-Top-Modell ist eine reine 1-Feature-Logistik (Mel-Pfad ist für Clipping blind)."""
+    import torch
+
+    m = tw.WitnessCRNN(128, flat_top=True)
+    m.eval()
+    x = torch.randn(1, 1, 128, 64)
+    with torch.no_grad():
+        p_hi = torch.sigmoid(m(x, flat_top=torch.tensor([[7.0]]))).item()
+        p_lo = torch.sigmoid(m(x, flat_top=torch.tensor([[0.1]]))).item()
+    assert p_hi > p_lo + 0.5
 
 
 def test_cli_leitet_kontrast_und_clean_gewicht_weiter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -213,8 +255,10 @@ def test_cli_leitet_kontrast_und_clean_gewicht_weiter(monkeypatch: pytest.Monkey
     manifest.write_text("", encoding="utf-8")
     aufrufe: list[tuple] = []
 
-    def fake_trainiere(klasse, manifest_pfad, lambda_kontrast, clean_gewicht, abs_mel, rms_skip, init_von=None):
-        aufrufe.append((klasse, lambda_kontrast, clean_gewicht, abs_mel, rms_skip, init_von))
+    def fake_trainiere(
+        klasse, manifest_pfad, lambda_kontrast, clean_gewicht, abs_mel, rms_skip, flat_top, init_von=None
+    ):
+        aufrufe.append((klasse, lambda_kontrast, clean_gewicht, abs_mel, rms_skip, flat_top, init_von))
         return {"klasse": klasse}
 
     monkeypatch.setattr(tw, "trainiere", fake_trainiere)
@@ -233,7 +277,7 @@ def test_cli_leitet_kontrast_und_clean_gewicht_weiter(monkeypatch: pytest.Monkey
         ]
     )
     assert rc == 0
-    assert aufrufe == [("dropouts", 0.5, 2.0, True, True, None)]
+    assert aufrufe == [("dropouts", 0.5, 2.0, True, True, False, None)]
 
 
 def test_cli_leitet_init_von_weiter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -242,7 +286,9 @@ def test_cli_leitet_init_von_weiter(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     manifest.write_text("", encoding="utf-8")
     aufrufe: list[tuple] = []
 
-    def fake_trainiere(klasse, manifest_pfad, lambda_kontrast, clean_gewicht, abs_mel, rms_skip, init_von=None):
+    def fake_trainiere(
+        klasse, manifest_pfad, lambda_kontrast, clean_gewicht, abs_mel, rms_skip, flat_top, init_von=None
+    ):
         aufrufe.append((klasse, init_von))
         return {"klasse": klasse}
 
@@ -269,11 +315,11 @@ def test_init_von_laedt_verwandten_witness(monkeypatch: pytest.MonkeyPatch, tmp_
     import torch
 
     mel = np.zeros((128, tw.FRAMES), dtype=np.float32)
-    daten = [(mel, 0, "train", -20.0), (mel, 1, "holdout", -20.0)]
+    daten = [(mel, 0, "train", -20.0, 0.0), (mel, 1, "holdout", -20.0, 0.0)]
     monkeypatch.setattr(
         tw,
         "_baue_dataset",
-        lambda klasse, manifest=None, abs_mel=False, rms_skip=False: (daten, ["holdout"], 0),
+        lambda klasse, manifest=None, abs_mel=False, rms_skip=False, flat_top=False: (daten, ["holdout"], 0),
     )
     monkeypatch.setattr(tw, "MODELS_DIR", tmp_path)
     monkeypatch.setattr(tw, "_ROOT", tmp_path)
@@ -295,11 +341,11 @@ def test_init_von_rms_skip_mismatch_fail_closed(monkeypatch: pytest.MonkeyPatch,
     import torch
 
     mel = np.zeros((128, tw.FRAMES), dtype=np.float32)
-    daten = [(mel, 0, "train", -20.0), (mel, 1, "holdout", -20.0)]
+    daten = [(mel, 0, "train", -20.0, 0.0), (mel, 1, "holdout", -20.0, 0.0)]
     monkeypatch.setattr(
         tw,
         "_baue_dataset",
-        lambda klasse, manifest=None, abs_mel=False, rms_skip=False: (daten, ["holdout"], 0),
+        lambda klasse, manifest=None, abs_mel=False, rms_skip=False, flat_top=False: (daten, ["holdout"], 0),
     )
     monkeypatch.setattr(tw, "MODELS_DIR", tmp_path)
     src_dir = tmp_path / "witness_dropouts"
