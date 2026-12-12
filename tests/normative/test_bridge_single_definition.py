@@ -22,12 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Tier 0); die verbleibenden 2 Drift-Paare tragen substantiell unterschiedliche
 # Körper — ihre Vereinheitlichung ist die §G15-Tier-1-Entscheidung. Jedes
 # NEUE Duplikat blockt.
-GEBUCHTE_DRIFT_PAARE: frozenset[str] = frozenset(
-    {
-        "build_export_quality_gate_payload",
-        "get_experience_insights",
-    }
-)
+GEBUCHTE_DRIFT_PAARE: frozenset[str] = frozenset()  # 2026-12-12: beide Rest-Paare konsolidiert (D-K3-153)
 
 
 def _doppelte_definitionen() -> dict[str, list[str]]:

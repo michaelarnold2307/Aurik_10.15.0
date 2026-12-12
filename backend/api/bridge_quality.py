@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from .bridge_audio import normalize_pipeline_health_state
+
 if TYPE_CHECKING:
     pass
 
@@ -279,28 +281,20 @@ def get_experience_insights(result: Any) -> dict[str, Any]:
         or _meta.get("degradation_status", "")
         or _stage_notes.get("degradation_status", "")
     )
-    from backend.api.bridge_audio import normalize_pipeline_health_state
-
     _degradation_status = normalize_pipeline_health_state(_raw_degradation).value
 
     _fqf_triggered = bool(_fqf.get("triggered", False))
     _fqf_status = str(_fqf.get("status", "") or "").strip().lower()
     _fqf_attempts = int(_fqf.get("attempts", 0)) if isinstance(_fqf.get("attempts", 0), (int, float)) else 0
-    _exp_profile = str(_meta.get("export_gate_profile", "") or "").strip()
-    _exp_material = str(_meta.get("export_gate_material", "") or "").strip()
-    _exp_thresholds = _coerce_dict_str_any(_meta.get("export_gate_thresholds"))
+    from .bridge import _build_bridge_calibration_dict, _export_gate_kontext  # lazy (Zyklus-Schutz)
+
+    _exp_ctx = _export_gate_kontext(result, _meta, _stage_notes, str(_degradation_status))
+    _exp_profile = str(_exp_ctx["profile"])
+    _exp_material = str(_exp_ctx["material"])
+    _exp_thresholds = _coerce_dict_str_any(_exp_ctx["thresholds"])
+    _exp_thresholds_source = str(_exp_ctx["thresholds_source"])
     _exp_signature = _coerce_dict_str_any(_meta.get("export_gate_signal_signature"))
-    _exp_preserve_signal = _safe01(_meta.get("export_gate_preserve_signal", 0.0))
-    _xp_stage_profile = _coerce_dict_str_any(_stage_notes.get("exzellenz_recovery_profile"))
-    if _xp_stage_profile:
-        _exp_preserve_signal = max(_exp_preserve_signal, _safe01(_xp_stage_profile.get("preserve_signal", 0.0)))
-    if not _exp_profile:
-        if _exp_preserve_signal >= 0.55:
-            _exp_profile = "fragile_or_transient_risk"
-        elif _exp_preserve_signal <= 0.20 and _degradation_status == "ok":
-            _exp_profile = "modern_stable"
-        else:
-            _exp_profile = "neutral"
+    _exp_preserve_signal = float(_exp_ctx["preserve_signal"])
 
     # Keep bridge and export-workflow semantics aligned for recovered/degraded fallback-floor runs.
     if _fqf_triggered and _fqf_status in {"recovered", "degraded", "failed", "fail"}:
@@ -326,7 +320,9 @@ def get_experience_insights(result: Any) -> dict[str, Any]:
     )
     _failure_class = "none"
     if _degradation_status in {"blocked", "critical_degraded", "degraded"}:
-        if _pipeline_like_failure or (_qe_threshold <= 0.0001 and bool(_root_cause)):
+        if _pipeline_like_failure or (
+            _exp_thresholds_source == "export_gate_meta" and _qe_threshold <= 0.0001 and bool(_root_cause)
+        ):
             _failure_class = "technical_failure"
         else:
             _failure_class = "quality_failure"
@@ -409,12 +405,15 @@ def get_experience_insights(result: Any) -> dict[str, Any]:
             "best_possible_reached": bool(_fqf_status == "recovered"),
             "fallback_quality_floor_status": str(_fqf.get("status", "passed") or "passed"),
             "profile": str(_exp_profile),
+            "profile_source": str(_exp_ctx["profile_source"]),
             "material": str(_exp_material),
+            "material_source": str(_exp_ctx["material_source"]),
             "preserve_signal": float(_exp_preserve_signal),
             "thresholds": {
                 "quality_estimate": _qe_threshold,
                 "level_drop_db": _safe_float(_exp_thresholds.get("level_drop_db", 0.0), 0.0),
             },
+            "thresholds_source": str(_exp_thresholds_source),
             "signal_signature": {
                 "crest_db": _safe_float(_exp_signature.get("crest_db", 0.0), 0.0),
                 "hf_ratio": _safe01(_exp_signature.get("hf_ratio", 0.0)),
@@ -452,6 +451,13 @@ def get_experience_insights(result: Any) -> dict[str, Any]:
                 int(_rc.get("transfer_generation_count", 0))
                 if isinstance(_rc.get("transfer_generation_count", 0), (int, float))
                 else 0
+            ),
+            # §Bridge: Vollständige Kalibrierungsdaten für Frontend (kein Direktimport!)
+            "_bridge_calibration": _build_bridge_calibration_dict(),
+            "hf_loss_db": (
+                _safe_float(_rc.get("hf_loss_db", 0.0), 0.0)
+                if isinstance(_rc.get("hf_loss_db"), (int, float))
+                else None
             ),
         },
         # §0/§2.46 HF-Hallucination-Guard: Treffer-Aggregation für UI-Klangtreue-Hinweis
@@ -495,11 +501,6 @@ def get_experience_insights(result: Any) -> dict[str, Any]:
         "carrier_chain_recovery_ratio": _safe_float(_meta.get("carrier_chain_recovery_ratio", 0.0), 0.0),
         "carrier_reference_shifted": bool(_meta.get("reference_shifted", False)),
     }
-
-
-# ---------------------------------------------------------------------------
-# Goal Feedback Recording (§C10 Bayesian EMA Calibration)
-# ---------------------------------------------------------------------------
 
 
 def record_goal_feedback(

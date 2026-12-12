@@ -171,11 +171,13 @@ def test_export_payload_includes_acoustic_validation_once(monkeypatch) -> None:
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from backend.api import bridge
+    from backend.api import bridge, bridge_export
 
     result = SimpleNamespace(metadata={"degradation_status": "ok"})
     validate = Mock(return_value=(False, ["Hörschutz-Veto"]))
-    monkeypatch.setattr(bridge, "validate_export_quality", validate)
+    # N11-Konsolidierung 2026-12-12: kanonischer Builder lebt in bridge_export
+    # (bridge re-exportiert nur) — der Patch zielt auf die kanonische Quelle.
+    monkeypatch.setattr(bridge_export, "validate_export_quality", validate)
     gate = bridge.build_export_quality_gate_payload(result)
     validate.assert_called_once_with(result)
     assert not gate["passed"]
