@@ -140,24 +140,13 @@ def phase_auslassungen_anwenden(selected_phases: list[str], roh: str, rezept: st
 def _dominantes_rezept(defect_result) -> str | None:
     """Dominanter Defekttyp als Rezept-Schlüssel (Tier-1-Welle, D-K3-167).
 
-    Schlüssel = DefectType-Wert des schwersten Scores; fail-closed None bei
-    unbekannter Form (§V6 (copilot-instructions.md)) — die zentrale
-    Rezept→Maßnahmen-Tabelle wirkt nie auf unbekanntem Zustand.
+    Delegiert an die zentrale Ableitung music_model_flags.dominantes_rezept
+    (eine Quelle, §G9 (copilot-instructions.md)); fail-closed None bei
+    unbekannter Form (§V6 (copilot-instructions.md)).
     """
-    try:
-        scores = getattr(defect_result, "scores", None)
-        if not isinstance(scores, dict) or not scores:
-            return None
-        top = max(scores.items(), key=lambda kv: float(getattr(kv[1], "severity", 0.0) or 0.0))
-        typ = top[0]
-        wert = getattr(typ, "value", None)
-        name = wert if isinstance(wert, str) and wert.strip() else str(typ)
-        return name.strip() if name and name.strip() else None
-    except Exception as exc:  # pylint: disable=broad-except
-        logger.warning(
-            "§V6 (copilot-instructions.md): Rezept-Ableitung fehlgeschlagen (%s) — keine Tabellen-Wirkung", exc
-        )
-        return None
+    from backend.core.music_model_flags import dominantes_rezept  # pylint: disable=import-outside-toplevel
+
+    return dominantes_rezept(getattr(defect_result, "scores", None))
 
 
 # §Perf: Session-scoped Cache für _fast_goal_snapshot — wird zu Beginn jedes restore()-Aufrufs

@@ -301,6 +301,36 @@ _SCALAR_MIN = 0.05
 _SCALAR_MAX = 1.05
 
 
+def dominantes_rezept(scores) -> str | None:
+    """Dominanter Defekttyp aus einem Scores-Dict (DefectType → Score mit `.severity`).
+
+    Schlüssel = DefectType-Wert des schwersten Scores; fail-closed None bei
+    unbekannter Form (§V6 (copilot-instructions.md)) — die zentralen
+    Rezept→Maßnahmen-Tabellen wirken nie auf unbekanntem Zustand. Rein
+    (§G5 (copilot-instructions.md)), wirft nie.
+    """
+    try:
+        if not isinstance(scores, dict) or not scores:
+            return None
+
+        def _severitaet(score) -> float:
+            wert = getattr(score, "severity", None)
+            if wert is None and isinstance(score, (int, float)):
+                wert = score
+            return float(wert or 0.0)
+
+        top = max(scores.items(), key=lambda kv: _severitaet(kv[1]))
+        typ = top[0]
+        wert = getattr(typ, "value", None)
+        name = wert if isinstance(wert, str) and wert.strip() else str(typ)
+        return name.strip() if name and name.strip() else None
+    except Exception as exc:  # pylint: disable=broad-except
+        logger.warning(
+            "§V6 (copilot-instructions.md): Rezept-Ableitung fehlgeschlagen (%s) — keine Tabellen-Wirkung", exc
+        )
+        return None
+
+
 def rezept_phasen_auslassungen(rezept: str | None) -> list[str]:
     """Phasen-IDs der zentralen Tabelle für das Rezept (fail-closed, §V6 (copilot-instructions.md)).
 

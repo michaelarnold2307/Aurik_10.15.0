@@ -14,6 +14,7 @@ import types
 import pytest
 
 from backend.core import music_model_flags as mf
+from backend.core import song_calibration_profile as scp
 from backend.core import unified_restorer_v3 as uv3
 
 
@@ -103,3 +104,35 @@ def test_dominantes_rezept_aus_defect_result():
     # String-Keys als Fallback
     res.scores = {"mp3_128": FakeScore(0.8), "raum": FakeScore(0.1)}
     assert uv3._dominantes_rezept(res) == "mp3_128"
+    # Numerische Score-Werte (dict[str, float], wie in der Profil-Signatur)
+    assert mf.dominantes_rezept({"raum": 0.2, "kammfilter": 0.7}) == "kammfilter"
+    assert mf.dominantes_rezept({}) is None
+    assert mf.dominantes_rezept(None) is None
+
+
+def test_profil_rezept_faktor_default_neutral(tabellen):
+    """Mechanismus 3 am Verbraucher: leere Tabelle ⇒ global_scalar exakt wie bisher."""
+    scores = {"kammfilter": 0.9, "raum": 0.1}
+    basis = scp._compute_global_scalar(60.0, 20.0, 0.9)
+    profil = scp.build_calibration_profile(
+        material_type="vinyl",
+        restorability_score=60.0,
+        input_snr_db=20.0,
+        max_defect_severity=0.9,
+        defect_scores=scores,
+    )
+    assert profil.global_scalar == pytest.approx(basis)
+
+
+def test_profil_rezept_faktor_wirkt_zentral(tabellen):
+    tabellen.REZEPT_GLOBAL_SCALAR["kammfilter"] = 0.5
+    scores = {"kammfilter": 0.9, "raum": 0.1}
+    basis = scp._compute_global_scalar(60.0, 20.0, 0.9)
+    profil = scp.build_calibration_profile(
+        material_type="vinyl",
+        restorability_score=60.0,
+        input_snr_db=20.0,
+        max_defect_severity=0.9,
+        defect_scores=scores,
+    )
+    assert profil.global_scalar == pytest.approx(basis * 0.5)

@@ -107,11 +107,29 @@ def build_calibration_profile(
         restorability_score=restorability_score,
         pipeline_confidence=pipeline_confidence,
         genre_label=genre_label,
-        global_scalar=_compute_global_scalar(restorability_score, input_snr_db, max_defect_severity),
+        global_scalar=_compute_global_scalar(restorability_score, input_snr_db, max_defect_severity)
+        * _rezept_faktor(defect_scores),
         noise_floor_db=_estimate_noise_floor(input_snr_db, material_type),
         dynamic_range_db=_estimate_dynamic_range(input_snr_db, max_defect_severity),
     )
     return profile
+
+
+def _rezept_faktor(defect_scores: dict | None) -> float:
+    """Zentraler Rezept-Hebel der Tier-1-Welle (D-K3-167, Mechanismus 3).
+
+    Multipliziert den berechneten global_scalar mit dem tabellierten
+    Rezept-Skalar (music_model_flags.REZEPT_GLOBAL_SCALAR). Default
+    (leere Tabelle) = 1,0 ⇒ bit-identisches Bestandsverhalten;
+    fail-closed (§V6 (copilot-instructions.md)), rein (§G5
+    (copilot-instructions.md)), wirft nie.
+    """
+    from backend.core.music_model_flags import (  # pylint: disable=import-outside-toplevel
+        dominantes_rezept,
+        rezept_global_scalar,
+    )
+
+    return rezept_global_scalar(dominantes_rezept(defect_scores))
 
 
 def _compute_global_scalar(
