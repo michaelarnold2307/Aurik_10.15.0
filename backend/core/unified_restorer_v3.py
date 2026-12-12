@@ -104,16 +104,25 @@ logger = logging.getLogger(__name__)
 _AUSLASSUNG_ENV = "AURIK_PHASE_AUSLASSEN"
 
 
-def phase_auslassungen_anwenden(selected_phases: list[str], roh: str) -> list[str]:
+def phase_auslassungen_anwenden(selected_phases: list[str], roh: str, rezept: str | None = None) -> list[str]:
     """Entfernt die per Komma getrennten Phasen-IDs aus der Auswahl (reine Funktion, §G5 (copilot-instructions.md)).
 
     Research-only für das Ablations-Audit (D-K3-110): gleicher Input ⇒ gleiche
     Auswahl; Reihenfolge bleibt erhalten; unbekannte IDs werden gewarnt und
     ignoriert (Forschungswerkzeug, kein Gate, kein Flag-Flip).
+    `rezept` (Tier-1-Welle D-K3-167, Mechanismus 2): zusätzlich werden die
+    zentral-tabellierten Phasen des Rezepts entfernt
+    (music_model_flags.REZEPT_PHASEN_AUSLASSEN) — Default (leere Tabelle)
+    = bit-identisches Bestandsverhalten.
     """
-    if not roh or not roh.strip():
+    # Tier-1-Welle: zentrale Rezept-Tabelle (eine Quelle, §V7 (copilot-instructions.md))
+    from backend.core.music_model_flags import rezept_phasen_auslassungen  # pylint: disable=import-outside-toplevel
+
+    tabellen_namen = set(rezept_phasen_auslassungen(rezept))
+    roh_namen = {n.strip() for n in roh.split(",") if n.strip()} if (roh or "").strip() else set()
+    namen = roh_namen | tabellen_namen
+    if not namen:
         return list(selected_phases)
-    namen = {n.strip() for n in roh.split(",") if n.strip()}
     vorhanden = set(selected_phases)
     entfernt = sorted(namen & vorhanden)
     unbekannt = sorted(namen - vorhanden)
@@ -126,6 +135,29 @@ def phase_auslassungen_anwenden(selected_phases: list[str], roh: str) -> list[st
     if unbekannt:
         logger.warning("§AUSLASSUNG: unbekannte Phasen-IDs ignoriert: %s", unbekannt)
     return [p for p in selected_phases if p not in namen]
+
+
+def _dominantes_rezept(defect_result) -> str | None:
+    """Dominanter Defekttyp als Rezept-Schlüssel (Tier-1-Welle, D-K3-167).
+
+    Schlüssel = DefectType-Wert des schwersten Scores; fail-closed None bei
+    unbekannter Form (§V6 (copilot-instructions.md)) — die zentrale
+    Rezept→Maßnahmen-Tabelle wirkt nie auf unbekanntem Zustand.
+    """
+    try:
+        scores = getattr(defect_result, "scores", None)
+        if not isinstance(scores, dict) or not scores:
+            return None
+        top = max(scores.items(), key=lambda kv: float(getattr(kv[1], "severity", 0.0) or 0.0))
+        typ = top[0]
+        wert = getattr(typ, "value", None)
+        name = wert if isinstance(wert, str) and wert.strip() else str(typ)
+        return name.strip() if name and name.strip() else None
+    except Exception as exc:  # pylint: disable=broad-except
+        logger.warning(
+            "§V6 (copilot-instructions.md): Rezept-Ableitung fehlgeschlagen (%s) — keine Tabellen-Wirkung", exc
+        )
+        return None
 
 
 # §Perf: Session-scoped Cache für _fast_goal_snapshot — wird zu Beginn jedes restore()-Aufrufs
@@ -41463,9 +41495,12 @@ class UnifiedRestorerV3:
 
         # §G14 (copilot-instructions.md)/D-K3-110 Modus B (Ablations-Audit, research-only): Einzel-Phasen
         # über die Umgebung auslassen — kein Produktionsverhalten ohne Variable.
+        # Tier-1-Welle (D-K3-167, Mechanismus 2): zentrale Rezept→Phasen-Tabelle
+        # (Default leer ⇒ bit-identisches Bestandsverhalten).
         _auslass_roh = os.environ.get(_AUSLASSUNG_ENV, "").strip()
-        if _auslass_roh:
-            selected_phases = phase_auslassungen_anwenden(selected_phases, _auslass_roh)
+        _rezept = _dominantes_rezept(defect_result)
+        if _auslass_roh or _rezept:
+            selected_phases = phase_auslassungen_anwenden(selected_phases, _auslass_roh, rezept=_rezept)
 
         _active_phase_coalitions = self.get_active_phase_coalitions(
             selected_phases,

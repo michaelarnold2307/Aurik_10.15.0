@@ -186,7 +186,11 @@ use_audibility_budget: bool = False  # Hörordnung §4 (hoerordnung.instructions
 
 # ── Model Paths (relative to project root) ──────────────────────────────────
 
+import logging
+import math
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 _PROJECT_ROOT = Path(__file__).parent.parent.parent
 
@@ -273,3 +277,62 @@ def resolve_model_path(model_key: str) -> Path | None:
     if legacy_path and legacy_path.exists():
         return legacy_path
     return None
+
+
+# ── Tier-1-Welle (D-K3-167, §0b R-1 Minimal-Eingriff) ───────────────────────
+# Zentrale Rezept→Maßnahmen-Tabellen (eine Quelle, §G9 (copilot-instructions.md),
+# §V7 (copilot-instructions.md): Stärke-Entscheidungen zentral, keine
+# Phasen-individuellen Schwellwerte). DEFAULT = heutiger Zustand: leere
+# Tabellen ⇒ bit-identisches Bestandsverhalten. Jeder Eintrag braucht seine
+# eigene Abnahme (gepaarte DRT-8-Messung + §4-Hör-Sign-off, N7 Tier 1) —
+# Vorlage: docs/reports/current/2026-12-11_eingriffs_senkungs_plan.md.
+# Rezept-Schlüssel = DefectType-Werte (backend/core/defect_scanner.py).
+
+REZEPT_PHASEN_AUSLASSEN: dict[str, list[str]] = {}
+# Rezept → Phasen-IDs, die auf Rezept-Material übersprungen werden
+# (Mechanismus 2 des Eingriffs-Senkungs-Plans). Verbraucher:
+# backend/core/unified_restorer_v3.py `phase_auslassungen_anwenden`.
+
+REZEPT_GLOBAL_SCALAR: dict[str, float] = {}
+# Rezept → zentraler Gesamt-Hebel (Mechanismus 3; 0,05–1,05, fehlend = 1,0).
+# Verbraucher: Song-Calibration-Profil (backend/core/dsp/witness_correction_loop.py).
+
+_SCALAR_MIN = 0.05
+_SCALAR_MAX = 1.05
+
+
+def rezept_phasen_auslassungen(rezept: str | None) -> list[str]:
+    """Phasen-IDs der zentralen Tabelle für das Rezept (fail-closed, §V6 (copilot-instructions.md)).
+
+    Unbekanntes/fehlendes Rezept ⇒ leere Liste (kein Überspringen). Rein
+    (§G5 (copilot-instructions.md)), wirft nie.
+    """
+    if not rezept:
+        return []
+    eintrag = REZEPT_PHASEN_AUSLASSEN.get(rezept)
+    if not eintrag:
+        return []
+    return [str(p).strip() for p in eintrag if str(p).strip()]
+
+
+def rezept_global_scalar(rezept: str | None) -> float:
+    """Zentraler Stärke-Hebel für das Rezept (Default 1,0 = heutiger Zustand).
+
+    Clamp auf [_SCALAR_MIN, _SCALAR_MAX]; ungültige Werte (NaN/Inf/≤0)
+    fallen mit §V6-Warnung (copilot-instructions.md) auf 1,0 zurück —
+    fail-closed, nie aggressiver als heute.
+    """
+    if not rezept or rezept not in REZEPT_GLOBAL_SCALAR:
+        return 1.0
+    wert = REZEPT_GLOBAL_SCALAR[rezept]
+    try:
+        wert_f = float(wert)
+    except (TypeError, ValueError):
+        logger.warning("§V6 (copilot-instructions.md): REZEPT_GLOBAL_SCALAR[%r] ungültig (%r) — 1,0", rezept, wert)
+        return 1.0
+    if not math.isfinite(wert_f) or wert_f <= 0.0:
+        logger.warning(
+            "§V6 (copilot-instructions.md): REZEPT_GLOBAL_SCALAR[%r] nicht endlich/positiv (%r) — 1,0", rezept, wert_f
+        )
+        return 1.0
+    return float(min(_SCALAR_MAX, max(_SCALAR_MIN, wert_f)))
