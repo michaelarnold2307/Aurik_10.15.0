@@ -246,3 +246,68 @@ def test_cross_ear_bmld_release():
     # Determinismus (§G5 (copilot-instructions.md))
     nus0_b = residual_audibility(res, ctx, SR, temporal_masking=False, stereo_pair=(dio, nu))
     assert nus0_b["binaural_boost_db"] == nus0["binaural_boost_db"]
+
+
+def test_repair_objective_met_bmld_off_identical():
+    """use_bmld=False muss zum bisherigen Mono-Verhalten identisch sein (D-K3-177)."""
+    import numpy as np
+
+    from backend.core.dsp.audibility_targets import repair_objective_met
+
+    rng = np.random.default_rng(7)
+    sig = rng.normal(0, 0.01, (2, 4096)).astype(np.float64)
+    mask = np.zeros(4096, dtype=bool)
+    mask[1000:1060] = True
+    rep = sig.copy()
+    rep[:, 1000:1060] *= 0.02  # Rest in der Defektregion
+
+    base = repair_objective_met(sig, rep, mask, 48000)
+    off = repair_objective_met(sig, rep, mask, 48000, use_bmld=False)
+    assert base == off
+
+
+def test_repair_objective_met_bmld_forwards_stereo_pair(monkeypatch):
+    """use_bmld=True reicht bei Stereo-Eingang ein Stereo-Paar an residual_audibility (D-K3-177)."""
+    import numpy as np
+
+    import backend.core.dsp.audibility_targets as at
+
+    rng = np.random.default_rng(11)
+    sig = rng.normal(0, 0.01, (2, 4096)).astype(np.float64)
+    mask = np.zeros(4096, dtype=bool)
+    mask[1000:1060] = True
+    rep = sig.copy()
+    rep[:, 1000:1060] *= 0.02
+
+    captured: dict = {}
+    real = at.residual_audibility
+
+    def _spy(*args, **kwargs):
+        captured["stereo_pair"] = kwargs.get("stereo_pair")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(at, "residual_audibility", _spy)
+    at.repair_objective_met(sig, rep, mask, 48000, use_bmld=True)
+
+    assert captured.get("stereo_pair") is not None
+    rest_st, ctx_st = captured["stereo_pair"]
+    assert rest_st.ndim == 2 and rest_st.shape[0] == 2
+    assert ctx_st.ndim == 2 and ctx_st.shape[0] == 2
+
+
+def test_repair_objective_met_bmld_mono_fail_closed():
+    """Mono-Eingang + use_bmld=True bleibt fail-closed (kein Paar, Ergebnis identisch)."""
+    import numpy as np
+
+    from backend.core.dsp.audibility_targets import repair_objective_met
+
+    rng = np.random.default_rng(13)
+    sig = rng.normal(0, 0.01, 4096).astype(np.float64)
+    mask = np.zeros(4096, dtype=bool)
+    mask[1000:1060] = True
+    rep = sig.copy()
+    rep[1000:1060] *= 0.02
+
+    base = repair_objective_met(sig, rep, mask, 48000)
+    on = repair_objective_met(sig, rep, mask, 48000, use_bmld=True)
+    assert base == on

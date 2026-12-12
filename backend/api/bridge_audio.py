@@ -241,7 +241,7 @@ def inject_cd_noise_profile(
         return audio
 
 
-def prepare_export_audio(audio, sample_rate: int, *, bit_depth: int = 24) -> np.ndarray:
+def prepare_export_audio(audio: np.ndarray, sample_rate: int, *, bit_depth: int = 24) -> np.ndarray:
     """Export-Vorbereitung für Fallback-Schreiber (§G4 + §V5 (copilot-instructions.md)).
 
     Spiegel der AudioExporter-Kette: erst CD-Rauschprofil (§G4 (GEBOTE.md), kein Opt-out),
@@ -259,7 +259,7 @@ def prepare_export_audio(audio, sample_rate: int, *, bit_depth: int = 24) -> np.
         _flat = np.asarray(audio, dtype=np.float32).ravel()
         _seed = int.from_bytes(hashlib.sha256(_flat.tobytes()).digest()[:8], "big")
         try:
-            from backend.core.dsp.powr_dither import apply_powr_dither  # type: ignore[import]
+            from backend.core.dsp.powr_dither import apply_powr_dither
 
             audio = apply_powr_dither(audio, sample_rate, bit_depth=bit_depth, seed=_seed)
         except (

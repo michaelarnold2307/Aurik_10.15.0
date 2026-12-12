@@ -47,6 +47,11 @@ use_resemblyzer_music: bool = False  # Resemblyzer-Embedder Musik-Freigabe — R
 # Eingang). Nach §III.11 (copilot-instructions.md) darf er Musik/Gesang erst nach Musik-Fine-Tune (F9)
 # beurteilen; bis dahin trägt der domänenneutrale DSP-Proxy (MFCC + spektraler Centroid) die Messung.
 # True ⇒ Embedder-Messung ist freigeschaltet.
+use_bmld_audibility: bool = False  # BMLD-Freisetzung (Hörordnung §4 L3, D-K3-86/D-K3-169 C5): die Declick-
+# Zielabnahme rechnet mit binauraler Maskierungs-Freisetzung (EC-Modell Durlach 1963,
+# interaural_cues.bmld_release_db; N0S0 0 dB, NuS0 ≈ 2,7 dB, NπS0 ≈ 15 dB — nur Schwellensenkung, nie
+# -anhebung). Klangwirksam ⇒ §4-Sign-off vor Flip (§G9 (copilot-instructions.md)); bis dahin bit-identisch
+# (Flag AUS). Verdrahtet in declick_core._log_repair_objective → audibility_targets.repair_objective_met.
 use_scnet_music: bool = False  # SCNet-4-Stems-Tier (§P1-2/TODO-P1-2) — A/B gegen die FAIR gemessene
 # Demucs-v4-Stufe gewonnen (+1,96…+3,59 dB SI-SDR; docs/reports/current/2026-10-06_p1_2_scnet_vs_demucs_fair_ab.md),
 # danach aber OHNE Hörordnungs-Sign-off (§v10.802 copilot-instructions.md) und auf CPU ~7× langsamer

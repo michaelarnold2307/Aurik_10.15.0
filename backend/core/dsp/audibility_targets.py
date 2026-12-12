@@ -244,6 +244,7 @@ def repair_objective_met(
     defect_mask: np.ndarray,
     sr: int,
     margin_db: float = 6.0,
+    use_bmld: bool = False,
 ) -> dict[str, bool | float]:
     """Doppelte Zielabnahme: Materialerhalt UND Rest-unter-Ziel.
 
@@ -253,6 +254,13 @@ def repair_objective_met(
     Rest-unter-Ziel: AN den Defektstellen bleibt der Impulsrest unter
     target_db; die Maske kommt aus dem Kontext mit ausgenULLTER Defektstelle
     (sonst maskiert der Rest sich selbst — Befund 2026-10-02).
+
+    ``use_bmld`` (Hörordnung §4 L3, D-K3-86/D-K3-169 C5): reicht bei
+    Stereo-Eingang das Paar (Rest, Kontext mit ausgenullter Defektstelle)
+    an ``residual_audibility`` weiter, damit die binaurale Maskierungs-
+    Freisetzung (EC-Modell, Durlach 1963) die effektive Schwelle senken
+    kann — fail-closed (ungültiges Paar ⇒ boost 0). Klangwirksam, daher
+    nur über Flag ``use_bmld_audibility`` (§4 vor Flip); Default bit-identisch.
     """
     orig = np.asarray(original, dtype=np.float64).ravel()
     rep = np.asarray(repaired, dtype=np.float64).ravel()
@@ -263,9 +271,27 @@ def repair_objective_met(
     mask[: min(n, m_in.size)] = m_in[: min(n, m_in.size)]
     removed = orig - rep
 
+    _bmld_pair: tuple[np.ndarray, np.ndarray] | None = None
+    if use_bmld:
+        try:
+            _r = np.asarray(repaired, dtype=np.float64)
+            if _r.ndim == 2 and _r.shape[0] == 2:
+                from scipy.signal import medfilt
+
+                _n_st = _r.shape[1]
+                _m2 = np.zeros((2, _n_st), dtype=bool)
+                _m2[:, : min(_n_st, m_in.size)] = m_in[: min(_n_st, m_in.size)]
+                _rest_st = np.stack([np.abs(_r[c] - medfilt(_r[c], kernel_size=5)) * _m2[c] for c in range(2)])
+                _ctx_st = _r.copy()
+                _ctx_st[_m2] = 0.0
+                _bmld_pair = (_rest_st, _ctx_st)
+        except Exception as _bmld_exc:  # fail-closed (§V6 (copilot-instructions.md))
+            logger.debug("BMLD-Paar in repair_objective_met nicht konstruierbar (fail-closed None): %s", _bmld_exc)
+            _bmld_pair = None
+
     outside = removed.copy()
     outside[mask] = 0.0
-    mat = residual_audibility(outside, rep, sr, margin_db=margin_db)
+    mat = residual_audibility(outside, rep, sr, margin_db=margin_db, stereo_pair=_bmld_pair)
     material_preserved = not bool(mat["audible"])
 
     from scipy.signal import medfilt
@@ -273,7 +299,7 @@ def repair_objective_met(
     rest = np.abs(rep - medfilt(rep, kernel_size=5)) * mask
     rest_context = rep.copy()
     rest_context[mask] = 0.0
-    rest_rep = residual_audibility(rest, rest_context, sr, margin_db=margin_db)
+    rest_rep = residual_audibility(rest, rest_context, sr, margin_db=margin_db, stereo_pair=_bmld_pair)
     rest_subaudible = bool(rest_rep["objective_met"])
 
     return {
@@ -286,10 +312,15 @@ def repair_objective_met(
 
 
 def verify_declick_repair(
-    original: np.ndarray, repaired: np.ndarray, defect_mask: np.ndarray, sr: int, margin_db: float = 6.0
+    original: np.ndarray,
+    repaired: np.ndarray,
+    defect_mask: np.ndarray,
+    sr: int,
+    margin_db: float = 6.0,
+    use_bmld: bool = False,
 ) -> dict[str, bool | float]:
     """Zielabnahme für Declick-Kern-Repairs (declick_core)."""
-    return repair_objective_met(original, repaired, defect_mask, sr, margin_db=margin_db)
+    return repair_objective_met(original, repaired, defect_mask, sr, margin_db=margin_db, use_bmld=use_bmld)
 
 
 def repair_until_inaudible(

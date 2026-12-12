@@ -323,8 +323,9 @@ def _log_repair_objective(
     """Zielabnahme-Report (Hörordnung Ebene 2) — sichtbar statt still."""
     try:
         from backend.core.dsp.audibility_targets import verify_declick_repair
+        from backend.core.music_model_flags import use_bmld_audibility
 
-        report = verify_declick_repair(original, repaired, mask, sr)
+        report = verify_declick_repair(original, repaired, mask, sr, use_bmld=use_bmld_audibility)
         if not bool(report["objective_met"]):
             logger.warning(
                 "%s: Zielabnahme verfehlt (material=%s rest=%s) — bestmöglich beibehalten (§0c/§V6 (VERBOTEN.md))",

@@ -717,6 +717,8 @@ class CrackleRemovalPhase(PhaseInterface):
 
         import soundfile as sf
 
+        from backend.core.dsp.powr_dither import quantize_to_int as _q16_09
+
         try:
             # Create temp files
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp_in:
@@ -733,7 +735,10 @@ class CrackleRemovalPhase(PhaseInterface):
                 # (Docker/scipy) meldeten sonst „Format not recognised".
                 sr = int(sample_rate)
                 _to_write = audio.T if audio.ndim == 2 else audio
-                sf.write(tmp_in_path, _to_write, sr, subtype="PCM_16")
+                # §V5 (copilot-instructions.md): PCM_16-Zwischenschritt dithern
+                # (Noise-Shaping-Kern; Seed aus dem Audio-Hash ⇒ deterministisch,
+                # §G5 (copilot-instructions.md)) statt nackter soundfile-Quantisierung.
+                sf.write(tmp_in_path, _q16_09(_to_write, 16, sr), sr, subtype="PCM_16")
 
                 # Process with BANQUET — Datei-API des Plugins; process() nimmt
                 # Audio-Arrays, Pfade ergeben 'str' object has no attribute
