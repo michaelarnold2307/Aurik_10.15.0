@@ -972,6 +972,27 @@ Wer eine Lücke schließt: Roadmap-Checkbox mit Beleg abhaken,
 `docs/reports/current/`-Report ablegen, **dieses Dokument §2 aktuell halten**
 (sonst verliert die nächste KI den Faden).
 
+**Letztes Update 2026-12-12 (Tiefeninventur, Commit `cc908173` lokal, NICHT gepusht):**
+Komplette Tiefeninventur durch 8 parallele, rein lesende Analyse-Worker, alle
+quergeprüft (Verdicts passed). Berichte: `.kun/research/sota-inventur-*.md`
+(disziplinen/defizite/phasen/modelle/metriken-hoerordnung/produktreife/
+dsp-luecken/messzustand; lokal, nicht committet) + integrierte Roadmap
+`.kun/research/sota-roadmap-2026-12-12.md` mit Kostenklassen A–D.
+Commit `cc908173` (Doku, Tier 0): phase_42 in D-K4-14 als §0a-VERBOTEN
+gebucht; neue Zeilen D-K4-17 (11 Ungoverned-Path-Phasen, Wirkungsnachweis
+nach Sweep) + D-K4-18 (25 Infra-Module ohne Nennung, P4-Scope-Entscheidung
+offen); USER_GUIDE „62→65 Defekttypen“ (Enum per AST: 65). Querprüfungs-
+Korrekturen: 3 der 9 angeblich toten PHASE_PRIORITIES-Schlüssel sind LIVE
+(dehum, excellence_optimizer, harmonic_preservation) — Bereinigung erst nach
+Sweep mit System-Abnahme; `models/ohr/ohr_prior.json` existiert auf der
+Maschine (615 B, gitignored); §V5-Fallback-Dither der Vorsession verifiziert
+am HEAD (8982ce32). Mess-Watchdog PID 8262 (Sweep 8/10, CPU-only) läuft
+ungestört weiter — keine klangwirksamen Änderungen, keine parallele Last.
+Nächste Schritte: §4-Hör-Sitzungen begleiten (Pakete A1–A3, B1–B4, C; Proben
+gerendert); nach Sweep-Green D-K4-17-Wirkungsnachweise + Tier-1-Welle
+(D-K3-167); GPU-Welle (Denoise-Witness, A-SPADE, Cantus/Symphonia, UTMOS)
+gebündelt ans Ende.
+
 **Letztes Update 2026-12-12 (Commit `96b191f0`, Welle 10.15.0 gepusht):**
 Der 12.12.-Audit-Arbeitsbaum (Mess-/Rekonstruktionspfade 10.15.0: Dither-Kern
 D-K3-171, Energie-Erhalt D-K3-170, Zwicker-/Zeitlautheits-/Rauigkeits-Kerne,
