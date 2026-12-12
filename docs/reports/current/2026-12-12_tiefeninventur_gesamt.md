@@ -2,9 +2,10 @@
 
 > **Zweck:** Dieses Dokument ist der dauerhafte Einstiegspunkt. Wer das Projekt
 > verstehen oder weiterarbeiten will, liest ZUERST diese Datei — statt das ganze
-> Repo neu zu analysieren. Detailbelege liegen in `.kun/research/sota-inventur-*.md`
-> (8 Berichte) und `.kun/research/sota-roadmap-2026-12-12.md`; normative Kette in
-> `AGENTS.md` §1. Commit-Basis: `3b31ae02` (lokal, nicht gepusht).
+> Repo neu zu analysieren. Detailbelege (vollständige Tabellen + Zeilennummern)
+> liegen getrackt unter `docs/reports/current/2026-12-12_sota-inventur-*.md` und
+> `…_sota-roadmap-*.md`; normative Kette in `AGENTS.md` §1. Commit-Basis: `53ac32e0`
+> (lokal, nicht gepusht).
 
 ## 1. Was Aurik ist
 
