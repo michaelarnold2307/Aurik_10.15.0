@@ -3,7 +3,7 @@
 > **Zweck:** Dieses Dokument macht den Zustand von Aurik session-unabhängig
 > lesbar. Jede KI (Kun, Claude Code, Copilot, Codex, Cursor …) soll nach dem
 > Lesen **sofort** wissen, was zu tun ist — auch nach Abbruch, Reboot oder
-> Wochen Pause. Stand: 2026-11-21.
+> Wochen Pause. Stand: 2026-12-12 (main = d73d2c3d, origin synchron).
 
 ## 0. Mission
 
@@ -54,6 +54,18 @@ Pre-Commit-Gate prüft die Status- und Evidenzregeln fail-closed.
 3. Zustand prüfen (siehe §3) und die nächste offene Lücke aus §2 schließen.
 
 ## 2. Rest-Lücken (priorisiert) — WAS zu tun ist
+
+**Sitzung 2026-12-12 (Haupt-Thread, aktueller Stand):** main-Sync abgeschlossen
+(Commit d73d2c3d: Branchen-Triage, Snyk-Policy + Guard-Tests, N2-CI-Paritäts-
+Hook + hook-parity-Job + nightly-Voll-Lauf, BANQUET-Reload-Lock-Fix, 7
+SOTA-2026-Berichte in `.kun/research/` + `docs/reports/current/`). Der
+**Neu-Sweep (§G14, D-K3-159) läuft bewusst ERST NACH allen offenen Maßnahmen**
+(User-Entscheidung 2026-12-12; bis dahin bleibt der Beleg offen, Commits über
+`SKIP=aurik-wohlklang-system-gate,snyk-guard` laut Konvention). **Nächster
+Schritt: §4-Hörprobe Entscheidung 1 (Musik-Declip-Kopf)** — Hörpaket wird
+unter dem aktuellen 10.15.0-Pfad neu gerendert (16-bit-Dither-Änderung
+5cc0fe41); Q-Bewertbarkeit ist seit heute geschlossen (Flat-Top-Witness
+10/10). Danach die offenen Maßnahmen eine nach der anderen, Sweep zuletzt.
 
 **Re-Audit 10.15.0:** Kein neues Inpainting-Training aus den alten
 Q11/S4-Zahlen starten. Auf drei disjunkten Sechsergruppen gewann Burg-AR
