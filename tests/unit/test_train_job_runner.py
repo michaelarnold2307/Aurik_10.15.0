@@ -48,6 +48,74 @@ def test_validate_cmd_lehnt_fremden_interpreter_ab():
         _validate_cmd(["bash", "-c", "ls"])
 
 
+def test_validate_cmd_erlaubt_nice_praefix():
+    """Kette-4-Kommandos nutzen `env ... nice -n 15 python ...` — der Runner muss sie annehmen."""
+    _validate_cmd(
+        [
+            "env",
+            "PYTHONPATH=.",
+            "nice",
+            "-n",
+            "15",
+            sys.executable,
+            "-B",
+            "scripts/train_vocos_48khz_finetune.py",
+            "--epochs",
+            "30",
+        ]
+    )
+
+
+def test_zerlege_cmd_streift_nice():
+    env_z, tail = _zerlege_cmd(["env", "A=1", "nice", "-n", "15", "python3", "-B", "scripts/train_cantus.py"])
+    assert env_z == {"A": "1"}
+    assert tail == ["python3", "-B", "scripts/train_cantus.py"]
+
+
+def test_validate_cmd_erlaubt_bash_resume_idiom():
+    """GPU-Ketten-Resume: `bash -c "if [ -f X ]; then exec env ... python ...; else ...; fi"`."""
+    inner = (
+        "if [ -f models/cantus/checkpoint_latest.pt ]; then "
+        f"exec env PYTHONPATH=. {sys.executable} -B scripts/train_cantus.py "
+        "--phase=pretrain --resume models/cantus/checkpoint_latest.pt; "
+        f"else exec env PYTHONPATH=. {sys.executable} -B scripts/train_cantus.py --phase=pretrain; fi"
+    )
+    _validate_cmd(["bash", "-c", inner])
+
+
+def test_validate_cmd_lehnt_bash_mit_pipe_ab():
+    import pytest
+
+    inner = f"echo x | {sys.executable} -B scripts/train_cantus.py --phase=pretrain"
+    with pytest.raises(ValueError):
+        _validate_cmd(["bash", "-c", inner])
+
+
+def test_run_job_bash_resume_wird_ausgefuehrt(tmp_path: Path) -> None:
+    """Fehlgeschlagener Erstlauf + bash-Resume-Idiom ⇒ Resume-Versuch läuft wirklich durch."""
+    import shlex
+
+    man = tmp_path / "man.json"
+    # shlex.quote: Der Workspace-Pfad enthält Leerzeichen; die Kette-Pfade
+    # (…/venv_rocm72/bin/python) nicht — das Idiom selbst bleibt unverändert.
+    resume = ["bash", "-c", f"exec {shlex.quote(sys.executable)} -B tests/fixtures/_exitcode_helper.py"]
+    code = run_job(
+        name="bashresume",
+        ckpt_dir=tmp_path / "ckpt",
+        cmd=PY_FAIL,
+        resume_cmd=resume,
+        phase="x",
+        timeout_s=30,
+        retries=1,
+        manifest_path=man,
+    )
+    assert code == 0
+    m = json.loads(man.read_text(encoding="utf-8"))
+    assert m["ergebnis"] == "erfolgreich"
+    assert m["versuche"][1]["exit_code"] == 0, "bash-Resume wurde ausgeführt"
+    assert m["versuche"][1]["befehl"] == " ".join(resume)
+
+
 def test_zerlege_cmd_env():
     env_z, tail = _zerlege_cmd(["env", "A=1", "B=2", "python3", "-B", "scripts/train_cantus.py"])
     assert env_z == {"A": "1", "B": "2"}

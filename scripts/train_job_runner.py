@@ -93,11 +93,12 @@ def _load_manifest(path: Path) -> dict | None:
 
 
 def _zerlege_cmd(cmd: list[str]) -> tuple[dict[str, str], list[str]]:
-    """Führende `env`-Präfixe (`env VAR=... python ...`) in (env-Zusatz, Rest) zerlegen.
+    """Führende `env`-Präfixe (`env VAR=... python ...`) und `nice`-Präfixe
+    (`nice -n 15 python ...`, Kette-4-Modellköpfe) in (env-Zusatz, Rest) zerlegen.
 
     Die Welle-Skripte setzen Umgebungsvariablen so (PYTHONPATH,
-    PYTORCH_CUDA_ALLOC_CONF). Sicherheit bleibt gewahrt: danach greift
-    _validate_cmd auf dem Rest.
+    PYTORCH_CUDA_ALLOC_CONF) und senken die Priorität mit `nice`. Sicherheit
+    bleibt gewahrt: danach greift _validate_cmd auf dem Rest.
     """
     tail = list(cmd)
     env_zusatz: dict[str, str] = {}
@@ -108,14 +109,67 @@ def _zerlege_cmd(cmd: list[str]) -> tuple[dict[str, str], list[str]]:
             if key:
                 env_zusatz[key] = wert
             tail = tail[1:]
+    if tail and Path(tail[0]).name == "nice":
+        tail = tail[1:]
+        if tail and tail[0] == "-n" and len(tail) > 1:
+            tail = tail[2:]
+        elif tail and tail[0].startswith("-n") and tail[0][2:].isdigit():
+            tail = tail[1:]
     return env_zusatz, tail
 
 
+def _zerlege_bash(cmd: list[str]) -> str | None:
+    """``bash -c "<inner>"`` (Resume-Idiom der GPU-Ketten: ``if [ -f X ]; then
+    exec env ... python ...; else ...; fi``) → innerer Befehl; sonst None."""
+    if not cmd or Path(cmd[0]).name != "bash":
+        return None
+    if len(cmd) != 3 or cmd[1] != "-c":
+        return None
+    return cmd[2]
+
+
+_BASH_VERBOTEN = ("|", "&", "<", ">", "`", "$(", "${", "*", "?")
+
+
+def _validate_bash_inner(inner: str) -> None:
+    """Fail-closed-Prüfung des bash-Resume-Idioms (§V6 (copilot-instructions.md)).
+
+    Erlaubt ist ausschließlich das Datei-Guard-Muster der GPU-Ketten:
+    ``if [ -f <pfad> ]; then exec env VAR=.. <python|$PY> -B scripts/*.py ...;
+    else exec env VAR=.. <python|$PY> -B scripts/*.py ...; fi``.
+    Pipes, Umleitungen, Kommando-Substitution und Globs sind verboten.
+    """
+    for verboten in _BASH_VERBOTEN:
+        if verboten in inner:
+            raise ValueError(f"bash-Resume enthält verbotenes Konstrukt {verboten!r}")
+    teile = shlex.split(inner)
+    if not teile:
+        raise ValueError("Leerer bash-Resume-Befehl.")
+    if not any(Path(t).name.startswith("python") or t in ("$PY", sys.executable) for t in teile):
+        raise ValueError("bash-Resume ohne Python-Interpreter (python*/$PY).")
+    root = PROJECT_ROOT.resolve()
+    for teil in teile:
+        if teil.endswith(".py"):
+            p = Path(teil)
+            p = (p if p.is_absolute() else root / p).resolve()
+            if p.is_relative_to(root):
+                return
+            raise ValueError(f"Skript außerhalb des Projekts: {teil!r}")
+    raise ValueError("Kein Projekt-Skript (.py) im bash-Resume gefunden.")
+
+
 def _validate_cmd(cmd: list[str]) -> None:
-    """Erlaubt nur ``[env VAR=...] python* [Optionen] <Skript im Projekt>.py ...`` (Command-Injection-Schutz)."""
+    """Erlaubt nur ``[env VAR=...] [nice [-n N]] python* [Optionen]
+    <Skript im Projekt>.py ...`` sowie das bash-Resume-Idiom
+    ``bash -c "if [ -f X ]; then exec env ... python ...; else ...; fi"``
+    (Command-Injection-Schutz)."""
     _, tail = _zerlege_cmd(cmd)
     if not tail:
         raise ValueError("Leerer Befehl.")
+    inner = _zerlege_bash(tail)
+    if inner is not None:
+        _validate_bash_inner(inner)
+        return
     exe = Path(tail[0]).name
     if not (exe.startswith("python") or tail[0] == sys.executable):
         raise ValueError(f"Nur Python-Interpreter erlaubt, nicht: {tail[0]!r}")
@@ -151,12 +205,16 @@ def _run_attempt(cmd: list[str], timeout_s: float) -> dict:
     """Ein Versuch in eigener Prozessgruppe; Timeout kappt die ganze Gruppe."""
     _validate_cmd(cmd)
     start = time.monotonic()
-    # Kein shell=True; Befehl ist per _validate_cmd auf Python + Projekt-Skripte beschränkt.
-    # Interpreter wird fest auf sys.executable gesetzt; der env-Präfix und der im
-    # Befehl genannte Interpreter werden ersetzt, nur Argumente stammen aus dem Befehl.
+    # Kein shell=True; Befehl ist per _validate_cmd auf Python + Projekt-Skripte
+    # bzw. das bash-Resume-Idiom beschränkt. Der Interpreter wird fest auf
+    # sys.executable gesetzt; env-/nice-Präfixe und der im Befehl genannte
+    # Interpreter werden ersetzt, nur Argumente stammen aus dem Befehl. Das
+    # bash-Idiom braucht die Shell (Checkpoint-Guard), ist aber fail-closed
+    # durch _validate_bash_inner geprüft.
     env_zusatz, tail = _zerlege_cmd(cmd)
-    safe_cmd = [sys.executable, *tail[1:]]
     safe_env = {**os.environ, **env_zusatz}
+    inner = _zerlege_bash(tail)
+    safe_cmd = ["bash", "-c", inner] if inner is not None else [sys.executable, *tail[1:]]
     proc = subprocess.Popen(  # nosec B603
         safe_cmd,
         cwd=PROJECT_ROOT,
