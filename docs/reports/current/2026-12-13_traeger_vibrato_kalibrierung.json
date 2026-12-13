@@ -1,0 +1,94 @@
+{
+  "schema": "aurik.traeger_vibrato_kalibrierung/1",
+  "register_id": "D-K3-176",
+  "modus": "synthetik-sonden",
+  "klassifikationsschwellen_unveraendert": true,
+  "hinweis": "Alle Cent-Werte sind report-only; dieses Gerüst enthält keine Klassifikationslogik.",
+  "zeugen": {
+    "huellkurvenindex": "forensics/medium_detector.py:1764-1771 (Amplituden-Proxy, kein Pitch-/WRMS-Maß)",
+    "tonhoehenzeuge": "forensics/medium_detector.py:1778-1782 via backend/core/dsp/if_wow_flutter_estimator.py"
+  },
+  "sonden": [
+    {
+      "name": "C1_stabiler_traeger",
+      "status": "erfuellt",
+      "report_only": true,
+      "kalibriert": true,
+      "kontrakt_anker": "audit 2026-12-12 (0,00000000) + test_warp_toolkit (max|dev|<0,1; conf>0,9)",
+      "messwerte": {
+        "huellkurven_index": 3.764949453935611e-16,
+        "rms_cents": 5.538695611642965e-12,
+        "confidence_mean": 0.9934588670730591
+      },
+      "verletzungen": []
+    },
+    {
+      "name": "C2_wow_fm",
+      "status": "erfuellt",
+      "report_only": true,
+      "kalibriert": true,
+      "kontrakt_anker": "audit 2026-12-12 (0,00025345) + test_warp_toolkit (corr>0,99; std rel 0,1)",
+      "messwerte": {
+        "huellkurven_index": 0.00040123866642887313,
+        "rms_cents": 4.877942557565431,
+        "confidence_mean": 0.9840964078903198
+      },
+      "verletzungen": []
+    },
+    {
+      "name": "C3_am_rejektion",
+      "status": "erfuellt",
+      "report_only": true,
+      "kalibriert": true,
+      "kontrakt_anker": "audit 2026-12-12 (0,15494821) + test_forensics_medium_detector (pitch_rms<0,1)",
+      "messwerte": {
+        "huellkurven_index": 0.1025788024973295,
+        "rms_cents": 0.0010351122556541182,
+        "confidence_mean": 0.9931885004043579
+      },
+      "verletzungen": []
+    },
+    {
+      "name": "C4_polyphonie_konsens",
+      "status": "vorbereitet",
+      "report_only": true,
+      "kalibriert": false,
+      "kontrakt_anker": "Annahme-Schwellen erst durch Kalibrierungskampagne (D-K3-176)",
+      "messwerte": {
+        "huellkurven_index": 0.00022456412546024312,
+        "rms_cents": 4.852619036515578,
+        "confidence_mean": 0.991662859916687,
+        "corr_zu_wahrheit": 0.9999999744809603,
+        "wahrheit_rms_cents": 4.959634780883789
+      },
+      "wahrheit": {
+        "tiefe": 0.004,
+        "rate_hz": 2.0,
+        "teiltone": [220.0, 440.0, 660.0],
+        "bedeutung": "gemeinsame relative FM aller Teiltöne"
+      },
+      "verletzungen": []
+    },
+    {
+      "name": "C5_vibrato",
+      "status": "vorbereitet",
+      "report_only": true,
+      "kalibriert": false,
+      "kontrakt_anker": "Annahme-Schwellen erst durch Kalibrierungskampagne (D-K3-176)",
+      "messwerte": {
+        "huellkurven_index": 0.0006207656073039142,
+        "rms_cents": 30.159278951424792,
+        "confidence_mean": 0.8619378209114075,
+        "corr_zu_wahrheit": 0.996730483888974,
+        "wahrheit_rms_cents": 35.834007263183594
+      },
+      "wahrheit": {
+        "tiefe": 0.029302236643492074,
+        "rate_hz": 5.5,
+        "tiefe_cents": 50.0,
+        "bedeutung": "musikalisches Vibrato, kein Defekt"
+      },
+      "verletzungen": []
+    }
+  ]
+}
