@@ -22,7 +22,22 @@
 cd "/media/michael/Software 4TB/Aurik_Standalone"
 ls study_stimuli/hoerproben/declip_produktionspfad/
 # erwartet: 3 Paare × {A,B}.wav (Boogie/Träumer/Jets) + manifest.json + schluessel.json
+
+# Code-Stand prüfen (2026-12-13): das Manifest trägt code_rev — das Paket ist
+# nur gültig, wenn es mit dem aktuellen HEAD gerendert wurde. MISMATCH ⇒ neu rendern.
+python3 -c "
+import json, subprocess
+m = json.load(open('study_stimuli/hoerproben/declip_produktionspfad/manifest.json'))
+head = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+print('Paket code_rev:', m.get('code_rev', 'FEHLT'), '| HEAD:', head)
+print('OK — Paket ist aktuell' if m.get('code_rev') == head else 'MISMATCH — Paket neu rendern!')"
 ```
+
+> **Code-Stand-Regel (D-K3-159-Lehre):** Hörpakete sind versions-/commit-gebunden.
+> Nach jeder Code-Änderung am Produktionspfad (Phase, Witness, Export) muss das
+> Paket neu gerendert werden; `code_rev` im Manifest macht das prüfbar statt
+> glaubensabhängig. Gleiches gilt für die Witness-Kanal-Pakete
+> (`docs/reports/current/*_hoerproben_witness_kopf.json`, Feld `code_rev`).
 
 ## 2. Blind hören + Urteil
 

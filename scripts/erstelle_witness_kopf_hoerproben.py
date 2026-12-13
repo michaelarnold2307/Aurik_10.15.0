@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import subprocess
 import sys
 from collections.abc import Callable
 from datetime import date
@@ -43,6 +44,31 @@ from scipy.signal import resample_poly
 logger = logging.getLogger(__name__)
 
 _ROOT = Path(__file__).resolve().parent.parent
+
+
+def _code_rev() -> str:
+    """Git-HEAD des Renders (fail-closed 'unbekannt', §V6 (copilot-instructions.md))."""
+    try:
+        return (
+            subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=_ROOT, capture_output=True, text=True, check=False
+            ).stdout.strip()
+            or "unbekannt"
+        )
+    except Exception:  # pylint: disable=broad-except
+        return "unbekannt"
+
+
+def _aurik_version() -> str:
+    """Aurik-Version des Renders (fail-closed 'unbekannt', §V6 (copilot-instructions.md))."""
+    try:
+        from backend.core.version import AURIK_VERSION  # pylint: disable=import-outside-toplevel
+
+        return str(AURIK_VERSION)
+    except Exception:  # pylint: disable=broad-except
+        return "unbekannt"
+
+
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
@@ -198,7 +224,14 @@ def main(argv: list[str] | None = None) -> int:
         d = json.loads(line)
         eintraege.setdefault(d["klasse"], []).append(d)
 
-    gesamt = {"schema": SCHEMA, "datum": date.today().isoformat(), "seed": args.seed, "klassen": {}}
+    gesamt = {
+        "schema": SCHEMA,
+        "datum": date.today().isoformat(),
+        "seed": args.seed,
+        "code_rev": _code_rev(),
+        "aurik_version": _aurik_version(),
+        "klassen": {},
+    }
     for klasse in args.klassen:
         f = _lade_funktion(klasse)
         regionen = [e for e in eintraege.get(klasse, []) if Path(e["schaden"]).is_file()]

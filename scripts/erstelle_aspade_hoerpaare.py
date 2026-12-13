@@ -28,12 +28,42 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _code_rev() -> str:
+    """Git-HEAD des Renders (fail-closed 'unbekannt', §V6 (copilot-instructions.md)).
+
+    Jedes Hörpaar-Manifest trägt seinen Code-Stand — so ist nachweisbar, mit
+    welchem Code gerendert wurde (Verifikation: `git rev-parse HEAD`).
+    """
+    try:
+        return (
+            subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
+            ).stdout.strip()
+            or "unbekannt"
+        )
+    except Exception:  # pylint: disable=broad-except
+        return "unbekannt"
+
+
+def _aurik_version() -> str:
+    """Aurik-Version des Renders (fail-closed 'unbekannt', §V6 (copilot-instructions.md))."""
+    try:
+        from backend.core.version import AURIK_VERSION  # pylint: disable=import-outside-toplevel
+
+        return str(AURIK_VERSION)
+    except Exception:  # pylint: disable=broad-except
+        return "unbekannt"
+
+
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -194,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
         "seed": args.seed,
         "paare": anzahl,
         "hinweis": "Hör-Entscheidung menschlich (scripts/hoer_entscheidung.py) — kein Flag-Flip.",
+        "code_rev": _code_rev(),
+        "aurik_version": _aurik_version(),
     }
     _ausgabe_pfad(out, "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
