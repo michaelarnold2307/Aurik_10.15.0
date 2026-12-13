@@ -25,6 +25,10 @@ MODEL_PATH = "../../models/hifi_gan/hifi_gan.onnx"
 # §WP-1 (2026-10-25): Domänen-Deklaration — das Artefakt hat eine UNBELEGTE
 # Trainings-Domäne (§III.13 (copilot-instructions.md), D-K2-1): kein offizieller
 # Checkpoint (80 Mel-Bänder, 256×, 0,93 M Parameter — V1-Zeitplan widerlegt).
+# ARCHIVIERT 2026-12-13: kein öffentlicher 256-Kanal-Checkpoint identifizierbar
+# und dieses Modul hat KEINE Produktions-Aufrufer ⇒ Artefakt nach
+# models/_archive_20261028/hifi_gan/ verschoben; dieser Ladepfad greift ins Leere
+# und fällt §V6-fail-closed auf den DiffWave-/DSP-Pfad zurück.
 # Musik-/Gesangs-Einsatz nur als §V6-Fallback mit Warnung + Begründung zulässig;
 # dieses Modul hat derzeit KEINE Produktions-Aufrufer (Register-Verifikation
 # 2026-10-07: `sota_speech_superres` und `vocoder_chain` ohne Aufrufer).

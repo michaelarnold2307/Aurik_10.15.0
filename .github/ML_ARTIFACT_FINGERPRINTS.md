@@ -46,7 +46,7 @@
 | `gacela_upstream` | 0 | 0 B | LICENSE, README.md |
 | `gender_head` | 2 | 1.0 MB | — |
 | `harmonic_inpainting` | 3 | 2.3 GB | — |
-| `hifi_gan` | 1 | 3.6 MB | — |
+| `hifi_gan` | 1 | 3.6 MB | **archiviert 2026-12-13** → `_archive_20261028/hifi_gan` |
 | `hubert` | 1 | 361.2 MB | — |
 | `kim_inst` | 1 | 63.7 MB | — |
 | `kim_vocal_2` | 1 | 63.7 MB | — |
@@ -524,6 +524,11 @@
 | `inpainting_mask_best.onnx` | 770.7 MB | `17e8f7e524c802bc…` | 201.89 M Params; IN ['batch', 'time', 2], ['batch']; OUT ['batch', 'time', 1]; ops: Constant×806, Mul×314, Add×239, Unsqueeze×209 |
 
 ### `hifi_gan`
+
+> **ARCHIVIERT 2026-12-13** (D-K2-1-Nachtrag): kein öffentlicher 256-Kanal-Checkpoint
+> identifizierbar (`jaketae/hifigan-lj-v1` = 512 Kanäle; `ntt123/hifigan_ljs_22k` ohne
+> Modell-Artefakt); `sota_speech_superres` hat keine Produktions-Aufrufer ⇒
+> Verzeichnis nach `models/_archive_20261028/hifi_gan/` verschoben.
 
 | Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
 | --- | --- | --- | --- |

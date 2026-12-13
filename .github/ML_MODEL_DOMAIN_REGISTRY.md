@@ -38,21 +38,24 @@ tatsächlich im Signalpfad liegenden Kerne (Separation, Pitch, Gesang, Inpaintin
 Deklipper) **Musik-Modelle** sind.
 
 **Zusatz-Beleg — kuratiertes Produktions-Manifest** (`scripts/model_inventory.py
---domains`, Stand 2026-10-06): Von den **32** kuratierten Produktionsmodellen
+--domains`, Stand 2026-10-06, Nachtrag 2026-12-13): Von den **32** kuratierten Produktionsmodellen
 sind **22 musik** (≈ 69 %), **3 sprach**, **5 audio-allgemein** und
-**2 bewusst unbelegbar** (`models/bigvgan/bigvgan_v2.onnx`,
-`models/hifi_gan/hifi_gan.onnx` — Trainingsdomäne am Artefakt **nicht belegbar** (Vocoder-Topologie, sprach- und musikfähig; Sprach-Zuordnung widerlegt, Mess-Block §4a);
-geführt als `audio-allgemein` mit lokalen Konfigurations-Messungen).. Auch im aktiven Pfad dominiert Musik — nicht Sprache.
+**1 bewusst unbelegbar** (`models/hifi_gan/hifi_gan.onnx` — **archiviert 2026-12-13**, s. Zeile `hifi_gan`);
+`models/bigvgan/bigvgan_v2.onnx` ist seit 2026-12-13 **belegt** (offizieller NVIDIA-Checkpoint
+`nvidia/bigvgan_v2_44khz_128band_512x`, Trainingsdaten „Large-scale Compilation“ laut HF-Model-Card — audio-allgemein, keine Musik-Domäne).
+Auch im aktiven Pfad dominiert Musik — nicht Sprache.
 
 ### Warum die Verwechslung entsteht
 
 1. **Sprach-Basis + lokaler Musik-Finetune**: Ein Upstream-Modell heißt nach
    seiner Sprach-Herkunft (z. B. DeepFilterNet, SGMSE+), das
    **produktiv geladene Artefakt** ist aber der lokale Musik-Finetune.
-   **Achtung Gegenrichtung (2026-10-06):** Ein Name wie „BigVGAN-v2" oder
-   „UNIVERSAL_V1" belegt **keine** Sprach-Herkunft — bei `bigvgan` und
-   `hifi_gan` ist die Doku-Zuordnung „Sprache" am Artefakt **widerlegt**
-   (s. Mess-Block §4a), die Domäne gilt dort als **unbekannt**.
+   **Achtung Gegenrichtung (2026-10-06):** Ein Name wie „BigVGAN-v2“ oder
+   „UNIVERSAL_V1“ belegt **keine** Sprach-Herkunft — bei `hifi_gan` ist die
+   Doku-Zuordnung „Sprache“ am Artefakt **widerlegt** (s. Mess-Block §4a), die
+   Domäne gilt dort als **unbekannt** (Artefakt archiviert 2026-12-13).
+   `bigvgan` ist seit 2026-12-13 als NVIDIA BigVGAN-v2 „Large-scale Compilation“
+   **belegt** (audio-allgemein, keine Sprach-Zuordnung).
 2. **Generische Namen**: `models/versa/` enthält ein Evaluations-Toolkit, der
    Aurik-Plugin `versa_plugin.py` nutzt aber **SingMOS Pro** (Gesang).
 3. **Rollen-Verwechslung**: Whisper/UTMOS/Silero/Resemblyzer sind **Zeugen**
@@ -142,7 +145,7 @@ geführt als `audio-allgemein` mit lokalen Konfigurations-Messungen).. Auch im a
 
 | Modell | Sprach-Basis (Upstream) | Musik-Variante | Deployt? |
 | --- | --- | --- | --- |
-| `bigvgan` | BigVGAN v2 in der **44,1-kHz-Konfiguration** — **lokal am Artefakt gemessen** (128 Mel-Bänder, 512×, 1536 Kanäle, SnakeBeta + Anti-Alias, 122,19 M Parameter; s. Mess-Block §4a). Der **Upstream-Korpus ist nicht belegbar** ⇒ §III.13 (copilot-instructions.md): `unbekannt`. Die frühere Angabe „LibriTTS (Sprache)" ist architektur-**widerlegt** (LibriTTS-Konfiguration = 24 kHz/100 Bänder/256×/512 Kanäle/≈14 M) | `train_bigvgan_f3.py` → **MUSDB18-HQ** (`output/_training_archive_20260920/f3_bigvgan/best.pt`), A/B bestanden (HNR **+4,42 dB**) | ⚠️ Flag `BIGVGAN_V2_HR_ACTIVATED = True` (§P1-2, `plugins/bigvgan_v2_plugin.py`) — der aktive Pfad nutzt aber den **Basis**-ONNX; der **F3-Finetune ist nicht verdrahtet** (469 von 783 Tensoren Basis≠F3, deployter ONNX == Basis mit max\|Δ\|=0). **Seit 2026-10-06 liegt F3 als eigenes ONNX-Artefakt vor** (`models/bigvgan/bigvgan_v2_f3.onnx`, Checkpoint-cfg epoch 7, Parität rel ≤ 6,5e-05 auf 3 strukturierten Feeds — §III.9 (copilot-instructions.md)), aber **ohne Loader-Pfad**: der Rollout ist am Budget gesperrt (13,2× RT je Passage = 792 s/Audio-Minute gegen ≤ 240 s Gesamtbudget, `docs/reports/current/2026-10-06_p1_3_bigvgan_f3_rollout_entscheid.md`); kein `bigvgan_v2_f3e29.onnx`. **§P1-3 (2026-10-06):** der aktive HR-V1-Pfad läuft jetzt mit Längen-Deckel (5 % der Signallänge, ≤ 10 s, gleichmäßig verteilte Ausschnitte, außerhalb bit-identisch) aus **einer** Aufrufstelle (`phase_07`) — 1,04× RT statt 13,2× |
+| `bigvgan` | BigVGAN v2 in der **44,1-kHz-Konfiguration** — **lokal am Artefakt gemessen** (128 Mel-Bänder, 512×, 1536 Kanäle, SnakeBeta + Anti-Alias, 122,19 M Parameter; s. Mess-Block §4a). **TRAININGSDATEN BELEGT 2026-12-13:** Der Basis-ONNX ist der offizielle NVIDIA-Checkpoint **`nvidia/bigvgan_v2_44khz_128band_512x`** (HF-Model-Card: 44 kHz, 128 Bänder, 512× Upsampling, **122 M Parameter**, Dataset **„Large-scale Compilation“** — Konfigurations- und Parameter-Match mit der lokalen Messung; Paper arXiv:2206.04658, Lizenz MIT; Repo-README: v2 trainiert mit „diverse audio types“ = mehrsprachige Sprache + Umgebungsgeräusche + Instrumente) ⇒ Domäne: **audio-allgemein (belegt)**, KEINE Musik-Domäne — die Basis im Musikpfad bleibt eine bewusste §V6-/§III.11-Entscheidung. Die frühere Angabe „LibriTTS (Sprache)“ bleibt architektur-**widerlegt** (24 kHz/100 Bänder-Config ≠ diese 44,1-kHz/128-Bänder-Config) | `train_bigvgan_f3.py` → **MUSDB18-HQ** (`output/_training_archive_20260920/f3_bigvgan/best.pt`), A/B bestanden (HNR **+4,42 dB**) | ⚠️ Flag `BIGVGAN_V2_HR_ACTIVATED = True` (§P1-2, `plugins/bigvgan_v2_plugin.py`) — der aktive Pfad nutzt aber den **Basis**-ONNX; der **F3-Finetune ist nicht verdrahtet** (469 von 783 Tensoren Basis≠F3, deployter ONNX == Basis mit max\|Δ\|=0). **Seit 2026-10-06 liegt F3 als eigenes ONNX-Artefakt vor** (`models/bigvgan/bigvgan_v2_f3.onnx`, Checkpoint-cfg epoch 7, Parität rel ≤ 6,5e-05 auf 3 strukturierten Feeds — §III.9 (copilot-instructions.md)), aber **ohne Loader-Pfad**: der Rollout ist am Budget gesperrt (13,2× RT je Passage = 792 s/Audio-Minute gegen ≤ 240 s Gesamtbudget, `docs/reports/current/2026-10-06_p1_3_bigvgan_f3_rollout_entscheid.md`); kein `bigvgan_v2_f3e29.onnx`. **§P1-3 (2026-10-06):** der aktive HR-V1-Pfad läuft jetzt mit Längen-Deckel (5 % der Signallänge, ≤ 10 s, gleichmäßig verteilte Ausschnitte, außerhalb bit-identisch) aus **einer** Aufrufstelle (`phase_07`) — 1,04× RT statt 13,2× |
 | `deepfilternet_v3_ii` | DFN-3 (Sprach-Denoise) | `finetuned/` (`train_df_musik.py` → `dfn_musik_best.pt`) | ✅ `finetuned/` geladen |
 | `sgmse_plus` | SGMSE+ (WSJ0/CHiME3, Sprache) | `finetuned/` + `sgmse_musik_core.onnx` (`train_sgmse_musik.py`; **Korrektur 2026-10-09:** Checkpoint = epoch 80 / val loss 6,1525, Lauf abgeschlossen 2026-10-05; ONNX↔ckpt Parität max\|Δ\|=6,7e-5 (σ=0.5) — der frühere "Epoch 24"-Stand war überholt; Beleg `docs/reports/current/2026-10-09_ml_sota_validierung.md`) | ⚠️ Default AUS (`use_sgmse_musik=False`), Metrik-A/B 2026-10-08: Musik ~1 dB besser; Hörabnahme offen (D-K0-3) |
 | `diffwave` | DiffWave (Sprach-Vocoder) | `train_diffwave_vocal_inpaint.py` → Gesangs-Inpaint-Finetune (`diffwave_vocal_ft.ckpt`) | nur Vocal-Inpaint-Pfad |
@@ -216,7 +219,7 @@ ONNX-Artefakte (Encoder, Decoder, Ende-zu-Ende) — deckungsgleich mit
 | `beats` | AudioSet | **Encoder-only** (`[B,T,768]`), kein 527-Tagger |
 | `clap` | LAION-Audio-630k (Musik+Sprache+Allgemein) | Tagging; **nie alleiniger Entscheider** (§6.8) |
 | `dac` | `dac_44khz` (44,1 kHz = CD-/Musik-Rate) | Musik-inklusive; Inpainting-Conditioning |
-| `hifi_gan` | HiFi-GAN-**Topologie** lokal gemessen (80 Mel-Bänder, [8,8,2,2]/[16,16,4,4] = 256×, Kanäle 128/64 ⇒ 0,93 M Parameter, 22 050 Hz; s. Mess-Block §4a); **kein offizieller Checkpoint** (V1: 512 Kanäle/13,9 M; V2: [4,4,2,2]/[8,8,4,4]) ⇒ §III.13 (copilot-instructions.md): `unbekannt`; die Zuordnung „UNIVERSAL_V1" ist architektur-**widerlegt** | Vocoder-Fallback, `sota_speech_superres.py` — Signalpfad mit **unbelegter** Domäne (Risiko bleibt; §V6 (copilot-instructions.md)-Fallback + §III.13-Beleg offen) |
+| `hifi_gan` | HiFi-GAN-**Topologie** lokal gemessen (80 Mel-Bänder, [8,8,2,2]/[16,16,4,4] = 256×, Kanäle 128/64 ⇒ 0,93 M Parameter, 22 050 Hz; s. Mess-Block §4a); **kein offizieller Checkpoint** (V1: 512 Kanäle/13,9 M; V2: [4,4,2,2]/[8,8,4,4]) ⇒ §III.13 (copilot-instructions.md): `unbekannt`; die Zuordnung „UNIVERSAL_V1" ist architektur-**widerlegt**. **ARCHIVIERT 2026-12-13:** kein öffentlicher 256-Kanal-Checkpoint identifizierbar (Kandidaten: `jaketae/hifigan-lj-v1` = 512 Kanäle; `ntt123/hifigan_ljs_22k` ohne Modell-Artefakt); das Modul `sota_speech_superres` hat **keine Produktions-Aufrufer** (Register-Verifikation 2026-10-07) ⇒ Artefakt nach `models/_archive_20261028/hifi_gan/` verschoben — Domäne bleibt `unbekannt`, aber nicht mehr im Deploy-Bestand | Vocoder-Fallback, `sota_speech_superres.py` — **archiviert 2026-12-13** (kein Produktionskonsument, Herkunft unbelegt) |
 | `panns` | AudioSet (PANNs CNN14) | Liefert die 527 Tags für BEATs-Ersatz |
 | `rt60_regressor` | Raumakustik, **weder Musik- noch Sprachkorpus**: `models/rt60_regressor/manifest.json` (`n_rirs` = 1, DFN-Asset `rir_sim_1001_…`, GT-RT60 aus dem Dateinamen) + deterministische synthetische RIRs (`scripts/train_rt60_regressor.py`) | Kandidat hinter `use_rt60_regressor` (Default AUS); Datenbasis dünn (1 RIR, Muster D-K2-5) |
 | `rt60` | Raumakustik (RIR-Messungen, **weder Musik- noch Sprachkorpus**): `models/rt60/rir_manifest.json` (`n_rirs` = 311, alle mit GT-RT60; 260 echte RIRs OpenAIR/MIT IR Survey via `scripts/erstelle_echt_rir_korpus.py` + synthetische; Tool `scripts/train_rt60_regressor.py`, SOTA-M15 KP-10) | Checkpoint `rt60_regressor_v1.npz` AKTIV via Produktions-Guard `backend/core/dsp/rt60_regressor.py` (`R2_HOLDOUT_MIN` = 0,5; Re-Lauf R² Train 0,927 / Holdout 0,865); Einsatz: Musikrestaurierung (Raumakustik-Schätzung) |
