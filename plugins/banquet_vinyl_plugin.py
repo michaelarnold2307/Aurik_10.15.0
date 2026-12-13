@@ -107,6 +107,10 @@ class BanquetVinylPlugin:
         self._state_lock = threading.Lock()
         self._load_condition = threading.Condition(self._state_lock)
         self._load_in_progress: bool = False
+        # Hang-Fix (2026-12-13, Faulthandler-Befund): parallele session.run auf
+        # EINER ORT-Session kann auf diesem Modell dauerhaft hängen — Runs
+        # werden serialisiert.
+        self._onnx_run_lock = threading.Lock()
 
         if model_dir is not None:
             model_path = Path(model_dir) / "banquet_vinyl_final.onnx"
@@ -592,7 +596,11 @@ class BanquetVinylPlugin:
             return self._process_dsp(chunk, self.TARGET_SR, strength)
         try:
             inp_tensor, stft_ctx = self._prepare_input(chunk, channels)
-            raw_out = session.run([output_name], {input_name: inp_tensor})[0]
+            # Hang-Fix (2026-12-13): session.run wird serialisiert (der
+            # Parallelpfad über EINER Session hängt ohne Exception — die
+            # Quarantäne griff nie). Bit-identisch, nur Durchsatz sinkt.
+            with self._onnx_run_lock:
+                raw_out = session.run([output_name], {input_name: inp_tensor})[0]
             raw_out_arr = np.asarray(raw_out, dtype=np.float32)
             raw_out = np.nan_to_num(raw_out_arr, nan=0.0, posinf=0.0, neginf=0.0)
             chunk_out = self._extract_output(raw_out, channels, chunk_len, stft_ctx)
