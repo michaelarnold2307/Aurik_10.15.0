@@ -88,7 +88,18 @@ def _witness_p(witness: Any, x: np.ndarray) -> float:
     rms = float(np.sqrt(np.mean(x.astype(np.float64) ** 2)) + 1e-8)
     t = torch.from_numpy((x / rms * _RMS_ZIEL).astype(np.float32))[None]
     with torch.no_grad():
-        return float(torch.sigmoid(witness(_mel_torch(t)[:, None])).mean())
+        mel = _mel_torch(t)[:, None]
+        rms_global = None
+        flat_top = None
+        if getattr(witness, "rms_skip", False):
+            from scripts.train_witness_detektor import witness_rms_global_db  # pylint: disable=import-outside-toplevel
+
+            rms_global = torch.tensor([[witness_rms_global_db(x)]], dtype=torch.float32)
+        if getattr(witness, "flat_top", False):
+            from scripts.train_witness_detektor import witness_flat_top_ratio  # pylint: disable=import-outside-toplevel
+
+            flat_top = torch.tensor([[witness_flat_top_ratio(x)]], dtype=torch.float32)
+        return float(torch.sigmoid(witness(mel, rms_global=rms_global, flat_top=flat_top)).mean())
 
 
 def _kopf_out(kopf: Any, x: np.ndarray) -> np.ndarray:
@@ -159,7 +170,12 @@ def witness_kopf_tape_head_level_dip(
         kopf.load_state_dict(ckpt["state_dict"])
         kopf.eval()
         wd = torch.load(str(_WITNESS_CKPT), map_location="cpu", weights_only=False)
-        witness = WitnessCRNN(int(wd["n_mels"]))
+        # Eine Quelle (§G9 (copilot-instructions.md)): der Trainer-Loader baut den
+        # WitnessCRNN mit den Checkpoint-Flags (rms_skip/flat_top) — sonst schlägt
+        # load_state_dict bei retrainierten Checkpoints still fehl (Befund 2026-12-13).
+        from scripts.train_witness_detektor import lade_witness  # pylint: disable=import-outside-toplevel
+
+        witness = lade_witness(wd)
         witness.load_state_dict(wd["state_dict"])
         witness.eval()
 

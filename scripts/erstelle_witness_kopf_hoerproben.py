@@ -267,12 +267,19 @@ def main(argv: list[str] | None = None) -> int:
                 if s1 - s0 < 2 * SR:
                     continue
                 fenster = x[s0:s1]
-                # 1-s-Regions-Fenster (Produktions-Semantik: Modul arbeitet auf dem
-                # detektierten Regionen-Fenster, nicht auf dem Voll-Song).
-                mitte = (start + end) // 2
-                r0 = max(0, mitte - SR // 2)
-                r1 = min(len(x), mitte + SR // 2)
-                region = np.pad(x[r0:r1], (max(0, SR // 2 - mitte), max(0, mitte + SR // 2 - len(x))))
+                # Training-Parität (§G5 (copilot-instructions.md), Befund 2026-11-15):
+                # der Witness sieht im Training die kurze k398-Region mit Nullen auf
+                # 1 s gepaddet — die Produktion muss das DETEKTIERTE Regionen-Fenster
+                # (start..end) ebenso padden, NICHT ein mittelpunkt-zentriertes 1-s-Fenster
+                # (sonst andere Repräsentation ⇒ P≈0).
+                _rs = max(0, int(start))
+                _re = min(len(x), int(end))
+                if _re - _rs < 1:
+                    continue
+                _reg_len = _re - _rs
+                region = x[_rs:_re]
+                if len(region) < SR:
+                    region = np.pad(region, (0, SR - len(region)))
                 region = np.asarray(region[:SR], dtype=np.float32)
                 repariert = f(region, SR)
                 if repariert is None:
@@ -281,9 +288,10 @@ def main(argv: list[str] | None = None) -> int:
                 repariert = np.asarray(repariert, dtype=np.float32).reshape(-1)[:SR]
                 if np.array_equal(repariert, region):
                     continue
-                # Splice in das Kontext-Fenster (10-ms-Crossfade).
-                von = r0 - s0
-                b = _splice(fenster, repariert, von, int(CROSSFADE_S * SR))
+                # Splice: nur der Regionen-Anteil (ohne Trainings-Pad) ersetzt das
+                # Regionen-Fenster im Kontext (10-ms-Crossfade).
+                von = _rs - s0
+                b = _splice(fenster, repariert[:_reg_len], von, int(CROSSFADE_S * SR))
             else:
                 # Fallback (2026-12-07, D-K3-151): Voll-Song-Quellen der k398-
                 # Regionen fehlen; VOLL_SONG_BASE enthält nur 10-s-Schadens-Fenster,
