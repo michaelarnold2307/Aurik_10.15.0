@@ -529,6 +529,10 @@
 > identifizierbar (`jaketae/hifigan-lj-v1` = 512 Kanäle; `ntt123/hifigan_ljs_22k` ohne
 > Modell-Artefakt); `sota_speech_superres` hat keine Produktions-Aufrufer ⇒
 > Verzeichnis nach `models/_archive_20261028/hifi_gan/` verschoben.
+> **Nutzenfrage Musik (User 2026-12-13):** ein MUSIK-trainierter HiFi-GAN hätte keine
+> marginale Rolle — HF-Rekonstruktion ist mit MUSDB-trainierten Modellen besetzt
+> (FlashSR-F4, BW-V5), die Vocoder-Kette mit jüngeren Generationen (Miipher-DiT,
+> BigVGAN-v2, vocos-48k); Zoo-Befund 2026-10-06 + K0-C-Timbre-NO-GO.
 
 | Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
 | --- | --- | --- | --- |
