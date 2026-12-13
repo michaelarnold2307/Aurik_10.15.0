@@ -92,15 +92,35 @@ def _load_manifest(path: Path) -> dict | None:
         return None
 
 
+def _zerlege_cmd(cmd: list[str]) -> tuple[dict[str, str], list[str]]:
+    """Führende `env`-Präfixe (`env VAR=... python ...`) in (env-Zusatz, Rest) zerlegen.
+
+    Die Welle-Skripte setzen Umgebungsvariablen so (PYTHONPATH,
+    PYTORCH_CUDA_ALLOC_CONF). Sicherheit bleibt gewahrt: danach greift
+    _validate_cmd auf dem Rest.
+    """
+    tail = list(cmd)
+    env_zusatz: dict[str, str] = {}
+    if tail and Path(tail[0]).name == "env":
+        tail = tail[1:]
+        while tail and "=" in tail[0]:
+            key, _, wert = tail[0].partition("=")
+            if key:
+                env_zusatz[key] = wert
+            tail = tail[1:]
+    return env_zusatz, tail
+
+
 def _validate_cmd(cmd: list[str]) -> None:
-    """Erlaubt nur ``python* [Optionen] <Skript im Projekt>.py ...`` (Command-Injection-Schutz)."""
-    if not cmd:
+    """Erlaubt nur ``[env VAR=...] python* [Optionen] <Skript im Projekt>.py ...`` (Command-Injection-Schutz)."""
+    _, tail = _zerlege_cmd(cmd)
+    if not tail:
         raise ValueError("Leerer Befehl.")
-    exe = Path(cmd[0]).name
-    if not (exe.startswith("python") or cmd[0] == sys.executable):
-        raise ValueError(f"Nur Python-Interpreter erlaubt, nicht: {cmd[0]!r}")
+    exe = Path(tail[0]).name
+    if not (exe.startswith("python") or tail[0] == sys.executable):
+        raise ValueError(f"Nur Python-Interpreter erlaubt, nicht: {tail[0]!r}")
     root = PROJECT_ROOT.resolve()
-    for teil in cmd[1:]:
+    for teil in tail[1:]:
         if teil.endswith(".py"):
             p = Path(teil)
             p = (p if p.is_absolute() else root / p).resolve()
@@ -110,17 +130,38 @@ def _validate_cmd(cmd: list[str]) -> None:
     raise ValueError("Kein Projekt-Skript (.py) im Befehl gefunden.")
 
 
+def _normalisiere_befehl(befehl: str) -> str:
+    """Vergleichs-Normalform: `env VAR=... python ...` ⇒ Argumente nach dem Interpreter.
+
+    env-Präfix und Interpreter-Pfad sind Laufzeit-Belange, keine Trainings-
+    Semantik — sonst erzwingt jeder env-/Interpreter-Drift einen Neulauf trotz
+    vorhandenem Erfolgs-Manifest.
+    """
+    try:
+        teile = shlex.split(befehl)
+    except ValueError:
+        return befehl.strip()
+    _, tail = _zerlege_cmd(teile)
+    if len(tail) > 1:
+        return " ".join(tail[1:])
+    return befehl.strip()
+
+
 def _run_attempt(cmd: list[str], timeout_s: float) -> dict:
     """Ein Versuch in eigener Prozessgruppe; Timeout kappt die ganze Gruppe."""
     _validate_cmd(cmd)
     start = time.monotonic()
     # Kein shell=True; Befehl ist per _validate_cmd auf Python + Projekt-Skripte beschränkt.
-    # Interpreter wird fest auf sys.executable gesetzt; nur Argumente stammen aus dem Befehl.
-    safe_cmd = [sys.executable, *(shlex.quote(str(p)) if False else str(p) for p in cmd[1:])]
+    # Interpreter wird fest auf sys.executable gesetzt; der env-Präfix und der im
+    # Befehl genannte Interpreter werden ersetzt, nur Argumente stammen aus dem Befehl.
+    env_zusatz, tail = _zerlege_cmd(cmd)
+    safe_cmd = [sys.executable, *tail[1:]]
+    safe_env = {**os.environ, **env_zusatz}
     proc = subprocess.Popen(  # nosec B603
         safe_cmd,
         cwd=PROJECT_ROOT,
         shell=False,
+        env=safe_env,
         start_new_session=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -215,7 +256,7 @@ def run_job(
         vorhanden = _load_manifest(manifest_path)
         if vorhanden and vorhanden.get("ergebnis") == "erfolgreich":
             if (
-                vorhanden.get("befehl") == befehl_str
+                _normalisiere_befehl(vorhanden.get("befehl") or "") == _normalisiere_befehl(befehl_str)
                 and vorhanden.get("phase") == phase
                 and vorhanden.get("seed") == seed
             ):

@@ -11,12 +11,55 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.core.training_artifacts import acquire_run_lock
-from scripts.train_job_runner import JOB_LOCK_NAME, run_job
+from scripts.train_job_runner import (
+    JOB_LOCK_NAME,
+    _normalisiere_befehl,
+    _validate_cmd,
+    _zerlege_cmd,
+    run_job,
+)
 
 PY_OK = [sys.executable, str(PROJECT_ROOT / "tests" / "fixtures" / "_exitcode_helper.py")]
 PY_FAIL = [sys.executable, str(PROJECT_ROOT / "tests" / "fixtures" / "_exitcode_helper.py"), "--code", "3"]
 PY_ZEITBUDGET = [sys.executable, str(PROJECT_ROOT / "tests" / "fixtures" / "_exitcode_helper.py"), "--code", "75"]
 PY_SLEEP = [sys.executable, str(PROJECT_ROOT / "tests" / "fixtures" / "_exitcode_helper.py"), "--sleep", "60"]
+
+
+def test_validate_cmd_erlaubt_env_praefix():
+    """Welle-Kommandos nutzen `env VAR=... python ...` — der Runner muss sie annehmen."""
+    _validate_cmd(
+        [
+            "env",
+            "PYTHONPATH=.",
+            "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",
+            "python3",
+            "-B",
+            "scripts/train_cantus.py",
+            "--epochs",
+            "1",
+        ]
+    )
+
+
+def test_validate_cmd_lehnt_fremden_interpreter_ab():
+    import pytest
+
+    with pytest.raises(ValueError):
+        _validate_cmd(["bash", "-c", "ls"])
+
+
+def test_zerlege_cmd_env():
+    env_z, tail = _zerlege_cmd(["env", "A=1", "B=2", "python3", "-B", "scripts/train_cantus.py"])
+    assert env_z == {"A": "1", "B": "2"}
+    assert tail == ["python3", "-B", "scripts/train_cantus.py"]
+
+
+def test_normalisiere_befehl_ignoriert_env_und_interpreter():
+    a = "env PYTHONPATH=. /pfad/venv/bin/python -B scripts/train_cantus.py --epochs 1"
+    b = "python3 -B scripts/train_cantus.py --epochs 1"
+    erwartet = "-B scripts/train_cantus.py --epochs 1"
+    assert _normalisiere_befehl(a) == erwartet
+    assert _normalisiere_befehl(b) == erwartet
 
 
 def test_manifest_traegt_befehl_seed_phase_checkpoint_hash(tmp_path: Path) -> None:

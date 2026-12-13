@@ -31,7 +31,7 @@ if pgrep -f "train_job_runner" > /dev/null 2>&1; then
   exit 2
 fi
 
-R() { python3 -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
+R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 
 # ── Vorbereitung: deterministische Trainingsdaten-Synthese (Seed 42, §G5) ───────
 # WF-V4 (D-K4-7): Warp-Trajektorien (Wow/Flutter) auf MUSDB18-HQ-Mischungen.

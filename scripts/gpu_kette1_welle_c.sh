@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
 export PYTHONPATH=.
-R() { python3 -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
+R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 
 echo "=== R1: SOTA-M8 A-SPADE Echt-Training (GPU) ==="
 # Das Ziel sind 30 Epochen (D-K4-1: 3,8 h, ECHT FERTIG 2026-11-08). Der Erstlauf

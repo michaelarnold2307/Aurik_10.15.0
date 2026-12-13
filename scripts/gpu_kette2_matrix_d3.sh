@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.." || exit 1
 while pgrep -f "gpu_kette1_welle_c\.sh" >/dev/null; do echo "warte auf Kette 1..."; sleep 600; done
 PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
 export PYTHONPATH=.
-R() { python3 -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
+R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 
 echo "=== D3-1: DiffWave-Vokal-Inpaint (S1 -1,7 dB Beleg) ==="
 R --name d3_diffwave_vokal --ckpt-dir models/diffwave_vocal_inpaint --phase matrix_d3 \
