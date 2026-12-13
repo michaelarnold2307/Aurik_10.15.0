@@ -228,13 +228,20 @@ def train(
 
     start_epoch, best_val = 0, float("inf")
     if resume:
-        ckpt = torch.load(resume, map_location=dev, weights_only=False)
-        model.load_state_dict(ckpt["model_state_dict"])
-        optimizer.load_state_dict(ckpt["optimizer_state_dict"])
-        scheduler.load_state_dict(ckpt["scheduler_state_dict"])
-        start_epoch = int(ckpt.get("epoch", 0))
-        best_val = float(ckpt.get("val_loss", best_val))
-        logger.info("Resume ab Epoche %d (best_val=%.4f)", start_epoch, best_val)
+        try:
+            ckpt = torch.load(resume, map_location=dev, weights_only=False)
+        except FileNotFoundError:
+            # Fail-closed (§V6 (copilot-instructions.md)): fehlender Resume-Checkpoint
+            # ⇒ Neustart ohne Resume, kein stiller Abbruch.
+            logger.warning("Resume-Datei fehlt (%s) — Neustart ohne Resume.", resume)
+            ckpt = None
+        if ckpt is not None:
+            model.load_state_dict(ckpt["model_state_dict"])
+            optimizer.load_state_dict(ckpt["optimizer_state_dict"])
+            scheduler.load_state_dict(ckpt["scheduler_state_dict"])
+            start_epoch = int(ckpt.get("epoch", 0))
+            best_val = float(ckpt.get("val_loss", best_val))
+            logger.info("Resume ab Epoche %d (best_val=%.4f)", start_epoch, best_val)
 
     logger.info(
         "Effektive Batch-Größe %d (batch_size=%d × grad_accum=%d)",

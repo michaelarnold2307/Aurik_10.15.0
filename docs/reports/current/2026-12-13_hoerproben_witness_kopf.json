@@ -1,0 +1,17 @@
+{
+  "schema": "aurik.hoerproben_witness_kopf/1",
+  "datum": "2026-12-13",
+  "seed": 42,
+  "code_rev": "9bf253034114e7c70cbc3dfe82f9d9ceb506b15c",
+  "aurik_version": "10.15.0",
+  "klassen": {
+    "groove_echo": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/groove_echo"
+    },
+    "tape_head_level_dip": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip"
+    }
+  }
+}
