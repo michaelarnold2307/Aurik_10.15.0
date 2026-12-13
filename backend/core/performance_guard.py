@@ -157,28 +157,25 @@ class PerformanceGuard:
         "click_removal": 10,
         "hum_removal": 10,
         "wow_flutter": 9,
-        "dehum": 10,
         "decracklé": 9,
+        # REVALIDIERT 2026-12-13 (Phasen-Inventur): 9 Schlüssel ohne auflösbares
+        # Phasen-Modul entfernt (dehum = Duplikat von hum_removal; digital_repair,
+        # harmonic_recovery, excellence_optimizer, psychoacoustic_enhancement,
+        # micro_dynamics_restoration, harmonic_preservation, final_polish,
+        # metadata_embedding = Denker-/Guard-Konzepte ohne Phase-Modul — sie
+        # steuern weiterhin über ihre eigenen Sets/Gates, nicht über diese
+        # Phasen-Tabelle). Pin: tests/unit/test_phase_priorities_aufloesbar.py.
         # ── Musikalische Exzellenz Priorität 1 (§MusEx-P1) ──────────────────
         # Waren MEDIUM/HIGH → auf CRITICAL angehoben: RT×32 Budget garantiert.
-        "harmonic_recovery": 10,  # war: 5 (MEDIUM, skippable bei >2.5×)
         "frequency_restoration": 10,  # war: 7 (HIGH,   skippable bei >2.8×)
         "transient_preservation": 10,  # war: 5 (MEDIUM, skippable bei >2.5×)
-        "excellence_optimizer": 10,  # neu: ExcellenceOptimizer (§2.5)
-        "psychoacoustic_enhancement": 10,  # neu: PsychoakustikModell (§4.5)
-        "micro_dynamics_restoration": 10,  # neu: MicroDynamicsEnvMorphing (§2.30)
         "vocal_enhancement": 10,  # neu: VocalAIEnhancement (§2.8)
-        "harmonic_preservation": 10,  # neu: HarmonicPreservationGuard (§2.28)
         # ─────────────────────────────────────────────────────────────────────
         # Gruppe 2: HIGH (nur bei < 2.8× RT skippen)
         "denoise": 8,
-        "digital_repair": 8,
         # Gruppe 3: MEDIUM (bei > 2.5× RT skippen)
         "stereo_enhancement": 6,
         "transient_shaper": 6,  # R7-Hör-Impact schützt die Phase bei hörbarem Ziel-Defekt
-        # Gruppe 4: LOW (bei > 2.0× RT skippen)
-        "final_polish": 3,
-        "metadata_embedding": 1,
     }
 
     # Musikalische Exzellenz — Priorität 1 (§MusEx-P1)
