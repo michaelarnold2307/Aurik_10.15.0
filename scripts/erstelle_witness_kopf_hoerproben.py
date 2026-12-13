@@ -286,7 +286,16 @@ def main(argv: list[str] | None = None) -> int:
                     # Trigger ohne Gewinn/Never-worsen ⇒ nur WIRKSAME Paare.
                     continue
                 repariert = np.asarray(repariert, dtype=np.float32).reshape(-1)[:SR]
-                if np.array_equal(repariert, region):
+                # Qualitäts-Filter (Befund 2026-12-13, tape_head-Validierung):
+                # nur der REGIONEN-Anteil zählt — Pad-Änderungen am 1-s-Polster
+                # erzeugen sonst A=B-Duds. Zusätzlich Lokalitäts-Guard: die
+                # Reparatur darf den Regionen-Anteil ändern, aber nicht das ganze
+                # Fenster umschreiben (Voll-Umschreibung = kein chirurgischer Eingriff).
+                _delta = np.abs(repariert[:_reg_len] - region[:_reg_len])
+                if float(_delta.max()) < 1e-4:
+                    continue
+                _anteil = float(np.mean(_delta > 1e-4))
+                if _anteil > 0.9:
                     continue
                 # Splice: nur der Regionen-Anteil (ohne Trainings-Pad) ersetzt das
                 # Regionen-Fenster im Kontext (10-ms-Crossfade).
@@ -341,7 +350,10 @@ def main(argv: list[str] | None = None) -> int:
                         if repariert is None:
                             continue
                         repariert = np.asarray(repariert, dtype=np.float32).reshape(-1)[:SR]
-                        if np.array_equal(repariert, region):
+                        # Qualitäts-Filter wie Voll-Song-Pfad: keine A=B-Duds,
+                        # keine Voll-Umschreibung (Befund 2026-12-13).
+                        _delta = np.abs(repariert - region)
+                        if float(_delta.max()) < 1e-4 or float(np.mean(_delta > 1e-4)) > 0.9:
                             continue
                         fund = (_x, r0, repariert)
                         break
