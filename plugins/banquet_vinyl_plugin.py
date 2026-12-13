@@ -55,7 +55,10 @@ class BanquetVinylPlugin:
     CHUNK_SEC: float = 1.0
     OVERLAP_SEC: float = 0.5
     # Parallele Fenster-Inferenz (§PERF-R P8, Default 4): ThreadPool über die
-    # unabhängigen 0,5-s-Fenster (ORT-session.run ist thread-sicher). Gleiche
+    # unabhängigen 0,5-s-Fenster. HINWEIS (Hang-Fix 2026-12-13, Faulthandler-Befund):
+    # parallele session.run auf EINER ORT-Session hingen auf diesem Modell
+    # stundenlang ohne Exception — die Runs werden deshalb über _onnx_run_lock
+    # serialisiert (bit-identisch, §G5 (copilot-instructions.md)). Gleiche
     # Rechnung je Fenster → bit-identisch auf CPU UND GPU (Benchmark
     # scripts/benchmark_banquet_parallel.py, 2026-09-18, 16 Kerne, je 9 Fenster):
     #   CPU: P=0 18.2 s → P=4 11.5 s (1.58×) | GPU ROCm: P=0 14.2 s → P=4 8.9 s (1.61×)
