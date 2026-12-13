@@ -167,6 +167,11 @@ use_witness_kopf_wow: bool = False
 # Grenze) per deterministischer Wet-Bisektion. Modellfrei, §G5 (copilot-instructions.md).
 # Default AUS = bit-identisches Bestandsverhalten; Flip nur nach §4-Verfahren.
 use_phase14_korrelations_deckel: bool = False
+# Tier-1-Welle (D-K3-167, Mechanismus 1 Clean-Region-Freeze): außerhalb getriggerter
+# (hörbarer) Defektregionen wird der Eingang zurückgeblendet (R-1 Minimal-Eingriff).
+# Default AUS = bit-identisches Bestandsverhalten; Freigabe erst nach gepaarter
+# DRT-8-Messung + §4-Hör-Sign-off je Rezept (N7 Tier 1).
+use_clean_region_freeze: bool = False
 # (MediumDetector.detect, Roh-Aufruf) statt 9 handgebaute Skalar-Features/Gauss-Mixture. Default AUS =
 # bisheriges Verhalten. Gelernte Spektrogramm-Repraesentation: 95.3% vs. 59-63% (gemessen). Flag-Flip
 # offen — nur nach §4-Verfahren (scripts/flag_freigabe.py: Verdikt → Register-Buchung → Flag-Flip → Commit).

@@ -143,11 +143,15 @@ def _produktionspfad_lauf(audio: np.ndarray, sr: int, flag_an: bool) -> np.ndarr
     """Echter UV3-Produktionspfad (Fahrplan A-1) mit Flag-AUS/AN — kein Declipper-Direktaufruf."""
     import backend.core.music_model_flags as mmf
     from backend.core.unified_restorer_v3 import UnifiedRestorerV3
+    from backend.core.watchdog import StallWatchdog
 
     alt = mmf.use_aspade_declipper
     mmf.use_aspade_declipper = bool(flag_an)
     try:
-        return np.asarray(UnifiedRestorerV3().restore(audio, sample_rate=int(sr)).audio, dtype=np.float32)
+        # Watchdog (Lehre 2026-12-13): hängt ein Lauf ohne Exception, dumpft
+        # faulthandler alle Threads statt stundenlang stillzustehen.
+        with StallWatchdog(budget_s=2700.0, name=f"produktionspfad flag_an={flag_an}"):
+            return np.asarray(UnifiedRestorerV3().restore(audio, sample_rate=int(sr)).audio, dtype=np.float32)
     finally:
         mmf.use_aspade_declipper = alt
 

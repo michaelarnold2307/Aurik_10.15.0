@@ -14431,6 +14431,10 @@ class UnifiedRestorerV3:
                         defect_locations=_defect_locations,
                         codec_discounts=_codec_discounts if _codec_discounts else None,
                     )
+                    # Tier-1-Welle (D-K3-167, Mechanismus 1): Zonen für den
+                    # Clean-Region-Freeze am Pipeline-Ausgang bereitstellen
+                    # (use_clean_region_freeze, music_model_flags).
+                    self._chirurgie_zonen = _zones
                     if _zones:
                         for z in _zones:
                             _surgical_plan[z.defect_type] = _surgical_plan.get(z.defect_type, 0) + 1
@@ -46755,6 +46759,41 @@ class UnifiedRestorerV3:
                 "RLP-last fehlgeschlagen (nicht blockierend, V1 beibehalten): %s",
                 _rlp_exc,
             )
+
+        # ── Tier-1-Welle (D-K3-167, Mechanismus 1): Clean-Region-Freeze ──────
+        # Nur getriggerte (hörbare) Defektregionen tragen die Bearbeitung;
+        # saubere Passagen werden auf den Eingang zurückgeblendet (R-1
+        # Minimal-Eingriff, §0b (copilot-instructions.md)). Default-AUS
+        # (use_clean_region_freeze) = bit-identisches Bestandsverhalten.
+        try:
+            from backend.core import music_model_flags as mmf_flags
+            from backend.core.dsp.freeze_blend import clean_region_freeze
+            from backend.core.dsp.trigger_kontext_maske import trigger_kontext_maske
+
+            if getattr(mmf_flags, "use_clean_region_freeze", False):
+                _fz = getattr(self, "_chirurgie_zonen", None)
+                _f_anzahl = int(current_audio.shape[-1])
+                _f_maske = trigger_kontext_maske(_fz, _f_anzahl, sample_rate=int(sample_rate))
+                _f_eingang = (
+                    original_audio_reference
+                    if original_audio_reference is not None
+                    else getattr(self, "_pipeline_original_reference", None)
+                )
+                if isinstance(_f_eingang, np.ndarray) and _f_eingang.shape == current_audio.shape:
+                    current_audio = clean_region_freeze(
+                        _f_eingang, current_audio, _f_maske, sample_rate=int(sample_rate)
+                    )
+                    logger.info(
+                        "Clean-Region-Freeze angewendet (Trigger-Regionen: %.1f %%)",
+                        100.0 * float(_f_maske.mean()),
+                    )
+                else:
+                    # Fail-closed: ohne Eingangs-Referenz kein Freeze
+                    # (§V6 (copilot-instructions.md)).
+                    logger.warning("Clean-Region-Freeze: keine Eingangs-Referenz — kein Freeze angewendet")
+        except Exception as _fz_exc:
+            # Nicht blockierend; Fail-closed auf V1 (kein Freeze).
+            logger.warning("Clean-Region-Freeze fehlgeschlagen (kein Freeze): %s", _fz_exc)
 
         return current_audio, executed, skipped, deferred
 
