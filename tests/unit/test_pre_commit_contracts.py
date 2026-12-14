@@ -100,13 +100,10 @@ def test_rule_and_consumer_changes_trigger_the_gate(hook_id: str, paths: list[st
 @pytest.mark.parametrize(
     ("codes", "expected_exit", "expected_commands"),
     [
-        ([0], 0, ["test"]),
-        ([1, 0, 0], 1, ["test", "fix", "test"]),
-        ([1, 1], 1, ["test", "fix"]),
-        ([1, 0, 1], 1, ["test", "fix", "test"]),
-        ([1, 0, 2], 1, ["test", "fix", "test"]),
-        ([2], 1, ["test"]),
-        ([3], 1, ["test"]),
+        ([0, 0], 0, ["pip_audit", "audit"]),
+        ([1, 0], 1, ["pip_audit", "audit"]),
+        ([2, 0], 1, ["pip_audit", "audit"]),
+        ([0, 1], 1, ["pip_audit", "audit"]),
     ],
 )
 def test_snyk_guard_follows_verified_cli_exit_codes(monkeypatch, codes, expected_exit, expected_commands) -> None:
@@ -118,23 +115,32 @@ def test_snyk_guard_follows_verified_cli_exit_codes(monkeypatch, codes, expected
         return subprocess.CompletedProcess(command, next(results), stdout="Simulated scan result")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.delenv("SNYK_TOKEN", raising=False)
     with pytest.raises(SystemExit) as exc:
         runpy.run_path(str(ROOT / "scripts" / "snyk_guard.py"), run_name="__main__")
     assert exc.value.code == expected_exit
-    commands = [shlex.split(command)[1] if isinstance(command, str) else command[1] for command, _ in calls]
+    commands = []
+    for command, _ in calls:
+        if "pip_audit" in command:
+            commands.append("pip_audit")
+        elif command and command[0] == "npm":
+            commands.append("audit")
+        else:
+            commands.append("snyk")
     assert commands == expected_commands
     assert all(not shell and isinstance(command, list) for command, shell in calls)
 
 
-def test_missing_snyk_executable_cannot_release_commit(monkeypatch, capsys) -> None:
-    def missing_cli(*args, **kwargs):
-        raise FileNotFoundError("snyk unavailable")
+def test_missing_scanner_cannot_release_commit(monkeypatch, capsys) -> None:
+    def fail_scanner(*args, **kwargs):
+        return subprocess.CompletedProcess(args[0], 2, stdout="pip-audit unavailable")
 
-    monkeypatch.setattr(subprocess, "run", missing_cli)
+    monkeypatch.setattr(subprocess, "run", fail_scanner)
+    monkeypatch.delenv("SNYK_TOKEN", raising=False)
     with pytest.raises(SystemExit) as exc:
         runpy.run_path(str(ROOT / "scripts" / "snyk_guard.py"), run_name="__main__")
-    assert exc.value.code != 0
-    assert "snyk unavailable" in capsys.readouterr().out
+    assert exc.value.code == 1
+    assert "unavailable" in capsys.readouterr().out
 
 
 def test_snyk_import_does_not_run_external_commands(monkeypatch) -> None:

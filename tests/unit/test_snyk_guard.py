@@ -1,71 +1,78 @@
-"""Regression tests for the fail-closed Snyk dependency guard.
+"""Regression tests für den fail-closed Security Guard (kostenlos, ohne Snyk-Pflicht).
 
-Vertrag von `scripts/snyk_guard.py` (main, 2026-12): `snyk test --all-projects`;
-sauber → Exit 0; Schwachstellen → automatischer `snyk fix`-Versuch, aber selbst
-nach erfolgreicher Reparatur Exit 1 (Reparaturen müssen menschlich geprüft,
-gestaged und der Commit erneut ausgeführt werden); Scan-/Auth-Fehler → Exit 1
-(fail-closed). Der Guard schreibt nie selbst Dateien.
+Vertrag von `scripts/snyk_guard.py` (2026-12-14, User-Entscheid „kein bezahltes
+Snyk"): Pflicht-Scanner sind pip-audit (Python) und npm audit (Frontend);
+Snyk ist optionaler Bonus (nur bei CLI + SNYK_TOKEN). Schwachstellen ODER
+Scan-Fehler eines Pflicht-Scanners → Exit 1 (fail-closed, §V6 (copilot-instructions.md));
+fehlendes Lockfile beim Frontend ist ein neutraler Skip. Der Guard schreibt nie
+selbst Dateien.
 """
 
 from scripts import snyk_guard
 
 
-def test_clean_scan_passes(monkeypatch, capsys) -> None:
+def test_sauber_alles_gruen(monkeypatch, capsys, tmp_path) -> None:
     calls = []
 
     def fake_run(command, cwd=None):
-        calls.append((command, cwd))
-        return 0, "No vulnerabilities found"
+        calls.append(command)
+        return 0, "ok"
 
     monkeypatch.setattr(snyk_guard, "run", fake_run)
-
+    monkeypatch.chdir(tmp_path)
+    # tmp_path hat keine Requirements/Lockfiles → nur npm-Skip relevant
     assert snyk_guard.main() == 0
-    assert len(calls) == 1
-    assert calls[0][0] == ["snyk", "test", "--all-projects"]
-    assert "Keine Schwachstellen erkannt." in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "pip-audit" in out
+    assert "npm-audit" in out
 
 
-def test_vulnerabilities_fix_fehler_blockiert(monkeypatch, capsys) -> None:
-    """Schwachstellen + fehlgeschlagener Fix → Exit 1, kein Retest-Sturm."""
+def test_pip_audit_schwachstelle_blockiert(monkeypatch, capsys, tmp_path) -> None:
     calls = []
 
     def fake_run(command, cwd=None):
         calls.append(command)
-        return (1, "fix failed") if command == ["snyk", "fix"] else (1, "Vulnerabilities found")
+        if "pip_audit" in command:
+            return 1, "Found 3 known vulnerabilities"
+        return 0, "ok"
 
     monkeypatch.setattr(snyk_guard, "run", fake_run)
-
+    monkeypatch.chdir(tmp_path)
     assert snyk_guard.main() == 1
-    assert list(calls) == [["snyk", "test", "--all-projects"], ["snyk", "fix"]]
     assert "Commit blockiert" in capsys.readouterr().out
 
 
-def test_vulnerabilities_fix_erfolg_bleibt_manuell(monkeypatch, capsys) -> None:
-    """Selbst erfolgreicher Fix blockiert den Commit (menschliche Prüfung nötig)."""
+def test_npm_audit_schwachstelle_blockiert(monkeypatch, capsys, tmp_path) -> None:
     calls = []
 
     def fake_run(command, cwd=None):
         calls.append(command)
-        if command == ["snyk", "fix"]:
-            return 0, "fixed"
-        return (1, "Vulnerabilities found") if len(calls) == 1 else (0, "clean")
+        if command[0] == "npm":
+            return 1, "2 high severity vulnerabilities"
+        return 0, "ok"
 
     monkeypatch.setattr(snyk_guard, "run", fake_run)
-
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs" / "package-lock.json").write_text("{}", encoding="utf-8")
     assert snyk_guard.main() == 1
-    assert len(calls) == 3  # test → fix → retest, danach manuelle Freigabe-Pflicht
-    assert "Reparaturen pruefen" in capsys.readouterr().out
-
-
-def test_scan_fehler_fail_closed(monkeypatch, capsys) -> None:
-    calls = []
-
-    def fake_run(command, cwd=None):
-        calls.append(command)
-        return 2, "SNYK-0005 Authentication error"
-
-    monkeypatch.setattr(snyk_guard, "run", fake_run)
-
-    assert snyk_guard.main() == 1
-    assert len(calls) == 1
     assert "Commit blockiert" in capsys.readouterr().out
+
+
+def test_scan_fehler_fail_closed(monkeypatch, capsys, tmp_path) -> None:
+    def fake_run(command, cwd=None):
+        if "pip_audit" in command:
+            return 2, "network error"
+        return 0, "ok"
+
+    monkeypatch.setattr(snyk_guard, "run", fake_run)
+    monkeypatch.chdir(tmp_path)
+    assert snyk_guard.main() == 1
+    assert "Commit blockiert" in capsys.readouterr().out
+
+
+def test_snyk_ohne_token_neutral(monkeypatch, capsys, tmp_path) -> None:
+    monkeypatch.delenv("SNYK_TOKEN", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert snyk_guard._snyk_optional(tmp_path) == 0
+    assert "uebersprungen" in capsys.readouterr().out

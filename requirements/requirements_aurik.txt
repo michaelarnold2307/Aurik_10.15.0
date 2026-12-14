@@ -47,8 +47,16 @@ requests>=2.32.5
 urllib3>=2.7.0
 idna>=3.15
 pyyaml==6.0.3
-python-multipart>=0.0.27
+python-multipart>=0.0.31
 python-dotenv>=1.2.2
+
+# Sicherheits-Mindeststände (pip-audit 2026-12-14, kostenloser CI-SCA):
+aiohttp>=3.14.4
+fsspec>=2026.6.0
+gitpython>=3.2.1
+multidict>=6.9.1
+pytorch-lightning>=2.6.6
+soupsieve>=2.10.0
 
 # --- Audio-Kernbibliotheken ---
 numpy==1.26.4
@@ -113,7 +121,7 @@ librosa==0.11.0
 transformers>=4.46,<4.52
 
 # --- Scientific Computing ---
-numba==0.64.0
+numba==0.63.1
 scikit-learn==1.7.2
 joblib==1.5.3
 
@@ -129,7 +137,7 @@ tqdm==4.67.3
 protobuf==6.33.5
 pydantic==2.12.5
 pydantic_core==2.41.5
-pydantic-settings>=2.0.0
+pydantic-settings>=2.14.2
 einops>=0.7.0
 easydict>=1.13
 safetensors>=0.4.0
@@ -160,24 +168,27 @@ colorlog>=6.0.0
 loguru>=0.7.0
 click>=8.3.3
 psutil>=7.2.2
-filelock>=3.10.0
+filelock>=4.0.9
 python-dateutil>=2.9.0
-packaging>=23.0,<24.0
+# packaging ohne <24-Obergrenze: die pip-audit-Toolchain braucht neueres
+# packaging; deepfilternets <24-Kappe ist nur eine Laufzeit-Warnung
+# (Verhaltens-Check, kein Importfehler) — Befund 2026-12-14.
+packaging>=23.0
 
 # --- Testing ---
-pytest==9.0.2
+pytest==9.0.3
 pygments>=2.20.0
 pytest-cov>=7.0.0
 pytest-xdist>=3.0.0
 pytest-timeout>=2.0.0
 pytest-asyncio>=1.3.0
 pytest-benchmark>=4.0.0
-anyio>=4.0.0
+anyio>=4.14.2
 hypothesis>=6.100.0
 coverage>=7.0.0
 
 # --- Code-Qualität ---
-black>=26.3.1
+black>=26.10.1
 flake8>=7.0.0
 mypy>=1.10.0
 pylint>=3.0.0
