@@ -40,5 +40,12 @@
       "preferred": "r",
       "gewinner": "A"
     }
+  },
+  "stimuli_gueltig": false,
+  "stimuli_pruefung": {
+    "skript": "scripts/pruefe_stimuli_gesundheit.py",
+    "beleg": "docs/reports/current/2026-12-14_witness_stimuli_rechteck_befund.json",
+    "register": "D-K3-180",
+    "befund": "5/5 Trials titelgleich, Bestand-Seite 5/5 zerstört (11-28 14:30)"
   }
 }

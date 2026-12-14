@@ -171,10 +171,16 @@ def defekt_variante(audio, variante: str, rng) -> np.ndarray:
         n = rng.standard_normal(x.size)
         return (x + np.sqrt(rausch_leistung) * n).astype(np.float32)
     if variante == "bandlimit":
-        from scipy.signal import firwin, lfilter
+        from scipy.signal import firwin
 
+        # Linearphasiger Tiefpass OHNE Zeitversatz: die Gruppenlaufzeit
+        # (numtaps−1)/2 = 32 Samples wird herausgeschnitten. Die frühere kausale
+        # lfilter-Form verschob den Schaden um 0,67 ms gegen das Clean — für
+        # Hörproben unhörbar, für jedes Sample-Paar (Klassen-/Bandlimit-Paare,
+        # L1-Ziele) aber ein dekorreliertes Ziel (D-K3-183, SOTA_DEFICIT_REGISTER.md).
         taps = firwin(65, 8000.0, fs=48000.0)
-        y = lfilter(taps, 1.0, x)
+        verzoegerung = (len(taps) - 1) // 2
+        y = np.convolve(x, taps, mode="full")[verzoegerung : verzoegerung + x.size]
         return y.astype(np.float32)
     if variante == "saettigung":
         return (np.tanh(3.0 * x) / np.tanh(3.0)).astype(np.float32)

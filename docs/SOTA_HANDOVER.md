@@ -55,6 +55,37 @@ Pre-Commit-Gate prüft die Status- und Evidenzregeln fail-closed.
 
 ## 2. Rest-Lücken (priorisiert) — WAS zu tun ist
 
+**STAND 2026-12-14 — Witness-Hörstimuli waren Rechteck-Signale (D-K3-180…182), keine Freigabe:**
+`erstelle_witness_kopf_hoerproben._lade_mono` castete int16 vor der dtype-Prüfung
+nach float32 und clippte auf ±1 — jede Hauptblock-Probe aus einer PCM_16-Quelle
+war ab 2026-11-28 ≈14:30 ein Rechteck (99,7 % der Samples auf ±1). Damit sind die
+Hörer-Rückmeldung „stark übersteuert/verzerrt“ und die Hauptblock-Urteile
+(s43 compression_artifacts/tape_head_clog 0:6, Kurz-Verdikte sticky_shed,
+sibilance, clicks, groove_echo) erklärt und **ungültig**. „A“ ist in
+`hoer_entscheidung.py` die Bestand-Seite — „Kandidat A bevorzugt“ hieß immer
+„Bestand bevorzugt“. Gültig bleiben hum 6:0 (gesunde 1-s-Proben) und alle
+`*_gegenprobe`-Blöcke (Float-Quellen): s43 1:20, p=2,1e-5 — die Bestand-Richtung
+der Witness-Köpfe (D-K3-154) hält. Fix: Float-Laden ohne Clip, `resample_poly`,
+Schreiben über `powr_dither.quantize_to_int`; `scripts/pruefe_stimuli_gesundheit.py`
+als fail-closed-Gate in `hoersitzung._pruefe_paar`; `flag_freigabe.verdikt_ok`
+lehnt `stimuli_gueltig: false` ab. D-K3-181: raum-Rezept +22,5…+23,9 dB mit Clip
+(→ `fftconvolve` + Pegel-Erhalt, 0/10 zerstört). D-K3-182: Unit-Test überschrieb
+`*_klassen_manifest_anhaengen_vocal_harshness.json` (→ `--beleg-dir`).
+Register-Zeilen D-K3-114/116/120/121/143 sind wieder **offen** (Flags bleiben AUS).
+Offen: Neu-Render der Witness-Stimuli, des raum-Korpus und des
+dereverb-Sinnbeweises mit den reparierten Generatoren; erst danach neue Hörurteile.
+Beleg `docs/reports/current/2026-12-14_witness_stimuli_rechteck_befund.json`.
+
+**STAND 2026-12-14 — Witness-Köpfe auf Musik untreu (D-K3-183), keine Freigabe:**
+Kein Kopf bildet saubere Musik treu ab (3 MUSDB-Mixturen: r ≤ 0,41, SDR ≤ 0,24 dB).
+Ursachen: Paar-Generator ohne Resampling/Mono-Mischung (Bestand r_lag0 ≈ 0) und
+kausales bandlimit (+32 Samples); dazu LeakyReLU-Ausgang ohne Skips und ein
+selbstreferenzielles Witness-P-Gate. Generator, Trainer-Filter und bandlimit sind
+gefixt (Wirkung r_lag0 0,78–0,98 nach /tmp). Offen: `data/klassen_paare` neu erzeugen,
+alle Köpfe inkl. bandwidth_loss neu trainieren (GPU, §4-Weg), lineare Ausgabe +
+Skips, Treue-Gate. Die Kopf-Gates vom 2026-11-23 sind kein Treue-Nachweis.
+Beleg `docs/reports/current/2026-12-14_witness_koepfe_musiktreue_befund.json`.
+
 **Phasen-Ohr und Hörbelegkette — isolierter Integrationskandidat, keine Freigabe:**
 Fehlende L1-Messungen bleiben `None`; leere VQI-Dicts liefern keine erfundene
 Identität, Atemänderung oder Vibrato-Bestätigung mehr. Channels-last wird
@@ -413,7 +444,8 @@ letzte Schritt im eigenen Rechenfenster.
 - SMR-FF Sweep (D-K3-111): 10/10 Titel, 0 Rollbacks, 0 Verletzungen.
 - Hoer-Sitzung (D-K3-113): clicks 8/0 (p=0.0078), groove_echo 10/0 (p=0.0020),
   hum 6/0 (p=0.0312), sticky_shed_residue 6/0 (p=0.0312), sibilance 5/0 (n.s.).
-  Alle signifikant: Kandidat A bevorzugt, KEIN Flag-Flip.
+  Alle signifikant: A (= Bestand) bevorzugt, KEIN Flag-Flip. **Korrektur 2026-12-14
+  (D-K3-180):** nur hum lief auf gesunden Stimuli; die übrigen Urteile sind ungültig.
 - **KRITISCH (D-K3-141):** Quellmaterial stark uebersteuert/verzerrt,
   Wohlklang weit entfernt. Bewertung: Klangqualitaet, nicht nur Durchgaengigkeit.
 - Clipping-Hypothese widerlegt (204 Dateien, 0 Clipping-Samples);

@@ -31,10 +31,14 @@ def test_kanalsatz_flags_vollstaendig() -> None:
     assert "use_witness_kopf_wow" in ab.KANALSAETZ_FLAGS
 
 
-def test_flag_aktivierung_nur_prozess_lokal() -> None:
+def test_flag_aktivierung_nur_prozess_lokal(monkeypatch) -> None:
     """_aktiviere_kanalsatz setzt Attribute, schreibt aber keine Flag-Datei (§G1 (copilot-instructions.md))."""
     import backend.core.music_model_flags as flags
 
+    # Ohne Rücksetzung blieben alle Witness-Köpfe für spätere Tests aktiv
+    # (Befund 2026-12-14: Phase-07-SDR-Test kippte reihenfolgeabhängig).
+    for name in ab.KANALSAETZ_FLAGS:
+        monkeypatch.setattr(flags, name, getattr(flags, name))
     ab._aktiviere_kanalsatz()
     assert flags.use_witness_kopf_clicks is True
     assert flags.use_witness_kopf_dropout_head_contact is True

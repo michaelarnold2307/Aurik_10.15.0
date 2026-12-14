@@ -1,0 +1,242 @@
+{
+  "schema": "aurik.witness_koepfe_musiktreue/1",
+  "datum": "2026-12-14",
+  "version": "10.15.2",
+  "register": "D-K3-183 (SOTA_DEFICIT_REGISTER.md)",
+  "status": "Befund + Generator-/Trainer-Fix; KEINE Freigabe, alle witness_kopf-Flags bleiben AUS",
+  "frage": "Bilden die 17 Witness-Köpfe saubere Musik treu ab (Kopf(clean) ≈ clean)?",
+  "messung_kopf_treue": {
+    "verfahren": "Je Kopf: Checkpoint laden, _kopf_out auf 3 MUSDB-Mixturen (mono, 44,1 kHz, Sekunde 30–36); Pearson-r und SDR(clean, Kopf(clean)).",
+    "werte_r_sdr": {
+      "witness_kopf_clicks": {
+        "r_je_titel": [-0.001, -0.0, -0.001],
+        "sdr_db_je_titel": [-0.0, -0.0, -0.0]
+      },
+      "witness_kopf_compression": {
+        "r_je_titel": [0.001, 0.0, -0.0],
+        "sdr_db_je_titel": [0.0, -0.0, -0.0]
+      },
+      "witness_kopf_dropout_head": {
+        "r_je_titel": [0.0, 0.001, -0.001],
+        "sdr_db_je_titel": [-0.02, -0.04, -0.04]
+      },
+      "witness_kopf_dropout_oxide": {
+        "r_je_titel": [0.003, 0.001, -0.002],
+        "sdr_db_je_titel": [0.01, -0.01, -0.01]
+      },
+      "witness_kopf_dropouts": {
+        "r_je_titel": [-0.419, -0.411, -0.428],
+        "sdr_db_je_titel": [-5.15, -4.21, -4.64]
+      },
+      "witness_kopf_dynamic_compression": {
+        "r_je_titel": [0.308, 0.406, 0.403],
+        "sdr_db_je_titel": [0.11, 0.14, 0.16]
+      },
+      "witness_kopf_groove_echo": {
+        "r_je_titel": [0.029, 0.027, 0.029],
+        "sdr_db_je_titel": [0.0, -0.0, -0.01]
+      },
+      "witness_kopf_hum": {
+        "r_je_titel": [-0.0, 0.004, 0.004],
+        "sdr_db_je_titel": [-0.06, -0.08, -0.08]
+      },
+      "witness_kopf_jitter": {
+        "r_je_titel": [0.002, 0.0, -0.002],
+        "sdr_db_je_titel": [0.0, -0.0, -0.0]
+      },
+      "witness_kopf_phase_rotation": {
+        "r_je_titel": [0.039, 0.068, 0.078],
+        "sdr_db_je_titel": [0.01, 0.0, 0.0]
+      },
+      "witness_kopf_sibilance": {
+        "r_je_titel": [0.238, 0.285, 0.304],
+        "sdr_db_je_titel": [0.19, 0.22, 0.24]
+      },
+      "witness_kopf_sticky_shed": {
+        "r_je_titel": [0.002, 0.004, 0.001],
+        "sdr_db_je_titel": [0.0, -0.0, -0.0]
+      },
+      "witness_kopf_tape_head": {
+        "r_je_titel": [-0.363, -0.374, -0.389],
+        "sdr_db_je_titel": [-5.08, -4.69, -4.57]
+      },
+      "witness_kopf_tape_head_clog": {
+        "r_je_titel": [0.005, 0.004, 0.002],
+        "sdr_db_je_titel": [0.0, -0.0, -0.0]
+      },
+      "witness_kopf_tape_splice_artifact": {
+        "r_je_titel": [0.011, 0.03, 0.025],
+        "sdr_db_je_titel": [-0.02, -0.05, -0.05]
+      },
+      "witness_kopf_transport_bump": {
+        "r_je_titel": [0.003, 0.004, 0.005],
+        "sdr_db_je_titel": [-0.01, -0.02, -0.02]
+      },
+      "witness_kopf_wow": {
+        "r_je_titel": [0.001, 0.001, -0.001],
+        "sdr_db_je_titel": [-0.02, -0.05, -0.05]
+      }
+    },
+    "max_r": 0.406,
+    "max_sdr_db": 0.24,
+    "min_sdr_db": -5.15,
+    "befund": "Kein Kopf ist auf sauberer Musik treu: r ≤ 0,41, SDR ≤ 0,24 dB; dropouts/tape_head invertieren (r ≈ −0,4, SDR ≈ −5 dB). Produktion unberührt (Flags AUS)."
+  },
+  "ursachen": {
+    "D1_rate_und_kanal": "erstelle_klassen_paare paarte 48-kHz-Mono-Schaden mit Clean in Quellrate (Träumer/Jets 44,1 kHz) bzw. Stereo (musdb-Expansions-Symlinks auf rohe mixture.wav) ohne Resampling — die Region wurde in Samples ausgeschnitten, das Clean driftet zeitlich weg (r_lag0 ≈ 0).",
+    "D2_filter_laufzeit": "ohr_panel.defekt_variante('bandlimit') = firwin(65, 8 kHz) + kausales lfilter ⇒ Schaden 32 Samples (0,67 ms) hinter dem Clean; trifft das kassette-Rezept, erstelle_bandlimit_paare (bandwidth_loss-Kopf 2026-11-14) und erstelle_corpus_tape.",
+    "architektur": "Kopf-Ausgang über LeakyReLU, 256×-Bottleneck ohne Skip-Verbindungen — eine Identitätsabbildung ist schwer lernbar (offen, Neutraining).",
+    "gate": "Das Witness-P-Gate prüft die Kopf-Ausgabe mit einem selbst trainierten Witness (selbstreferenziell) statt Treue zum Clean (offen).",
+    "hinweis": "Boogie Woogie (clipping) war schon im Bestand ausgerichtet (r_lag0 0,97) — trotzdem ist kein Kopf treu; die Ausrichtung ist notwendig, nicht hinreichend."
+  },
+  "bestand_ausrichtung": {
+    "quelle": "data/klassen_paare/manifest.jsonl (Stichprobe 3000 von 17 724)",
+    "gruppen": {
+      "Alexander Ross - Goodbye Bolero (kassette)": {
+        "n": 40,
+        "anteil_lag0": 0.2,
+        "median_abs_lag": 634.5,
+        "median_r_lag0": 0.0017,
+        "median_r_best": 0.1832,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Alexander Ross - Velvet Curtain (kassette)": {
+        "n": 108,
+        "anteil_lag0": 0.0648,
+        "median_abs_lag": 697.5,
+        "median_r_lag0": 0.0,
+        "median_r_best": 0.215,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl (clipping)": {
+        "n": 503,
+        "anteil_lag0": 0.9046,
+        "median_abs_lag": 0.0,
+        "median_r_lag0": 0.9722,
+        "median_r_best": 0.9729,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl (kassette)": {
+        "n": 551,
+        "anteil_lag0": 0.0617,
+        "median_abs_lag": 37.0,
+        "median_r_lag0": 0.0875,
+        "median_r_best": 0.7927,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320  (clipping)": {
+        "n": 401,
+        "anteil_lag0": 0.0723,
+        "median_abs_lag": 658.0,
+        "median_r_lag0": 0.0,
+        "median_r_best": 0.1821,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320  (kassette)": {
+        "n": 531,
+        "anteil_lag0": 0.1299,
+        "median_abs_lag": 563.0,
+        "median_r_lag0": 0.0,
+        "median_r_best": 0.1783,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Elke and The Jets - Me I'm So Beautiful (1983) HD audio 320  (clipping)": {
+        "n": 343,
+        "anteil_lag0": 0.0991,
+        "median_abs_lag": 652.0,
+        "median_r_lag0": 0.0,
+        "median_r_best": 0.1662,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Elke and The Jets - Me I'm So Beautiful (1983) HD audio 320  (kassette)": {
+        "n": 510,
+        "anteil_lag0": 0.0745,
+        "median_abs_lag": 708.0,
+        "median_r_lag0": 0.0,
+        "median_r_best": 0.1717,
+        "mit_ausrichtungsnachweis": 0
+      },
+      "Snowmine - Curfews (kassette)": {
+        "n": 13,
+        "anteil_lag0": 0.0,
+        "median_abs_lag": 604.0,
+        "median_r_lag0": 0.017,
+        "median_r_best": 0.2627,
+        "mit_ausrichtungsnachweis": 0
+      }
+    }
+  },
+  "wirkungsbeleg_neugenerierung": {
+    "aufruf": "scripts/erstelle_klassen_paare.py --out /tmp/klassen_paare_neu; danach --pruefe-ausrichtung --stichprobe 3000",
+    "n_zeilen_gesamt": 18057,
+    "gruppen": {
+      "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl (clipping)": {
+        "n": 489,
+        "anteil_lag0": 0.8732,
+        "median_abs_lag": 0.0,
+        "median_r_lag0": 0.9686,
+        "median_r_best": 0.9686,
+        "mit_ausrichtungsnachweis": 489
+      },
+      "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl (kassette)": {
+        "n": 551,
+        "anteil_lag0": 0.1815,
+        "median_abs_lag": 2.0,
+        "median_r_lag0": 0.7206,
+        "median_r_best": 0.7768,
+        "mit_ausrichtungsnachweis": 551
+      },
+      "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320  (clipping)": {
+        "n": 524,
+        "anteil_lag0": 0.8969,
+        "median_abs_lag": 0.0,
+        "median_r_lag0": 0.9833,
+        "median_r_best": 0.9837,
+        "mit_ausrichtungsnachweis": 524
+      },
+      "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320  (kassette)": {
+        "n": 541,
+        "anteil_lag0": 0.2144,
+        "median_abs_lag": 2.0,
+        "median_r_lag0": 0.8252,
+        "median_r_best": 0.8661,
+        "mit_ausrichtungsnachweis": 541
+      },
+      "Elke and The Jets - Me I'm So Beautiful (1983) HD audio 320  (clipping)": {
+        "n": 406,
+        "anteil_lag0": 0.9458,
+        "median_abs_lag": 0.0,
+        "median_r_lag0": 0.9515,
+        "median_r_best": 0.951,
+        "mit_ausrichtungsnachweis": 406
+      },
+      "Elke and The Jets - Me I'm So Beautiful (1983) HD audio 320  (kassette)": {
+        "n": 489,
+        "anteil_lag0": 0.2025,
+        "median_abs_lag": 2.0,
+        "median_r_lag0": 0.7793,
+        "median_r_best": 0.8262,
+        "mit_ausrichtungsnachweis": 489
+      }
+    },
+    "befund": "Alle geprüften Zeilen tragen den Ausrichtungsnachweis; Träumer/Jets r_lag0 0,0 → 0,95–0,98 (clipping) bzw. 0,78–0,83 (kassette). Kassette behält einen Rest-Lag (median 2 Samples) aus dem zeitvarianten Wow/Flutter-Anteil des Schadens selbst.",
+    "nicht_enthalten": "musdb-Expansionen (vocal_harshness/crackle) — sie laufen über erstelle_klassen_paare und werden beim Neugenerieren mit-korrigiert; haenge_klassen_manifest_an meldet jetzt durch Altzeilen blockierte Neuzeilen (blockiert_unausgerichtet).",
+    "data_klassen_paare_im_main": "unverändert (parallele Session); Neugenerierung nur im §4-/Neutrainingsweg"
+  },
+  "fixes": [
+    "scripts/erstelle_klassen_paare.py: Clean → Schaden-Rate (resample_poly) + mono, regionsweise Ausrichtung (FFT-Korrelation, nur positive Spitze, ≤ 5 ms), Manifestfelder ausrichtung_schema/clean_lag_samples/clean_ausricht_r/clean_sr_quelle, Prüfmodus --pruefe-ausrichtung",
+    "scripts/train_witness_kopf.py: verwirft Zeilen ohne Ausrichtungsnachweis mit logger.warning (§V6 (copilot-instructions.md)), Fail-fast vor der Regionen-Erzeugung, Opt-out --erlaube-unausgerichtet",
+    "scripts/ohr_panel.py: bandlimit linearphasig ohne Zeitversatz (Gruppenlaufzeit 32 Samples herausgeschnitten; Betragsgang identisch, alt[32:] == neu[:-32])",
+    "scripts/haenge_klassen_manifest_an.py: meldet blockiert_unausgerichtet"
+  ],
+  "offen": [
+    "Neugenerierung data/klassen_paare + Neutraining der 17 Köpfe und des bandwidth_loss-Kopfs (GPU, §4-Weg)",
+    "lineare Ausgabeschicht + Skip-Verbindungen im WitnessKopf",
+    "Treue-Gate (SDR/r gegen Clean auf Musik) statt selbstreferenziellem Witness-P-Gate"
+  ],
+  "sha256": {
+    "kopf_clean_musik.json": "2e6f01e1a17cd52d05c0ec23064b022a6632f2ae0fabf0ab71d3918955acf51c",
+    "ausrichtung_bestand.json": "a211fcf9c57d425ce0b3d50fef0cc568164119b02679675cb6003b4790b8b879",
+    "ausrichtung_neu.json": "1367e4190a4d9d449ea55caf5020e1f89e80ad1aedff4a68b57546d71f7b1155"
+  }
+}

@@ -63,12 +63,28 @@ bucht nichts.
 
 ## Zurückgestellte Blöcke
 
-**Zu kurz zum Hören:** Die 12 Witness-Pakete bestehen aus isolierten Defektregionen von
-0,05–0,44 s ohne Musik. Darüber ist kein Wohlklang-Urteil möglich (Befund 2026-11-22: erster
-Hörversuch). Blöcke mit weniger als 2 s je Hälfte werden nicht abgespielt (auch nicht mit
-`--auch-nicht-entscheidbare`). Nachbau: Paare mit musikalischem Kontext (Defekt eingebettet
-in ≥ 4 s Musik) neu erzeugen — `scripts/erstelle_witness_kopf_hoerproben.py` schneidet
-bisher nur die Region aus.
+**Zerstörte Stimuli (Gesundheits-Gate, seit 2026-12-14):** Jede Hälfte wird vor dem
+Abspielen mit `scripts/pruefe_stimuli_gesundheit.py` geprüft. Als zerstört gilt eine Hälfte
+mit Crest-Faktor < 2 und mehr als 30 % Samples auf ±1 oder auf Plateaus — ein solches Paar
+wird ausgeschlossen, ein Urteil darüber wäre ein Urteil über einen Generatorfehler.
+Anlass: Die Witness-Hörproben ab 2026-11-28 14:30 waren durch einen Lade-Fehler fast
+vollständig Rechtecksignale, das alte raum-Rezept übersteuerte um rund +23 dB
+(D-K3-180/181 (SOTA_DEFICIT_REGISTER.md), Beleg
+`docs/reports/current/2026-12-14_witness_stimuli_rechteck_befund.json`). Die darauf
+entstandenen Verdikte tragen `stimuli_gueltig: false`; `flag_freigabe.py` lehnt sie ab.
+Einzelprüfung vor einer Sitzung:
+
+```bash
+.venv_aurik/bin/python -B scripts/pruefe_stimuli_gesundheit.py --sitzung output_audio/hoersitzung/sitzung_s42
+.venv_aurik/bin/python -B scripts/pruefe_stimuli_gesundheit.py --dateien study_stimuli/hoerproben/witness_kopf/*/*.wav
+```
+
+Exit 3 bedeutet: mindestens ein zerstörter Stimulus — neu erzeugen, nicht anhören.
+
+**Zu kurz zum Hören:** Blöcke mit weniger als 2 s je Hälfte werden nicht abgespielt (auch
+nicht mit `--auch-nicht-entscheidbare`); über isolierte Defektregionen ohne Musik ist kein
+Wohlklang-Urteil möglich (Befund 2026-11-22). `scripts/erstelle_witness_kopf_hoerproben.py`
+bettet die Region inzwischen in rund 5 s Musik-Kontext ein (2,5 s je Seite).
 
 **Statistisch unentscheidbar:**
 

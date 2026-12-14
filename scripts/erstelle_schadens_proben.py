@@ -24,7 +24,7 @@ Rezepte:
   clicks       Nadel-Klicks ohne weitere Alterung (Declick-Disziplin)
   pitch_drift  Langsame Tonhöhen-/Geschwindigkeitsdrift (+1 % Resample)
   dropout      Kurze Signal-Aussetzer (Riss-/Dropout-Disziplin)
-  raum         Synthetischer Nachhall (0,5 s, exponentiell — Dereverb-Disziplin)
+  raum         Synthetischer Nachhall (0,5 s, exponentiell, pegelerhaltend — Dereverb-Disziplin)
   lautheit     Überlaute Quelle (Lautheits-/Master-Finish-Disziplin)
   amp_drift    Tremolo/Amplituden-Drift (Pegel-Wogen)
   stereo_imbalance  Inter-Kanal-Gain-Ungleichgewicht ±1,5–6 dB (rng) + optionaler
@@ -292,6 +292,18 @@ def _schreib_layout(audio) -> np.ndarray:
     return arr
 
 
+def _warne_uebersteuerung(audio: np.ndarray, pfad: Path) -> None:
+    """§V6 (copilot-instructions.md): PCM_16 clippt still über ±1 — Übersteuerung sichtbar machen (D-K3-181)."""
+    spitze = float(np.max(np.abs(audio))) if np.size(audio) else 0.0
+    if spitze > 1.0:
+        logger.warning(
+            "Übersteuerung vor dem PCM_16-Schreiben: Spitze %.2f (%+.1f dBFS) in %s — wird hart geclippt",
+            spitze,
+            20.0 * np.log10(spitze),
+            pfad.name,
+        )
+
+
 def schaden_rezept(x: np.ndarray, rezept: str, rng) -> np.ndarray:
     """Komposit-Schaden — deterministisch über rng (§G5 (copilot-instructions.md))."""
     from scripts.ohr_panel import defekt_variante
@@ -347,10 +359,22 @@ def schaden_rezept(x: np.ndarray, rezept: str, rng) -> np.ndarray:
             y[s : s + ln] = 0.0
         return y
     if rezept == "raum":
+        # D-K3-181 (SOTA_DEFICIT_REGISTER.md): Die Peak-normierte IR verstärkte um +22,5…+23,9 dB
+        # (10 MUSDB-Titel), das PCM_16-Schreiben clippte danach hart (Rechteck-Schaden statt Nachhall).
+        # Pegelerhaltend: Ausgang auf den Eingangs-RMS, Peak-Deckel 0,99. FFT-Faltung: gleiche lineare
+        # Faltung, aber O(N log N) statt O(N·24000).
+        from scipy.signal import fftconvolve  # pylint: disable=import-outside-toplevel
+
         ir = rng.standard_normal(24000).astype(np.float64)
         ir *= np.exp(-np.arange(24000) / 4000.0)
-        ir /= float(np.abs(ir).max()) + 1e-9
-        return np.convolve(x, ir, mode="full")[: x.shape[-1]].astype(np.float32)
+        ir /= float(np.sqrt(np.sum(ir**2))) + 1e-12
+        y = fftconvolve(x.astype(np.float64), ir, mode="full")[: x.shape[-1]]
+        rms_x = float(np.sqrt(np.mean(np.square(x, dtype=np.float64))))
+        rms_y = float(np.sqrt(np.mean(np.square(y))))
+        peak_y = float(np.max(np.abs(y))) if y.size else 0.0
+        if rms_y > 1e-12 and peak_y > 1e-12:
+            y *= min(rms_x / rms_y, 0.99 / peak_y)
+        return y.astype(np.float32)
     if rezept == "lautheit":
         return defekt_variante(x, "lautheit", rng)
     if rezept == "amp_drift":
@@ -595,6 +619,7 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 )
                 continue
+            _warne_uebersteuerung(schaden, schaden_pfad)
             if rezept == "stereo_imbalance":
                 # (C, N) → (Frames, Kanäle) für sf.write — Stereo bleibt Stereo.
                 sf.write(str(schaden_pfad), _schreib_layout(schaden), SR)
@@ -604,6 +629,7 @@ def main(argv: list[str] | None = None) -> int:
             if not args.nur_schaden:
                 restored = restauriere_schnipsel(schaden, SR, str(schaden_pfad), args.mode)
                 restauriert_pfad = ausgang / f"{stamm} ({rezept})_restauriert.wav"
+                _warne_uebersteuerung(np.asarray(restored), restauriert_pfad)
                 if rezept == "stereo_imbalance":
                     sf.write(str(restauriert_pfad), _schreib_layout(restored), SR)
                 else:

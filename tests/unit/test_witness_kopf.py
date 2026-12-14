@@ -46,6 +46,7 @@ def test_leak_frei_holdout_titel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
                 "clean": str(tmp_path / f"c{i}.wav"),
                 "schaden": str(tmp_path / f"s{i}.wav"),
                 "restauriert": str(tmp_path / f"r{i}.wav"),
+                "ausrichtung_schema": wk.AUSRICHTUNG_SCHEMA,
             }
         )
     manifest.write_text("\n".join(json.dumps(z) for z in zeilen), encoding="utf-8")
@@ -57,6 +58,28 @@ def test_leak_frei_holdout_titel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert len(train_regionen) + len(hold_regionen) == len(regionen)
     # Disjunktheit durch Titel-Prüfung
     assert all(holdout_titel not in str(r[0]) for r in train_regionen)
+
+
+def test_unausgerichtete_zeilen_werden_verworfen_und_gemeldet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """D-K3-183: Zeilen ohne Ausrichtungsnachweis trainieren nicht still mit (§V6 (copilot-instructions.md))."""
+    import json
+
+    zeilen = [
+        {"klasse": "groove_echo", "titel": f"T{i % 2}", "clean": f"c{i}", "schaden": f"s{i}", "restauriert": "r"}
+        for i in range(4)
+    ]
+    zeilen[0]["ausrichtung_schema"] = wk.AUSRICHTUNG_SCHEMA
+    manifest = tmp_path / "m.jsonl"
+    manifest.write_text("\n".join(json.dumps(z) for z in zeilen), encoding="utf-8")
+    monkeypatch.setattr(wk, "MANIFEST", manifest)
+    with caplog.at_level("WARNING"):
+        regionen, _, n = wk._baue_regionen("groove_echo")
+    assert n == 1 and [r[1].name for r in regionen] == ["s0"]
+    assert "3 Zeilen ohne Ausrichtungsnachweis verworfen" in caplog.text
+    _, _, n_alt = wk._baue_regionen("groove_echo", erlaube_unausgerichtet=True)
+    assert n_alt == 4
 
 
 def test_fail_closed_witness_checkpoint_vor_training() -> None:
@@ -79,7 +102,7 @@ def test_training_without_selected_checkpoint_fails_explicitly(monkeypatch: pyte
     wk.torch.save({"n_mels": wk.N_MELS, "state_dict": witness.state_dict()}, checkpoint_dir / "witness.pt")
 
     audio = np.zeros(wk.FENSTER, dtype=np.float32)
-    monkeypatch.setattr(wk, "_baue_regionen", lambda klasse: ([], "holdout", 1))
+    monkeypatch.setattr(wk, "_baue_regionen", lambda klasse, erlaube_unausgerichtet=False: ([], "holdout", 1))
     monkeypatch.setattr(
         wk,
         "_lade_split",

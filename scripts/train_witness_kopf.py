@@ -448,12 +448,39 @@ def _q_holdout_pro_region(
     return float(np.median(qs)) if qs else None
 
 
-def _baue_regionen(klasse: str) -> tuple[list[tuple[str, Path, Path]], str, int]:
+AUSRICHTUNG_SCHEMA = "aurik.klassen_paar_ausrichtung/1"
+
+
+def _baue_regionen(klasse: str, erlaube_unausgerichtet: bool = False) -> tuple[list[tuple[str, Path, Path]], str, int]:
+    """Regionen einer Klasse; ohne Ausrichtungsnachweis nur auf ausdrücklichen Wunsch.
+
+    D-K3-183 (SOTA_DEFICIT_REGISTER.md, 2026-12-14): Der Altbestand trägt für
+    rund 84 % der Zeilen ein zeitlich versetztes Clean-Ziel (44,1-kHz-Quellen
+    ungeresampelt, Kassetten-FIR-Laufzeit unkompensiert). Gegen ein solches
+    Ziel ist das L1-Optimum Stille — alle 17 Köpfe des Bestands geben auf
+    sauberer Musik unkorreliertes Material aus. Zeilen ohne
+    ``ausrichtung_schema`` werden daher verworfen und gezählt
+    (§V6 (copilot-instructions.md)).
+    """
     eintraege = []
+    verworfen = 0
     for line in MANIFEST.open(encoding="utf-8"):
         d = json.loads(line)
-        if d["klasse"] == klasse:
-            eintraege.append(d)
+        if d["klasse"] != klasse:
+            continue
+        if d.get("ausrichtung_schema") != AUSRICHTUNG_SCHEMA and not erlaube_unausgerichtet:
+            verworfen += 1
+            continue
+        eintraege.append(d)
+    if verworfen:
+        logger.warning(
+            "Klasse %s: %d Zeilen ohne Ausrichtungsnachweis verworfen (D-K3-183, SOTA_DEFICIT_REGISTER.md) — "
+            "Manifest mit scripts/erstelle_klassen_paare.py neu erzeugen",
+            klasse,
+            verworfen,
+        )
+    if not eintraege:
+        return [], "", 0
     titel = sorted({e["titel"] for e in eintraege})
     holdout_titel = max(titel, key=lambda t: sum(1 for e in eintraege if e["titel"] == t))
     return [(e["titel"], Path(e["schaden"]), Path(e["clean"])) for e in eintraege], holdout_titel, len(eintraege)
@@ -620,11 +647,26 @@ def trainiere(
     mos_delta_min: float | None = None,
     lam_nor: float = 0.0,
     init_von: str | None = None,
+    erlaube_unausgerichtet: bool = False,
 ) -> dict[str, Any]:
-    regionen, holdout_titel, n_gesamt = _baue_regionen(klasse)
+    # Fail-fast: Checkpoints prüfen, BEVOR Regionen geladen werden (§V6 (copilot-instructions.md)).
+    w_ckpt = _ROOT / "models" / f"witness_{klasse}" / "witness.pt"
+    if not w_ckpt.is_file():
+        raise FileNotFoundError(
+            f"Witness-Checkpoint fehlt: {w_ckpt} — erst scripts/train_witness_detektor.py ausführen"
+        )
+    init_pfad = _ROOT / "models" / "klassen_koepfe" / f"witness_{init_von}_best.pt" if init_von else None
+    if init_pfad is not None and not init_pfad.is_file():
+        raise FileNotFoundError(f"--init-von: Checkpoint fehlt: {init_pfad}")
+    regionen, holdout_titel, n_gesamt = _baue_regionen(klasse, erlaube_unausgerichtet)
     xs, xc, xc_id, hs, hc, hc_id, r_s_tr, r_c_tr, r_s_ho, r_c_ho = _lade_split(regionen, holdout_titel, max_regionen)
     if not xs:
-        return {"klasse": klasse, "fehler": "keine verwertbaren Regionen"}
+        grund = (
+            "keine ausgerichteten Regionen (D-K3-183, SOTA_DEFICIT_REGISTER.md)"
+            if n_gesamt == 0
+            else "keine verwertbaren Regionen"
+        )
+        return {"klasse": klasse, "fehler": grund}
     Xs_t, Xc_t = _stack(xs), _stack(xc)
     Xc_id_t = _stack(xc_id)
     Hs_t, Hc_t = _stack(hs), _stack(hc)
@@ -634,11 +676,6 @@ def trainiere(
     R_s_ho = torch.tensor(r_s_ho, dtype=torch.float32) if r_s_ho else torch.zeros(0)
     R_c_ho = torch.tensor(r_c_ho, dtype=torch.float32) if r_c_ho else torch.zeros(0)
 
-    w_ckpt = _ROOT / "models" / f"witness_{klasse}" / "witness.pt"
-    if not w_ckpt.is_file():
-        raise FileNotFoundError(
-            f"Witness-Checkpoint fehlt: {w_ckpt} — erst scripts/train_witness_detektor.py ausführen"
-        )
     wdaten = torch.load(str(w_ckpt), map_location="cpu", weights_only=False)
     witness = lade_witness(wdaten)
     witness.load_state_dict(wdaten["state_dict"])
@@ -662,9 +699,8 @@ def trainiere(
         # daten-arme Familien-Klassen starten von einem verwandten, gate-bestandenen
         # Kopf — der Identitäts-Anker + die Loss-Terme übernehmen danach die
         # Fein-Kalibrierung. Architektur muss übereinstimmen (fail-loud).
-        init_pfad = _ROOT / "models" / "klassen_koepfe" / f"witness_{init_von}_best.pt"
-        if not init_pfad.is_file():
-            raise FileNotFoundError(f"--init-von: Checkpoint fehlt: {init_pfad}")
+        if init_pfad is None:
+            raise RuntimeError("--init-von: Checkpoint-Pfad nicht aufgelöst")
         init_ckpt = torch.load(str(init_pfad), map_location="cpu", weights_only=False)
         init_state = init_ckpt.get("state_dict")
         if not isinstance(init_state, dict):
@@ -1107,6 +1143,11 @@ def main(argv: list[str] | None = None) -> int:
             "Architektur muss übereinstimmen (fail-loud)."
         ),
     )
+    ap.add_argument(
+        "--erlaube-unausgerichtet",
+        action="store_true",
+        help="Altbestand ohne Ausrichtungsnachweis zulassen (nur zur Reproduktion; D-K3-183)",
+    )
     args = ap.parse_args(argv)
     if args.nw_min is not None and not 0.0 <= args.nw_min <= 1.0:
         ap.error("--nw-min muss zwischen 0 und 1 liegen")
@@ -1132,6 +1173,7 @@ def main(argv: list[str] | None = None) -> int:
         mos_delta_min=args.mos_delta_min,
         init_von=args.init_von,
         lam_nor=args.lambda_nor,
+        erlaube_unausgerichtet=args.erlaube_unausgerichtet,
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0

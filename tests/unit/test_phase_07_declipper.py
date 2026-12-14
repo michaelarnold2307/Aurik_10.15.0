@@ -226,3 +226,51 @@ def test_strength_bypass_is_bit_identical(phase):
 
     assert result.metrics.get("reason") == "strength_bypass"
     np.testing.assert_array_equal(result.audio, audio)
+
+
+def _harmonikarmer_kandidat(n: int) -> np.ndarray:
+    t = np.arange(n) / 48000
+    return 0.3 * np.sin(2 * np.pi * 330 * t)
+
+
+def test_angenommener_witness_kopf_wird_nicht_verworfen(phase, monkeypatch):
+    """Ein übernommener Witness-Kopf darf nicht im Declip-Passthrough verschwinden.
+
+    Ohne Declip-Gewinn bucht die Phase dabei kein CLIPPING als behoben (§D-K3-97).
+    """
+    import backend.core.dsp.witness_kopf_clicks as clicks_mod
+    import backend.core.music_model_flags as mmf
+    import backend.core.phases.phase_07_declipper as mod
+
+    x = _clipped_bursts(6.0)
+    monkeypatch.setattr(mod, "_declip_pchip", lambda audio, _threshold: np.array(audio, copy=True))
+    monkeypatch.setattr(mmf, "use_witness_kopf_clicks", True)
+    monkeypatch.setattr(clicks_mod, "witness_kopf_clicks", lambda audio, _sr: _harmonikarmer_kandidat(len(audio)))
+
+    result = phase.process(x, sample_rate=48000, material="cd_digital")
+
+    assert result.metrics.get("witness_kopf_clicks_used") is True
+    assert result.metrics.get("declip_applied") is False
+    assert "CLIPPING" not in result.resolved_defects
+    assert not np.array_equal(np.asarray(result.audio), x)
+
+
+def test_angenommener_musik_declip_kopf_wird_nicht_verworfen(phase, monkeypatch):
+    """Der Musik-Declip-Kopf ist ein Declip-Zweig: allein angenommen, bleibt er wirksam."""
+    import backend.core.dsp.aspade_declipper as aspade_mod
+    import backend.core.dsp.musik_declip_kopf as kopf_mod
+    import backend.core.music_model_flags as mmf
+    import backend.core.phases.phase_07_declipper as mod
+
+    x = _clipped_bursts(6.0)
+    monkeypatch.setattr(mod, "_declip_pchip", lambda audio, _threshold: np.array(audio, copy=True))
+    monkeypatch.setattr(mmf, "use_aspade_declipper", True)
+    monkeypatch.setattr(aspade_mod, "declip_aspade_class", lambda *_args: None)
+    monkeypatch.setattr(kopf_mod, "declip_musik_kopf", lambda audio, _sr, _thr: _harmonikarmer_kandidat(len(audio)))
+
+    result = phase.process(x, sample_rate=48000, material="cd_digital")
+
+    assert result.metrics.get("musik_kopf_used") is True
+    assert result.metrics.get("declip_applied") is True
+    assert "CLIPPING" in result.resolved_defects
+    assert not np.array_equal(np.asarray(result.audio), x)

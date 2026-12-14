@@ -835,13 +835,20 @@ class DeclipperPhase(PhaseInterface):
         # identisch zum Eingang. Dann darf die Phase KEINE Reparatur melden:
         # sonst zählt CLIPPING downstream als behoben, obwohl kein Sample geändert
         # wurde (`declip_applied`/`resolved_defects` sind Belege, keine Deko).
-        if (
-            _pchip_angenommen == 0
-            and not _sparse_used
-            and not _aspade_class_used
-            and not _aspade_used
-            and not _cqtdiff_used
-        ):
+        # Befund 2026-12-14: Der Check kannte Musik-Declip-Kopf und Witness-Köpfe
+        # nicht — ein übernommener Kopf wurde verworfen, sobald PCHIP nichts annahm
+        # (Flag-Flip still wirkungslos). Ein Witness-Kopf ist kein Declip-Zweig:
+        # er hält die Ausgabe, bucht aber kein CLIPPING als behoben.
+        _declip_zweig = bool(
+            _pchip_angenommen > 0
+            or _sparse_used
+            or _aspade_class_used
+            or _musik_kopf_used
+            or _aspade_used
+            or _cqtdiff_used
+        )
+        _witness_zweig = bool(_witness_kopf_used or _witness_kopf_tape_used or any(_witness_kopf_rest_used.values()))
+        if not _declip_zweig and not _witness_zweig:
             logger.info("Verarbeitungsschritt 07: kein Kandidat senkte den Harmonik-Proxy — Passthrough (§D-K3-97)")
             return PhaseResult(
                 success=True,
@@ -891,7 +898,7 @@ class DeclipperPhase(PhaseInterface):
         # SOTA-M8 (D-K4-1): Challenger-Metrik NUR hinter dem Flag — bei Flag AUS
         # bleibt auch die Metrik-Dict bit-identisch zum Bestand.
         _metrics07: dict[str, Any] = {
-            "declip_applied": True,
+            "declip_applied": _declip_zweig,
             "n_clips": self._n_clips,
             "clip_fraction": float(self._clip_fraction),
             "clip_threshold": float(self._clip_threshold),
@@ -902,6 +909,8 @@ class DeclipperPhase(PhaseInterface):
             "cqtdiff_used": bool(_cqtdiff_used),  # §v10.752
             "material": material,
         }
+        if not _declip_zweig:
+            _metrics07["reason"] = "witness_kopf_only"
         if use_aspade_declipper:
             _metrics07["aspade_class_used"] = bool(_aspade_class_used)
             _metrics07["musik_kopf_used"] = bool(_musik_kopf_used)
@@ -941,12 +950,19 @@ class DeclipperPhase(PhaseInterface):
             )
         if use_witness_kopf_wow:
             _metrics07["witness_kopf_wow_used"] = bool(_witness_kopf_rest_used.get("wow", False))
+        if use_witness_kopf_dynamic_compression_excess:
+            _metrics07["witness_kopf_dynamic_compression_used"] = bool(
+                _witness_kopf_rest_used.get("dynamic_compression_excess", False)
+            )
+        if use_witness_kopf_dropout_head_contact:
+            _metrics07["witness_kopf_dropout_head_used"] = bool(
+                _witness_kopf_rest_used.get("dropout_head_contact", False)
+            )
 
         return PhaseResult(
             success=True,
             audio=audio_out.astype(audio.dtype, copy=False),
             metrics=_metrics07,
-            resolved_defects={
-                "CLIPPING": _residual_severity,  # 0.0 = vollständig behoben
-            },
+            # 0.0 = vollständig behoben; nur ein Declip-Zweig darf CLIPPING buchen.
+            resolved_defects={"CLIPPING": _residual_severity} if _declip_zweig else {},
         )

@@ -114,6 +114,53 @@ def test_witness_class_parser_accepts_only_unique_mapped_classes() -> None:
         _parse_klassen("clicks,clicks")
 
 
+def test_witness_lader_skaliert_pcm16_ohne_rechteck_und_resampelt(tmp_path: Path) -> None:
+    """D-K3-180 (SOTA_DEFICIT_REGISTER.md): PCM_16 darf nicht zum Rechtecksignal werden."""
+    import numpy as np
+    import soundfile as sf
+
+    from scripts.erstelle_witness_kopf_hoerproben import SR_QUELLE, _lade_mono
+    from scripts.pruefe_stimuli_gesundheit import ist_zerstoert, rechteck_signatur
+
+    t = np.arange(44100 * 2) / 44100.0
+    sinus = 0.1 * np.sin(2 * np.pi * 440.0 * t)
+    p = tmp_path / "quelle.wav"
+    sf.write(str(p), np.stack([sinus, sinus], axis=1), 44100, subtype="PCM_16")
+
+    x = _lade_mono(str(p))
+    assert x.dtype == np.float32
+    assert len(x) == SR_QUELLE * 2, "44,1-kHz-Quelle muss auf 48 kHz umgerechnet werden"
+    rms = float(np.sqrt(np.mean(np.square(x[4800:-4800]))))
+    assert abs(rms - 0.1 / np.sqrt(2)) < 2e-3
+    assert float(np.max(np.abs(x))) < 0.11
+    assert not ist_zerstoert(rechteck_signatur(x))
+
+
+def test_witness_schreiber_ist_deterministisch_gedithert(tmp_path: Path) -> None:
+    import numpy as np
+    from scipy.io import wavfile
+
+    from scripts.erstelle_witness_kopf_hoerproben import SR, _schreibe_wav
+
+    x = (0.2 * np.sin(2 * np.pi * 220.0 * np.arange(SR) / SR)).astype(np.float32)
+    a, b = tmp_path / "a.wav", tmp_path / "b.wav"
+    _schreibe_wav(a, x)
+    _schreibe_wav(b, x)
+    assert a.read_bytes() == b.read_bytes()
+    sr, daten = wavfile.read(str(a))
+    assert sr == SR and daten.dtype == np.int16
+    assert abs(float(np.max(np.abs(daten))) / 32768.0 - 0.2) < 1e-3
+
+
+def test_gegenprobe_generator_importiert_lader() -> None:
+    sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+    try:
+        import erstelle_gegenprobe_hoerpaare as gp
+    finally:
+        sys.path.remove(str(PROJECT_ROOT / "scripts"))
+    assert callable(gp._lade_quelle)
+
+
 def test_aggregiere_akkumuliert_und_nicht_signifikant() -> None:
     from scripts.hoer_entscheidung import _aggregiere
 

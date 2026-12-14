@@ -232,6 +232,18 @@ def test_panel_e2e_ein_kommando(tmp_path: Path, ohr_artefakt_gesichert: None) ->
     # vorher gesicherte Nutzer-Artefakt anschließend bit-identisch wieder her.
 
 
+def test_bandlimit_variante_ohne_zeitversatz() -> None:
+    """D-K3-183: Der Bandlimit-Schaden bleibt sample-genau am Clean (Kreuzkorrelations-Spitze bei 0)."""
+    import numpy as np
+    from scipy.signal import correlate
+
+    x = np.random.default_rng(3).standard_normal(48000)
+    y = defekt_variante(x, "bandlimit", np.random.default_rng(0)).astype(np.float64)
+    assert y.shape == x.shape
+    kk = correlate(y, x, mode="full", method="fft")
+    assert int(np.argmax(kk)) - (x.size - 1) == 0
+
+
 def test_defekt_varianten_deterministisch_und_unterscheidbar() -> None:
     """Defekt-Varianten: deterministisch (gleicher Seed ⇒ bit-identisch),
     hörbar verschieden vom Original; unbekannte Variante wirft (§V6 (copilot-instructions.md)).
@@ -433,6 +445,28 @@ def test_schaden_rezepte_deterministisch_und_unterscheidbar() -> None:
         assert np.array_equal(a, b), f"{rezept} nicht deterministisch"
         assert float(np.abs(a - x).mean()) > 1e-4, f"{rezept} zu schwach"
         assert np.isfinite(a).all()
+
+
+def test_raum_rezept_ist_pegelerhaltend_und_ohne_clip() -> None:
+    """D-K3-181 (SOTA_DEFICIT_REGISTER.md): Nachhall-Schaden ≈ Eingangs-RMS, Peak < 1, kein Rechteck."""
+    import numpy as np
+
+    from scripts.erstelle_schadens_proben import schaden_rezept
+    from scripts.pruefe_stimuli_gesundheit import ist_zerstoert, rechteck_signatur
+
+    rng = np.random.default_rng(3)
+    t = np.arange(48000 * 3) / 48000
+    x = (0.15 * np.sin(2 * np.pi * 330 * t) * (0.5 + 0.5 * np.sin(2 * np.pi * 1.5 * t) ** 2)).astype(np.float32)
+    x += (0.02 * rng.standard_normal(x.size)).astype(np.float32)
+    a = schaden_rezept(x, "raum", np.random.default_rng(7))
+    b = schaden_rezept(x, "raum", np.random.default_rng(7))
+    assert np.array_equal(a, b)
+    assert a.shape == x.shape and a.dtype == np.float32
+    rms_x, rms_a = float(np.sqrt(np.mean(x**2))), float(np.sqrt(np.mean(a**2)))
+    assert abs(20 * np.log10(rms_a / rms_x)) < 0.1
+    assert float(np.max(np.abs(a))) < 1.0
+    assert not ist_zerstoert(rechteck_signatur(a))
+    assert float(np.abs(a - x).mean()) > 1e-3, "Nachhall muss hörbar bleiben"
 
 
 def test_schadens_paare_werden_vom_panel_erkannt(tmp_path: Path) -> None:

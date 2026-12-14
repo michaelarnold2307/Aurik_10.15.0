@@ -20,10 +20,16 @@ Hör-Instanz sieht nur die Nummern. Pegel-Ausgleich beider Seiten auf Ziel-RMS
 Lautheit entscheidet nicht). CPU-only, Seed 42 (§G5 (copilot-instructions.md)),
 kein Flag-Flip, keine Verdrahtung berührt.
 
-Befund 2026-12-07 (D-K3-151): Die Voll-Song-Quellen der k398-Regionen existieren
-nicht mehr — VOLL_SONG_BASE enthält nur 10-s-Schadens-Fenster, die Manifest-
-Offsets liegen außerhalb. Fallback: Ausschnitt-Modus mit deterministischer
-Trigger-Suche (Mitte zuerst, dann aufsteigend), §V6-warning.
+Befund 2026-12-07 (D-K3-151): Die Voll-Song-Quellen der k398-Regionen fehlten
+damals — VOLL_SONG_BASE enthielt nur 10-s-Schadens-Fenster. Seit 2026-12-13
+liegen die Voll-Songs (186–514 s) wieder dort; der Ausschnitt-Modus mit
+deterministischer Trigger-Suche (Mitte zuerst, dann aufsteigend, §V6-warning)
+bleibt Fallback für Einträge, deren Offsets außerhalb der Quelle liegen.
+
+Lade-Befund 2026-12-14 (D-K3-180): Bis dahin machte ``_lade_mono`` aus jeder
+PCM_16-Quelle ein Rechtecksignal (float32-Cast vor der int16-Skalierung, dann
+``clip(±1)``). Alle mit dieser Fassung erzeugten Haupt-Blöcke sind ungültig;
+``scripts/pruefe_stimuli_gesundheit.py`` erkennt die Signatur.
 """
 
 from __future__ import annotations
@@ -92,7 +98,8 @@ from backend.core.dsp.witness_kopf_wow import witness_kopf_wow
 
 MANIFEST = _ROOT / "data" / "klassen_paare" / "manifest.jsonl"
 AUSGANG_BASE = _ROOT / "study_stimuli" / "hoerproben" / "witness_kopf"
-# Voll-Song-Quellen der k398-Witness-Regionen: 10-s-Schadens-Fenster (48 kHz).
+# Voll-Song-Quellen der k398-Witness-Regionen (48 kHz; seit 2026-12-13 wieder
+# vollständig, daneben 10-s-``_restauriert``-Fenster).
 VOLL_SONG_BASE = Path.home() / "Musik" / "schadens_proben_k398"
 # Rezept-Schaden für Kanäle, deren Witness-Modul auf clipping/kassette nicht
 # triggert (D-K3-151-Folge 2026-12-07): zusätzliche 10-s-Schadens-Fenster aus
@@ -161,6 +168,11 @@ def _parse_klassen(wert: str) -> list[str]:
     unbekannt = [k for k in klassen if k not in KANAELE]
     if unbekannt:
         raise argparse.ArgumentTypeError(f"Unbekannte Klassen: {', '.join(unbekannt)}")
+    doppelt = sorted({k for k in klassen if klassen.count(k) > 1})
+    if doppelt:
+        # Doppelte Klassen würden denselben Block zweimal rendern und das
+        # Manifest der ersten Runde still überschreiben.
+        raise argparse.ArgumentTypeError(f"Doppelte Klassen: {', '.join(doppelt)}")
     return klassen
 
 
@@ -172,23 +184,40 @@ def _lade_funktion(klasse: str) -> Callable:
 
 
 def _lade_mono(pfad: str) -> np.ndarray:
-    _res = wavfile.read(pfad)
-    _sr = int(_res[0])
-    d = _res[1]
-    d = np.asarray(d, dtype=np.float32)
-    if d.dtype == np.int16:
-        d = d / 32768.0
-    elif d.dtype == np.int32:
-        d = d / 2147483648.0
-    d = np.clip(d, -1.0, 1.0)
-    if d.ndim == 2:
-        d = d.mean(axis=1)
-    return np.asarray(d, dtype=np.float32)
+    """Mono-float32 einer WAV-Quelle bei ``SR_QUELLE`` (48 kHz).
+
+    Lade-Befund 2026-12-14 (D-K3-180): Die Vorgänger-Fassung castete die
+    int16-Samples VOR der dtype-Prüfung nach float32 — die Skalierung griff
+    nie, ``clip(±1)`` machte aus Musik ein Rechtecksignal (PCM_16-Quelle:
+    99,7 % der Samples auf ±1, RMS 0,999 statt 0,087), und 44,1-kHz-Quellen
+    wurden als 48 kHz behandelt (Tonhöhe/Tempo −8,8 %). libsndfile skaliert
+    jeden PCM-Subtyp korrekt nach [−1, 1); es wird nicht geclippt, die echte
+    Quellrate wird auf ``SR_QUELLE`` umgerechnet.
+    """
+    import soundfile as sf  # pylint: disable=import-outside-toplevel
+
+    daten, sr = sf.read(str(pfad), dtype="float32", always_2d=True)
+    mono = np.asarray(daten, dtype=np.float64).mean(axis=1)
+    if int(sr) != SR_QUELLE:
+        teiler = int(np.gcd(SR_QUELLE, int(sr)))
+        mono = resample_poly(mono, SR_QUELLE // teiler, int(sr) // teiler)
+    return np.asarray(mono, dtype=np.float32)
+
+
+def _lade_quelle(pfad: Path | str) -> np.ndarray:
+    """Mono-float32 einer beliebigen WAV-Quelle bei der Modul-Rate ``SR``."""
+    x48 = _lade_mono(str(pfad))
+    return np.asarray(resample_poly(x48.astype(np.float64), SR, SR_QUELLE), dtype=np.float32)
 
 
 def _schreibe_wav(pfad: Path, x: np.ndarray) -> None:
-    x = np.clip(x, -1.0, 1.0)
-    wavfile.write(str(pfad), SR, (x * 32767.0).astype(np.int16))
+    """16-bit-Hörprobe mit noise-geformtem TPDF-Dither (§V5 (copilot-instructions.md)).
+
+    Seed aus dem Audio-Hash (§G5 (copilot-instructions.md)): gleiche Probe ⇒ gleiche Bytes.
+    """
+    from backend.core.dsp.powr_dither import quantize_to_int  # pylint: disable=import-outside-toplevel
+
+    wavfile.write(str(pfad), SR, quantize_to_int(np.asarray(x, dtype=np.float32), 16, SR))
 
 
 def _splice(basis: np.ndarray, ersatz: np.ndarray, von: int, fade_n: int) -> np.ndarray:
@@ -302,9 +331,9 @@ def main(argv: list[str] | None = None) -> int:
                 von = _rs - s0
                 b = _splice(fenster, repariert[:_reg_len], von, int(CROSSFADE_S * SR))
             else:
-                # Fallback (2026-12-07, D-K3-151): Voll-Song-Quellen der k398-
-                # Regionen fehlen; VOLL_SONG_BASE enthält nur 10-s-Schadens-Fenster,
-                # die Manifest-Offsets liegen außerhalb. Ausschnitt-Modus: der
+                # Fallback (2026-12-07, D-K3-151): Manifest-Offsets liegen
+                # außerhalb der Quelle (Quelle kürzer als die Region, z. B. ein
+                # 10-s-Schadens-Fenster). Ausschnitt-Modus: der
                 # 10-s-Ausschnitt IST der Schadens-Kontext (A); das Witness-Modul
                 # wird deterministisch auf 1-s-Fenstern gesucht (Mitte zuerst,
                 # dann aufsteigend), gespleißt wird an der ersten Trigger-Position.

@@ -8,19 +8,28 @@ Aktivierung nur bei Hör-Sign-off). Ohne existierende Sign-off-Datei verweigert
 die Kette die Buchung (fail-closed).
 
 Ablauf (alles oder nichts, bei Fehlschlag Worktree-Rücksetzung):
-  1. Verdikt validieren: ``fit.json`` (scripts/mushra_harness.py thresholds-fit)
-     oder ab_harness-Statistik (``aurik.ab_stats/1``). Nur belegte Vorteile
-     werden gebucht; ZU_WENIGE_TRIALS/UNENTSCHEIDEN sind ehrliche Ablehnungen.
+  1. Verdikt validieren: ausschließlich ein render-gebundener Hörbeleg
+     (``aurik.hoerbeleg/1`` aus ``scripts/hoersitzung.py``) für den Kanal des
+     Flags. ``scripts/perzeptive_schranke.py::pruefe_hoerbeleg`` rechnet die
+     Sitzungs-Rohdaten neu, verlangt die materialunabhängige Gegenprobe und
+     rendert jedes Paar exakt nach dem Produktionsvertrag des Flags neu
+     (``scripts/erstelle_hoerproben.py::hearing_render_spec``). ``fit.json``
+     und ``aurik.ab_stats`` sind nicht an Modell, Code und Flag gebunden und
+     deshalb nicht flag-buchbar (Befund 2026-12-14); ``verdikt_ok`` bleibt
+     als Legacy-Prüfung dieser Formate bestehen.
   2. Hör-Sign-off-Datei verlangen (§v10.802 (copilot-instructions.md)).
   3. Register-Buchung in ``.github/SOTA_DEFICIT_REGISTER.md``: D-*-Zeile zum
      Flag → Status ``geschlossen`` + Beleg-Pfade (8 Zellen bleiben 8 Zellen).
   4. Flag-Flip in ``backend/core/music_model_flags.py`` (False → True + Beleg).
   5. Test-Angleichung: ``use_xxx is False``-Assertions werden mitgezogen.
   6. Nach-Gates: ``scripts/sota_deficit_gate.py`` + ``scripts/wohlklang_gate.py``.
-  7. ``--commit`` erzeugt den Conventional-Commit (Hooks laufen alle Gates).
+  7. ``--commit`` (nur mit ``--system-abnahme <Beleg>``) staged genau die
+     geänderten Dateien und erzeugt den Conventional-Commit mit
+     ``Abnahme-Tier: 1`` + ``System-Abnahme:`` (N7, §G15 (copilot-instructions.md)).
 
 Aufruf: python3 -B scripts/flag_freigabe.py --flag use_x \\
-    --verdikt <fit.json|ab-stats.json> --signoff <datei.md> [--commit]
+    --verdikt <ergebnis/hoerbeleg_<kanal>.json> --signoff <datei.md> \\
+    [--commit --system-abnahme <beleg>]
 """
 
 from __future__ import annotations
@@ -42,8 +51,34 @@ log = logging.getLogger(__name__)
 
 REGISTER = PROJECT_ROOT / ".github" / "SOTA_DEFICIT_REGISTER.md"
 FLAGS_PY = PROJECT_ROOT / "backend" / "core" / "music_model_flags.py"
+TESTS_DIR = PROJECT_ROOT / "tests"
 
 BELEGTE_VERDIKTE = ("HOERBAR_BELEGT", "PRAEFERENZ_BELEGT")
+HOERBELEG_SCHEMA = "aurik.hoerbeleg/1"
+
+# Flags mit produktionsparitätischem Hör-Render (Phase-07-Toggle bei Pipeline-Rate,
+# scripts/erstelle_hoerproben.py::hearing_render_spec). Nur diese sind flag-buchbar.
+_WITNESS_OHNE_FLAG = ("pitch_drift", "kammfilter")
+
+
+def _flag_kanaele() -> dict[str, str]:
+    from scripts.verify_witness_kopf_gate import PRODUKTIONS_SEMANTIK
+
+    kanaele = {"use_aspade_declipper": "declip"}
+    kanaele.update({f"use_witness_kopf_{k}": k for k in PRODUKTIONS_SEMANTIK if k not in _WITNESS_OHNE_FLAG})
+    return kanaele
+
+
+NICHT_BUCHBAR: dict[str, str] = {
+    "use_tf_gridnet_quality": (
+        "M9-Hörpaare sind ein Komponentenvergleich (Rohquelle gegen Denoise); produktiv wirkt M9 in "
+        "Phase 03 auf dem DFN/OMLSA-Ausgang — kein produktionsparitätischer Render"
+    ),
+    "use_bigvgan_f3_studio": (
+        "BigVGAN-Hörpaare rendern den Trainings-Checkpoint, der Produktionspfad synthetisiert über "
+        "get_bigvgan_v2(mode='studio2026') — Render ≠ Produktionspfad"
+    ),
+}
 
 
 def _richtung_ok(siege_kandidat: object, siege_bestand: object) -> tuple[bool, str]:
@@ -60,9 +95,10 @@ def verdikt_ok(data: dict, kandidat_seite: str | None = None) -> tuple[bool, str
 
     Hörbelege (``aurik.ab_stats``) müssen die Richtung tragen: ``/2`` führt ``siege_kandidat``/
     ``siege_bestand`` explizit; ``/1`` kennt nur A/B und ist nur mit Seitenangabe
-    (``kandidat_seite`` im Beleg oder ``--kandidat-seite``) buchbar. Befund 2026-11-22: ``/1``
-    wurde zuvor richtungsblind akzeptiert — ein signifikantes Votum FÜR den Bestand hätte ein
-    Flag freischalten können. Simulierte, ungültige oder unvollständige Belege sind nie buchbar.
+    (``kandidat_seite`` im Beleg oder Argument ``kandidat_seite``) buchbar. Befund 2026-11-22:
+    ``/1`` wurde zuvor richtungsblind akzeptiert — ein signifikantes Votum FÜR den Bestand hätte
+    ein Flag freischalten können. Simulierte, ungültige oder unvollständige Belege sind nie
+    buchbar, ebenso Urteile auf zerstörten Stimuli (``stimuli_gueltig=False``, D-K3-180).
     """
     if "verdict" in data:
         verdict = str(data.get("verdict"))
@@ -80,6 +116,8 @@ def verdikt_ok(data: dict, kandidat_seite: str | None = None) -> tuple[bool, str
             return False, "ab_stats: simulierter Lauf (simuliert=True) ist kein Hörbeleg"
         if data.get("gueltig") is False:
             return False, "ab_stats: Hörer-Validität nicht gegeben (gueltig=False)"
+        if data.get("stimuli_gueltig") is False:
+            return False, "ab_stats: Urteil auf zerstörten Stimuli (stimuli_gueltig=False, D-K3-180)"
         if data.get("vollstaendig") is False:
             return False, "ab_stats: Sitzung unvollständig (vollstaendig=False)"
         if not data.get("signifikant"):
@@ -151,6 +189,40 @@ def objektivbeschluss_ok(data: dict, flag: str) -> tuple[bool, str]:
     return True, f"Objektivbeschluss gueltig: {ziel} auf {data.get('referenz_songs')} Songs (Hoer-Vorbehalt)"
 
 
+def hoerverdikt_buchbar(pfad: Path, flag: str, *, seed: int = 42) -> tuple[bool, str]:
+    """Flag-Buchung nur mit render-gebundenem Hörbeleg für genau dieses Flag (fail-closed).
+
+    Der Beleg muss ``aurik.hoerbeleg/1`` sein; Kanal, Renderziel (Modelle, Code,
+    Parameter inkl. Flag und Phase) und die Sitzungs-Rohdaten werden über
+    ``pruefe_hoerbeleg(..., render_spec=...)`` nachgeprüft. Ohne bestandene
+    Prüfung keine Buchung — §V6 (copilot-instructions.md).
+    """
+    if flag in NICHT_BUCHBAR:
+        return False, f"{flag} nicht flag-buchbar: {NICHT_BUCHBAR[flag]}"
+    kanaele = _flag_kanaele()
+    if flag not in kanaele:
+        return False, f"{flag}: kein gebundener Hörkanal (kein produktionsparitätischer Render-Vertrag)"
+    try:
+        daten = json.loads(pfad.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, f"Hörbeleg nicht lesbar: {exc}"
+    if not isinstance(daten, dict) or daten.get("schema") != HOERBELEG_SCHEMA:
+        schema = daten.get("schema") if isinstance(daten, dict) else None
+        art = "fit.json" if isinstance(daten, dict) and "verdict" in daten else repr(schema)
+        return False, (
+            f"Verdikt {art} ist nicht an Modell, Code und Flag gebunden — buchbar ist nur ein "
+            f"{HOERBELEG_SCHEMA}-Beleg aus scripts/hoersitzung.py"
+        )
+    from scripts.erstelle_hoerproben import hearing_render_spec
+    from scripts.perzeptive_schranke import pruefe_hoerbeleg
+
+    kanal = kanaele[flag]
+    spec = hearing_render_spec(kanal, seed=seed)
+    if spec.parameters.get("flag") != flag or spec.parameters.get("stage") != "phase_07":
+        return False, f"Renderziel von {kanal!r} gehört nicht zu {flag} (Phase 07)"
+    return pruefe_hoerbeleg(pfad, kanal, render_spec=spec)
+
+
 def finde_register_zeile(text: str, flag: str) -> tuple[int, str] | None:
     """Die D-*-Zeile, die dieses Flag trägt (genau eine offene erwartet)."""
     treffer = [
@@ -204,18 +276,18 @@ def _p(repo_pfad: str) -> Path:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Verdikt → Register-Buchung → Flag-Flip → Commit")
     ap.add_argument("--flag", required=True, help="Flag-Name, z.B. use_aspade_declipper")
-    ap.add_argument("--verdikt", required=True, help="fit.json (mushra_harness) oder ab_harness-Statistik")
+    ap.add_argument("--verdikt", required=True, help="render-gebundener Hörbeleg ergebnis/hoerbeleg_<kanal>.json")
     ap.add_argument("--signoff", default=None, help="Hör-Sign-off-Datei")
     ap.add_argument(
         "--objektivbeschluss", default=None, help="Formeller Objektivmetrik-Beschluss (JSON, Wohlklang-Vertrag B3)"
     )
-    ap.add_argument(
-        "--kandidat-seite",
-        choices=("A", "B"),
-        default=None,
-        help="nur für ab_stats/1-Belege ohne Richtung: welche Seite war der Kandidat (Challenger)?",
-    )
+    ap.add_argument("--seed", type=int, default=42, help="Render-Seed des Hörbelegs (§G5 (copilot-instructions.md))")
     ap.add_argument("--commit", action="store_true", help="anschließend committen (sonst nur vorbereitet)")
+    ap.add_argument(
+        "--system-abnahme",
+        default=None,
+        help="Beleg der Gesamtketten-Abnahme mit Flag (Pflicht für --commit, N7/§G15 (copilot-instructions.md))",
+    )
     args = ap.parse_args(argv)
 
     flag = args.flag
@@ -225,6 +297,15 @@ def main(argv: list[str] | None = None) -> int:
     if not verdikt.is_file():
         print(f"ABBRUCH: Verdikt-Datei fehlt: {verdikt}")
         return 2
+    system_abnahme: Path | None = None
+    if args.commit:
+        if not args.system_abnahme or not _p(args.system_abnahme).is_file():
+            print(
+                "ABBRUCH: --commit verlangt --system-abnahme <existierender Beleg> — ein Flag-Flip ist "
+                "klangwirksam (Abnahme-Tier 1, §G15 (copilot-instructions.md))."
+            )
+            return 2
+        system_abnahme = _p(args.system_abnahme)
     if args.objektivbeschluss is not None:
         beschluss = _p(args.objektivbeschluss)
         if not beschluss.is_file():
@@ -242,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("ABBRUCH: entweder --signoff (Hör-Abnahme) oder --objektivbeschluss (Vertrag B3) erforderlich.")
         return 2
-    ok, grund = verdikt_ok(json.loads(verdikt.read_text(encoding="utf-8")), kandidat_seite=args.kandidat_seite)
+    ok, grund = hoerverdikt_buchbar(verdikt, flag, seed=args.seed)
     if not ok:
         print(f"ABBRUCH: Verdikt nicht buchbar — {grund}")
         return 2
@@ -252,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         FLAGS_PY: FLAGS_PY.read_text(encoding="utf-8"),
     }
     test_dateien: dict[Path, str] = {}
-    for tp in sorted((PROJECT_ROOT / "tests").rglob("*.py")):
+    for tp in sorted(TESTS_DIR.rglob("*.py")):
         t = tp.read_text(encoding="utf-8")
         if f"{flag} is False" in t or f"{flag}  is False" in t:
             test_dateien[tp] = t
@@ -290,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.commit:
         r = subprocess.run(
-            ["git", "add", "-A"],
+            ["git", "add", "--", str(REGISTER), str(FLAGS_PY), *(str(tp) for tp in test_dateien)],
             cwd=PROJECT_ROOT,
             timeout=120,
         )
@@ -300,7 +381,8 @@ def main(argv: list[str] | None = None) -> int:
         msg = f"feat(ml-sota): Flag-Flip {flag} — Hör-Sign-off gebucht ({verdikt.name})"
         body = (
             f"Verdikt: {grund}\nBeleg: {verdikt}\nHör-Sign-off (§v10.802 (copilot-instructions.md)): {signoff}\n"
-            f"Register: Status geschlossen, Beleg-Pfade gebucht.\n"
+            f"Register: Status geschlossen, Beleg-Pfade gebucht.\n\n"
+            f"Abnahme-Tier: 1\nSystem-Abnahme: {system_abnahme}\n"
         )
         r = subprocess.run(["git", "commit", "-m", msg, "-m", body], cwd=PROJECT_ROOT, timeout=900)
         if r.returncode != 0:

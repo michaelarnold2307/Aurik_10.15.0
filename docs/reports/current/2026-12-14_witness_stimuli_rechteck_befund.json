@@ -1,0 +1,2684 @@
+{
+  "schema": "aurik.stimuli_rechteck_befund/1",
+  "datum": "2026-12-14",
+  "aurik_version": "10.15.1",
+  "register": ["D-K3-180", "D-K3-181", "D-K3-182"],
+  "kommando": "python -B scripts/pruefe_stimuli_gesundheit.py --sitzung output_audio/hoersitzung/sitzung_* --json <beleg>",
+  "exit_code": 3,
+  "messgegenstand": "Gespieltes Cache-Audio jeder versiegelten Hörsitzung (erstes | 0,8 s Stille | zweites), Seiten über versiegelt/schluessel.json zugeordnet. Kein Neurendern, keine Annahme.",
+  "kriterium": {
+    "frac_grenze": 0.3,
+    "plateau_grenze": 0.3,
+    "plateau_toleranz": 0.001,
+    "uebersteuert_plateau_report_only": 0.05,
+    "crest_grenze": 2.0,
+    "median_toleranz": 0.01
+  },
+  "ursache_rechteck_D_K3_180": {
+    "ort": "scripts/erstelle_witness_kopf_hoerproben.py::_lade_mono",
+    "mechanismus": "float32-Cast vor der int16-Prüfung, danach clip(±1): int16-Werte (|x| bis 32767) wurden als Float geclippt — jede Probe mit |x| ≥ 1 LSB wird ±1, Musik wird zum Rechteck.",
+    "nur_betroffen": "int16-Quellen; Float-Quellen (u. a. alle *_gegenprobe-Blöcke) blieben gesund",
+    "seit": "Arbeitsbaum ab 2026-11-28 ca. 14:30, committed 5d153d61 (2026-12-02 15:13:43 +0100)",
+    "behebung": "soundfile-Float-Laden ohne Clip, resample_poly auf 48 kHz, Schreiben über powr_dither.quantize_to_int; Gate hoersitzung._pruefe_paar schließt zerstörte Paare fail-closed aus"
+  },
+  "ursache_raum_D_K3_181": {
+    "ort": "scripts/erstelle_schadens_proben.py (Rezept raum)",
+    "mechanismus": "Faltung mit Peak-normierter (nicht energie-normierter) Raum-IR hob den Pegel um +22,5…+23,9 dB (10 MUSDB18-HQ-Testtitel, 10-s-Ausschnitte, Seed 42; Peak 5,8–11,6); das PCM_16-Schreiben clippte danach hart.",
+    "folgen": [
+      "pref_balanciert t027/t047/t050: Bestand-Seite = (raum)-Schaden, zerstört; Durchgang 1 Antworten =, =, 1 (t050: zerstörte Seite gewählt), Durchgang 2 =, =, =",
+      "s43 dereverb t083–t087: alle fünf Bestand-Seiten aus dereverb_sinnbeweis (Quelle raum10) übersteuert; t083/t084/t085/t087 zerstört, t086 übersteuert (Plateau 0,18); gewählt wurde 4× die übersteuerte Bestand-Seite (t083 1/erstes=bestand, t085 2/erstes=kandidat, t086 2/erstes=kandidat, t087 1/erstes=bestand), t084 ="
+    ],
+    "behebung": "IR auf Energie 1 normiert, float64-FFT-Faltung (max. Abweichung zur Direktfaltung 3,3e-16), Gain min(RMS-Erhalt, 0,99/Peak); _warne_uebersteuerung (§V6-Warnung) vor jedem PCM_16-Schreiben. Nachmessung auf denselben 10 Titeln: ΔRMS 0,000 dB, Peak 0,42–0,75, Crest 4,8–8,0, 0/10 zerstört, 0/10 übersteuert (vorher 9/10 zerstört nach PCM-Clip).",
+    "korpus_messung": {
+      "data/schadens_proben (raum)": "3/3 Schäden zerstört (RMS 0,813/0,853/0,886, Crest 1,13–1,23); die zugehörigen _restauriert-Fassungen: 2 übersteuert (Plateau 0,117/0,168), 1 gesund, _restauriert_minimal alle gesund",
+      "data/schadens_proben_raum10": "9/10 Schäden zerstört (5 über den Rechteck-Arm, 4 über den Dauer-Clip-Arm), 1 übersteuert (Velvet Curtain: Plateau 0,18, Crest 1,62); 3 _restauriert-Fassungen sind bit-identisch zum zerstörten Schaden (Aimee Norwich, Milk Cow Blues, Music Delta Rock) — Beobachtung, nicht weiter untersucht"
+    }
+  },
+  "sitzungen": [
+    {
+      "sitzung": "sitzung_declip_fokus",
+      "sitzung_id": "64ba6a6c5136",
+      "schluessel_sha256_16": "51a8c6dc53c1169d",
+      "antworten": 0,
+      "antwort_zeitraum": null,
+      "bloecke": {
+        "declip": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 4,
+          "unbelegt": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert_report_only": [
+            {
+              "versuch": "t001",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0097,
+                  "plateau": 0.0514,
+                  "crest": 1.7096
+                }
+              }
+            },
+            {
+              "versuch": "t005",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0113,
+                  "plateau": 0.0995,
+                  "crest": 1.5837
+                },
+                "kandidat": {
+                  "frac": 0.0113,
+                  "plateau": 0.0992,
+                  "crest": 1.5818
+                }
+              }
+            },
+            {
+              "versuch": "t009",
+              "seiten": ["kandidat"],
+              "signatur": {
+                "kandidat": {
+                  "frac": 0.0073,
+                  "plateau": 0.0601,
+                  "crest": 1.9091
+                }
+              }
+            },
+            {
+              "versuch": "t012",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0083,
+                  "plateau": 0.1252,
+                  "crest": 1.7369
+                },
+                "kandidat": {
+                  "frac": 0.0084,
+                  "plateau": 0.0502,
+                  "crest": 1.8353
+                }
+              }
+            }
+          ]
+        }
+      },
+      "wahl_je_block_und_status": {}
+    },
+    {
+      "sitzung": "sitzung_dither",
+      "sitzung_id": "6a312f03eb48",
+      "schluessel_sha256_16": "bc91568c060ce5b8",
+      "antworten": 163,
+      "antwort_zeitraum": [
+        "2026-12-13T15:54:06+00:00",
+        "2026-12-13T17:14:53+00:00"
+      ],
+      "bloecke": {
+        "dither_powr": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "pref_balanciert": {
+          "n": 63,
+          "gesund": 60,
+          "zerstoert": 3,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t027",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.6852,
+                  "plateau": 0.6826,
+                  "crest": 1.1285
+                }
+              }
+            },
+            {
+              "versuch": "t047",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5101,
+                  "plateau": 0.5063,
+                  "crest": 1.2298
+                }
+              }
+            },
+            {
+              "versuch": "t050",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.604,
+                  "plateau": 0.6008,
+                  "crest": 1.172
+                }
+              }
+            }
+          ]
+        },
+        "witness_compression_artifacts": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t077",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4797,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t079",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3837,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            },
+            {
+              "versuch": "t080",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4695,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t081",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4854,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t082",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.463,
+                  "plateau": 0.0,
+                  "crest": 1.8626
+                }
+              }
+            },
+            {
+              "versuch": "t083",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3764,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            }
+          ]
+        },
+        "witness_compression_artifacts_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dropout_head_contact_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dropouts_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_hum_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_jitter_artifacts": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t111",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.469,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t112",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4792,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t113",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4628,
+                  "plateau": 0.0,
+                  "crest": 1.8628
+                }
+              }
+            },
+            {
+              "versuch": "t114",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4852,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t115",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3831,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            },
+            {
+              "versuch": "t117",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3762,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            }
+          ]
+        },
+        "witness_sibilance_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_sticky_shed_residue": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t124",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4838,
+                  "plateau": 0.0,
+                  "crest": 1.7684
+                },
+                "kandidat": {
+                  "frac": 0.389,
+                  "plateau": 0.0,
+                  "crest": 1.9633
+                }
+              }
+            },
+            {
+              "versuch": "t125",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4256,
+                  "plateau": 0.0,
+                  "crest": 1.6356
+                },
+                "kandidat": {
+                  "frac": 0.3427,
+                  "plateau": 0.0,
+                  "crest": 1.8193
+                }
+              }
+            },
+            {
+              "versuch": "t127",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4224,
+                  "plateau": 0.0,
+                  "crest": 1.6689
+                },
+                "kandidat": {
+                  "frac": 0.3048,
+                  "plateau": 0.0,
+                  "crest": 1.944
+                }
+              }
+            },
+            {
+              "versuch": "t128",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5193,
+                  "plateau": 0.0,
+                  "crest": 1.7267
+                },
+                "kandidat": {
+                  "frac": 0.4038,
+                  "plateau": 0.0,
+                  "crest": 1.9232
+                }
+              }
+            },
+            {
+              "versuch": "t129",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5034,
+                  "plateau": 0.0,
+                  "crest": 1.6335
+                },
+                "kandidat": {
+                  "frac": 0.4056,
+                  "plateau": 0.0,
+                  "crest": 1.8366
+                }
+              }
+            },
+            {
+              "versuch": "t130",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.529,
+                  "plateau": 0.0,
+                  "crest": 1.6421
+                },
+                "kandidat": {
+                  "frac": 0.4031,
+                  "plateau": 0.0,
+                  "crest": 1.849
+                }
+              }
+            }
+          ]
+        },
+        "witness_sticky_shed_residue_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_tape_head_clog": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t138",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4632,
+                  "plateau": 0.0,
+                  "crest": 1.8628
+                }
+              }
+            },
+            {
+              "versuch": "t139",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4694,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t140",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4796,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t141",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3765,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            },
+            {
+              "versuch": "t142",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4856,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t143",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3835,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            }
+          ]
+        },
+        "witness_tape_head_clog_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_tape_head_level_dip_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_wow_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        }
+      },
+      "wahl_je_block_und_status": {
+        "dither_powr|gesund": {
+          "gleich": 5,
+          "kandidat": 1
+        },
+        "pref_balanciert|gesund": {
+          "gleich": 32,
+          "bestand": 21,
+          "kandidat": 7
+        },
+        "pref_balanciert|zerstoert": {
+          "gleich": 3
+        },
+        "witness_compression_artifacts_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_compression_artifacts|zerstoert": {
+          "bestand": 6
+        },
+        "witness_dropout_head_contact_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_dropouts_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_hum_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_jitter_artifacts|zerstoert": {
+          "bestand": 6
+        },
+        "witness_sibilance_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_sticky_shed_residue_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_sticky_shed_residue|zerstoert": {
+          "bestand": 6
+        },
+        "witness_tape_head_clog_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_tape_head_clog|zerstoert": {
+          "bestand": 6
+        },
+        "witness_tape_head_level_dip_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_wow_gegenprobe|gesund": {
+          "bestand": 6
+        }
+      }
+    },
+    {
+      "sitzung": "sitzung_pref",
+      "sitzung_id": "6a312f03eb48",
+      "schluessel_sha256_16": "bc91568c060ce5b8",
+      "antworten": 163,
+      "antwort_zeitraum": [
+        "2026-12-10T03:48:48+00:00",
+        "2026-12-10T04:47:55+00:00"
+      ],
+      "bloecke": {
+        "dither_powr": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "pref_balanciert": {
+          "n": 63,
+          "gesund": 60,
+          "zerstoert": 3,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t027",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.6852,
+                  "plateau": 0.6826,
+                  "crest": 1.1285
+                }
+              }
+            },
+            {
+              "versuch": "t047",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5101,
+                  "plateau": 0.5063,
+                  "crest": 1.2298
+                }
+              }
+            },
+            {
+              "versuch": "t050",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.604,
+                  "plateau": 0.6008,
+                  "crest": 1.172
+                }
+              }
+            }
+          ]
+        },
+        "witness_compression_artifacts": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t077",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4797,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t079",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3837,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            },
+            {
+              "versuch": "t080",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4695,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t081",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4854,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t082",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.463,
+                  "plateau": 0.0,
+                  "crest": 1.8626
+                }
+              }
+            },
+            {
+              "versuch": "t083",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3764,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            }
+          ]
+        },
+        "witness_compression_artifacts_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dropout_head_contact_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dropouts_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_hum_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_jitter_artifacts": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t111",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.469,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t112",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4792,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t113",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4628,
+                  "plateau": 0.0,
+                  "crest": 1.8628
+                }
+              }
+            },
+            {
+              "versuch": "t114",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4852,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t115",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3831,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            },
+            {
+              "versuch": "t117",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3762,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            }
+          ]
+        },
+        "witness_sibilance_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_sticky_shed_residue": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t124",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4838,
+                  "plateau": 0.0,
+                  "crest": 1.7684
+                },
+                "kandidat": {
+                  "frac": 0.389,
+                  "plateau": 0.0,
+                  "crest": 1.9633
+                }
+              }
+            },
+            {
+              "versuch": "t125",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4256,
+                  "plateau": 0.0,
+                  "crest": 1.6356
+                },
+                "kandidat": {
+                  "frac": 0.3427,
+                  "plateau": 0.0,
+                  "crest": 1.8193
+                }
+              }
+            },
+            {
+              "versuch": "t127",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4224,
+                  "plateau": 0.0,
+                  "crest": 1.6689
+                },
+                "kandidat": {
+                  "frac": 0.3048,
+                  "plateau": 0.0,
+                  "crest": 1.944
+                }
+              }
+            },
+            {
+              "versuch": "t128",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5193,
+                  "plateau": 0.0,
+                  "crest": 1.7267
+                },
+                "kandidat": {
+                  "frac": 0.4038,
+                  "plateau": 0.0,
+                  "crest": 1.9232
+                }
+              }
+            },
+            {
+              "versuch": "t129",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5034,
+                  "plateau": 0.0,
+                  "crest": 1.6335
+                },
+                "kandidat": {
+                  "frac": 0.4056,
+                  "plateau": 0.0,
+                  "crest": 1.8366
+                }
+              }
+            },
+            {
+              "versuch": "t130",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.529,
+                  "plateau": 0.0,
+                  "crest": 1.6421
+                },
+                "kandidat": {
+                  "frac": 0.4031,
+                  "plateau": 0.0,
+                  "crest": 1.849
+                }
+              }
+            }
+          ]
+        },
+        "witness_sticky_shed_residue_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_tape_head_clog": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t138",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4632,
+                  "plateau": 0.0,
+                  "crest": 1.8628
+                }
+              }
+            },
+            {
+              "versuch": "t139",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4694,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t140",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4796,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t141",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3765,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            },
+            {
+              "versuch": "t142",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4856,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t143",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3835,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            }
+          ]
+        },
+        "witness_tape_head_clog_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_tape_head_level_dip_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_wow_gegenprobe": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        }
+      },
+      "wahl_je_block_und_status": {
+        "dither_powr|gesund": {
+          "gleich": 4,
+          "kandidat": 2
+        },
+        "pref_balanciert|gesund": {
+          "bestand": 23,
+          "gleich": 30,
+          "kandidat": 7
+        },
+        "pref_balanciert|zerstoert": {
+          "gleich": 2,
+          "bestand": 1
+        },
+        "witness_compression_artifacts_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_compression_artifacts|zerstoert": {
+          "bestand": 6
+        },
+        "witness_dropout_head_contact_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_dropouts_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_hum_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_jitter_artifacts|zerstoert": {
+          "bestand": 6
+        },
+        "witness_sibilance_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_sticky_shed_residue_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_sticky_shed_residue|zerstoert": {
+          "bestand": 6
+        },
+        "witness_tape_head_clog_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_tape_head_clog|zerstoert": {
+          "bestand": 6
+        },
+        "witness_tape_head_level_dip_gegenprobe|gesund": {
+          "bestand": 6
+        },
+        "witness_wow_gegenprobe|gesund": {
+          "bestand": 6
+        }
+      }
+    },
+    {
+      "sitzung": "sitzung_s42_dereverb",
+      "sitzung_id": "eb5e1ce02c20",
+      "schluessel_sha256_16": "53ab00cc63798497",
+      "antworten": 12,
+      "antwort_zeitraum": [
+        "2026-12-08T02:09:10+00:00",
+        "2026-12-08T02:11:58+00:00"
+      ],
+      "bloecke": {
+        "witness_sticky_shed_residue": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t001",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.529,
+                  "plateau": 0.0,
+                  "crest": 1.6421
+                },
+                "kandidat": {
+                  "frac": 0.4031,
+                  "plateau": 0.0,
+                  "crest": 1.849
+                }
+              }
+            },
+            {
+              "versuch": "t002",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5193,
+                  "plateau": 0.0,
+                  "crest": 1.7267
+                },
+                "kandidat": {
+                  "frac": 0.4038,
+                  "plateau": 0.0,
+                  "crest": 1.9232
+                }
+              }
+            },
+            {
+              "versuch": "t005",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4838,
+                  "plateau": 0.0,
+                  "crest": 1.7684
+                },
+                "kandidat": {
+                  "frac": 0.389,
+                  "plateau": 0.0,
+                  "crest": 1.9633
+                }
+              }
+            },
+            {
+              "versuch": "t007",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5034,
+                  "plateau": 0.0,
+                  "crest": 1.6335
+                },
+                "kandidat": {
+                  "frac": 0.4056,
+                  "plateau": 0.0,
+                  "crest": 1.8366
+                }
+              }
+            },
+            {
+              "versuch": "t009",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4224,
+                  "plateau": 0.0,
+                  "crest": 1.6689
+                },
+                "kandidat": {
+                  "frac": 0.3048,
+                  "plateau": 0.0,
+                  "crest": 1.944
+                }
+              }
+            },
+            {
+              "versuch": "t012",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4256,
+                  "plateau": 0.0,
+                  "crest": 1.6356
+                },
+                "kandidat": {
+                  "frac": 0.3427,
+                  "plateau": 0.0,
+                  "crest": 1.8193
+                }
+              }
+            }
+          ]
+        }
+      },
+      "wahl_je_block_und_status": {
+        "witness_sticky_shed_residue|zerstoert": {
+          "kandidat": 1,
+          "bestand": 5
+        }
+      }
+    },
+    {
+      "sitzung": "sitzung_s42_m5_ungueltig",
+      "sitzung_id": "c979c3e0cf64",
+      "schluessel_sha256_16": "96ed773b31bb83f6",
+      "antworten": 12,
+      "antwort_zeitraum": [
+        "2026-11-22T12:36:07+00:00",
+        "2026-11-22T12:40:40+00:00"
+      ],
+      "bloecke": {
+        "m5_rekonstruktion": {
+          "n": 6,
+          "gesund": 6,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        }
+      },
+      "wahl_je_block_und_status": {
+        "m5_rekonstruktion|gesund": {
+          "bestand": 6
+        }
+      }
+    },
+    {
+      "sitzung": "sitzung_s43",
+      "sitzung_id": "1a2d58637244",
+      "schluessel_sha256_16": "4a6d2c1e948e6193",
+      "antworten": 87,
+      "antwort_zeitraum": [
+        "2026-12-08T02:38:56+00:00",
+        "2026-12-08T03:09:12+00:00"
+      ],
+      "bloecke": {
+        "declip": {
+          "n": 3,
+          "gesund": 3,
+          "zerstoert": 0,
+          "uebersteuert": 2,
+          "unbelegt": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert_report_only": [
+            {
+              "versuch": "t001",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0115,
+                  "plateau": 0.0892,
+                  "crest": 1.5972
+                },
+                "kandidat": {
+                  "frac": 0.0116,
+                  "plateau": 0.0857,
+                  "crest": 1.6001
+                }
+              }
+            },
+            {
+              "versuch": "t003",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0083,
+                  "plateau": 0.1087,
+                  "crest": 1.7574
+                }
+              }
+            }
+          ]
+        },
+        "dereverb": {
+          "n": 5,
+          "gesund": 1,
+          "zerstoert": 4,
+          "uebersteuert": 1,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t083",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0077,
+                  "plateau": 0.4237,
+                  "crest": 1.3082
+                }
+              }
+            },
+            {
+              "versuch": "t084",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5742,
+                  "plateau": 0.5709,
+                  "crest": 1.1932
+                }
+              }
+            },
+            {
+              "versuch": "t085",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5238,
+                  "plateau": 0.5204,
+                  "crest": 1.2296
+                }
+              }
+            },
+            {
+              "versuch": "t087",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0086,
+                  "plateau": 0.4361,
+                  "crest": 1.2814
+                }
+              }
+            }
+          ],
+          "versuche_uebersteuert_report_only": [
+            {
+              "versuch": "t086",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.0083,
+                  "plateau": 0.1797,
+                  "crest": 1.6166
+                }
+              }
+            }
+          ]
+        },
+        "stereo": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_clicks": {
+          "n": 2,
+          "gesund": 0,
+          "zerstoert": 2,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t004",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4365,
+                  "plateau": 0.0,
+                  "crest": 1.6203
+                },
+                "kandidat": {
+                  "frac": 0.3321,
+                  "plateau": 0.0,
+                  "crest": 1.8347
+                }
+              }
+            },
+            {
+              "versuch": "t005",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5463,
+                  "plateau": 0.0,
+                  "crest": 1.6514
+                },
+                "kandidat": {
+                  "frac": 0.4351,
+                  "plateau": 0.0,
+                  "crest": 1.8933
+                }
+              }
+            }
+          ]
+        },
+        "witness_compression_artifacts": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t006",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.463,
+                  "plateau": 0.0,
+                  "crest": 1.8626
+                }
+              }
+            },
+            {
+              "versuch": "t007",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4854,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t008",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4797,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t009",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3837,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            },
+            {
+              "versuch": "t010",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3764,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            },
+            {
+              "versuch": "t012",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4695,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            }
+          ]
+        },
+        "witness_compression_artifacts_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dropout_head_contact_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dropouts_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_dynamic_compression_excess": {
+          "n": 3,
+          "gesund": 0,
+          "zerstoert": 3,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t019",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4691,
+                  "plateau": 0.0,
+                  "crest": 1.8443
+                }
+              }
+            },
+            {
+              "versuch": "t021",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4627,
+                  "plateau": 0.0,
+                  "crest": 1.8626
+                }
+              }
+            },
+            {
+              "versuch": "t022",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3762,
+                  "plateau": 0.0,
+                  "crest": 1.8722
+                }
+              }
+            }
+          ]
+        },
+        "witness_groove_echo": {
+          "n": 5,
+          "gesund": 0,
+          "zerstoert": 5,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t023",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4834,
+                  "plateau": 0.0,
+                  "crest": 1.7509
+                },
+                "kandidat": {
+                  "frac": 0.371,
+                  "plateau": 0.0,
+                  "crest": 1.9515
+                }
+              }
+            },
+            {
+              "versuch": "t024",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5615,
+                  "plateau": 0.0,
+                  "crest": 1.6341
+                },
+                "kandidat": {
+                  "frac": 0.4568,
+                  "plateau": 0.0,
+                  "crest": 1.8315
+                }
+              }
+            },
+            {
+              "versuch": "t025",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4202,
+                  "plateau": 0.0,
+                  "crest": 1.7593
+                },
+                "kandidat": {
+                  "frac": 0.3396,
+                  "plateau": 0.0,
+                  "crest": 1.9603
+                }
+              }
+            },
+            {
+              "versuch": "t026",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5775,
+                  "plateau": 0.0,
+                  "crest": 1.605
+                },
+                "kandidat": {
+                  "frac": 0.4588,
+                  "plateau": 0.0,
+                  "crest": 1.7886
+                }
+              }
+            },
+            {
+              "versuch": "t027",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4967,
+                  "plateau": 0.0,
+                  "crest": 1.7686
+                }
+              }
+            }
+          ]
+        },
+        "witness_groove_echo_gegenprobe": {
+          "n": 1,
+          "gesund": 1,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_hum_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_jitter_artifacts": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t032",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3762,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            },
+            {
+              "versuch": "t033",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3831,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            },
+            {
+              "versuch": "t034",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4852,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t035",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4628,
+                  "plateau": 0.0,
+                  "crest": 1.8628
+                }
+              }
+            },
+            {
+              "versuch": "t036",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.469,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t037",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4792,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            }
+          ]
+        },
+        "witness_jitter_artifacts_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_phase_rotation": {
+          "n": 5,
+          "gesund": 0,
+          "zerstoert": 5,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t041",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3763,
+                  "plateau": 0.0,
+                  "crest": 1.8722
+                }
+              }
+            },
+            {
+              "versuch": "t042",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3831,
+                  "plateau": 0.0,
+                  "crest": 1.723
+                }
+              }
+            },
+            {
+              "versuch": "t043",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4628,
+                  "plateau": 0.0,
+                  "crest": 1.8624
+                }
+              }
+            },
+            {
+              "versuch": "t044",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4852,
+                  "plateau": 0.0,
+                  "crest": 1.7298
+                }
+              }
+            },
+            {
+              "versuch": "t045",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4793,
+                  "plateau": 0.0,
+                  "crest": 1.7204
+                }
+              }
+            }
+          ]
+        },
+        "witness_sibilance": {
+          "n": 5,
+          "gesund": 0,
+          "zerstoert": 5,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t046",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4293,
+                  "plateau": 0.0,
+                  "crest": 1.6282
+                },
+                "kandidat": {
+                  "frac": 0.335,
+                  "plateau": 0.0,
+                  "crest": 1.8152
+                }
+              }
+            },
+            {
+              "versuch": "t047",
+              "seiten": ["bestand"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4978,
+                  "plateau": 0.0,
+                  "crest": 1.7684
+                }
+              }
+            },
+            {
+              "versuch": "t048",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5252,
+                  "plateau": 0.0,
+                  "crest": 1.6335
+                },
+                "kandidat": {
+                  "frac": 0.3486,
+                  "plateau": 0.0,
+                  "crest": 1.9615
+                }
+              }
+            },
+            {
+              "versuch": "t050",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5117,
+                  "plateau": 0.0,
+                  "crest": 1.7475
+                },
+                "kandidat": {
+                  "frac": 0.4209,
+                  "plateau": 0.0,
+                  "crest": 1.9477
+                }
+              }
+            },
+            {
+              "versuch": "t051",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.554,
+                  "plateau": 0.0,
+                  "crest": 1.6341
+                },
+                "kandidat": {
+                  "frac": 0.4522,
+                  "plateau": 0.0,
+                  "crest": 1.8233
+                }
+              }
+            }
+          ]
+        },
+        "witness_sibilance_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_sticky_shed_residue": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t054",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4224,
+                  "plateau": 0.0,
+                  "crest": 1.6689
+                },
+                "kandidat": {
+                  "frac": 0.3048,
+                  "plateau": 0.0,
+                  "crest": 1.944
+                }
+              }
+            },
+            {
+              "versuch": "t055",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.529,
+                  "plateau": 0.0,
+                  "crest": 1.6421
+                },
+                "kandidat": {
+                  "frac": 0.4031,
+                  "plateau": 0.0,
+                  "crest": 1.849
+                }
+              }
+            },
+            {
+              "versuch": "t056",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4256,
+                  "plateau": 0.0,
+                  "crest": 1.6356
+                },
+                "kandidat": {
+                  "frac": 0.3427,
+                  "plateau": 0.0,
+                  "crest": 1.8193
+                }
+              }
+            },
+            {
+              "versuch": "t057",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5193,
+                  "plateau": 0.0,
+                  "crest": 1.7267
+                },
+                "kandidat": {
+                  "frac": 0.4038,
+                  "plateau": 0.0,
+                  "crest": 1.9232
+                }
+              }
+            },
+            {
+              "versuch": "t058",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5034,
+                  "plateau": 0.0,
+                  "crest": 1.6335
+                },
+                "kandidat": {
+                  "frac": 0.4056,
+                  "plateau": 0.0,
+                  "crest": 1.8366
+                }
+              }
+            },
+            {
+              "versuch": "t060",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4838,
+                  "plateau": 0.0,
+                  "crest": 1.7684
+                },
+                "kandidat": {
+                  "frac": 0.389,
+                  "plateau": 0.0,
+                  "crest": 1.9633
+                }
+              }
+            }
+          ]
+        },
+        "witness_sticky_shed_residue_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_tape_head_clog": {
+          "n": 6,
+          "gesund": 0,
+          "zerstoert": 6,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t063",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.4199,
+                  "plateau": 0.0,
+                  "crest": 1.777
+                },
+                "kandidat": {
+                  "frac": 0.3765,
+                  "plateau": 0.0,
+                  "crest": 1.8724
+                }
+              }
+            },
+            {
+              "versuch": "t064",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4694,
+                  "plateau": 0.0,
+                  "crest": 1.8445
+                }
+              }
+            },
+            {
+              "versuch": "t065",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5217,
+                  "plateau": 0.0,
+                  "crest": 1.7678
+                },
+                "kandidat": {
+                  "frac": 0.4632,
+                  "plateau": 0.0,
+                  "crest": 1.8628
+                }
+              }
+            },
+            {
+              "versuch": "t066",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.4856,
+                  "plateau": 0.0,
+                  "crest": 1.73
+                }
+              }
+            },
+            {
+              "versuch": "t067",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5391,
+                  "plateau": 0.0,
+                  "crest": 1.6329
+                },
+                "kandidat": {
+                  "frac": 0.4796,
+                  "plateau": 0.0,
+                  "crest": 1.7206
+                }
+              }
+            },
+            {
+              "versuch": "t068",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.428,
+                  "plateau": 0.0,
+                  "crest": 1.6355
+                },
+                "kandidat": {
+                  "frac": 0.3835,
+                  "plateau": 0.0,
+                  "crest": 1.7232
+                }
+              }
+            }
+          ]
+        },
+        "witness_tape_head_clog_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_tape_head_level_dip_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_transport_bump": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        },
+        "witness_wow": {
+          "n": 2,
+          "gesund": 0,
+          "zerstoert": 2,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": [
+            {
+              "versuch": "t076",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5178,
+                  "plateau": 0.0,
+                  "crest": 1.7505
+                },
+                "kandidat": {
+                  "frac": 0.4596,
+                  "plateau": 0.0,
+                  "crest": 1.8433
+                }
+              }
+            },
+            {
+              "versuch": "t077",
+              "seiten": ["bestand", "kandidat"],
+              "signatur": {
+                "bestand": {
+                  "frac": 0.5345,
+                  "plateau": 0.0,
+                  "crest": 1.6419
+                },
+                "kandidat": {
+                  "frac": 0.476,
+                  "plateau": 0.0,
+                  "crest": 1.7289
+                }
+              }
+            }
+          ]
+        },
+        "witness_wow_gegenprobe": {
+          "n": 2,
+          "gesund": 2,
+          "zerstoert": 0,
+          "uebersteuert": 0,
+          "unbelegt": 0,
+          "versuche_zerstoert": []
+        }
+      },
+      "wahl_je_block_und_status": {
+        "declip|gesund": {
+          "bestand": 1
+        },
+        "declip|uebersteuert": {
+          "gleich": 1,
+          "kandidat": 1
+        },
+        "dereverb|uebersteuert": {
+          "bestand": 1
+        },
+        "dereverb|zerstoert": {
+          "bestand": 3,
+          "gleich": 1
+        },
+        "stereo|gesund": {
+          "bestand": 2
+        },
+        "witness_clicks|zerstoert": {
+          "bestand": 2
+        },
+        "witness_compression_artifacts_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_compression_artifacts|zerstoert": {
+          "bestand": 6
+        },
+        "witness_dropout_head_contact_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_dropouts_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_dynamic_compression_excess|zerstoert": {
+          "bestand": 3
+        },
+        "witness_groove_echo_gegenprobe|gesund": {
+          "bestand": 1
+        },
+        "witness_groove_echo|zerstoert": {
+          "bestand": 5
+        },
+        "witness_hum_gegenprobe|gesund": {
+          "kandidat": 1,
+          "bestand": 1
+        },
+        "witness_jitter_artifacts_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_jitter_artifacts|zerstoert": {
+          "gleich": 2,
+          "bestand": 4
+        },
+        "witness_phase_rotation|zerstoert": {
+          "bestand": 5
+        },
+        "witness_sibilance_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_sibilance|zerstoert": {
+          "bestand": 4,
+          "kandidat": 1
+        },
+        "witness_sticky_shed_residue_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_sticky_shed_residue|zerstoert": {
+          "bestand": 5,
+          "kandidat": 1
+        },
+        "witness_tape_head_clog_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_tape_head_clog|zerstoert": {
+          "bestand": 6
+        },
+        "witness_tape_head_level_dip_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_transport_bump|gesund": {
+          "gleich": 2
+        },
+        "witness_wow_gegenprobe|gesund": {
+          "bestand": 2
+        },
+        "witness_wow|zerstoert": {
+          "bestand": 2
+        }
+      }
+    }
+  ],
+  "hinweis_doppelzaehlung": "sitzung_dither und sitzung_pref tragen denselben versiegelten Plan 6a312f03eb48 (Schlüssel-Hash bc91568c060ce5b8) mit getrennten Antwortdateien: Durchgang 1 = sitzung_pref (2026-12-10, antworten/michael.jsonl sha256[:16] 07a4407ead0f0e79), Durchgang 2 = sitzung_dither (2026-12-13, 94ca0ab5701835f7). Zwei Hördurchgänge desselben Stimulus-Satzes (Antworten weichen ab, z. B. t050: 1 vs. =), nicht zwei Stimulus-Sätze und nicht unabhängig. Eindeutige zerstörte Versuche: 110 − 27 = 83.",
+  "richtung_auf_gesunden_gegenproben": {
+    "s43": {
+      "kandidat": 1,
+      "bestand": 20,
+      "p_zweiseitig": 2.09808349609375e-5,
+      "bloecke": "alle witness_*_gegenprobe mit gesunden Stimuli"
+    },
+    "pref_durchgang_1": {
+      "kandidat": 0,
+      "bestand": 54,
+      "p_zweiseitig": 1.1102230246251565e-16,
+      "bloecke": "9 witness_*_gegenprobe-Blöcke à 6"
+    },
+    "pref_durchgang_2": {
+      "kandidat": 0,
+      "bestand": 54,
+      "bemerkung": "gleicher Plan, nicht unabhängig von Durchgang 1"
+    },
+    "deutung": "Die Bestand-Präferenz der Witness-Köpfe (D-K3-154) hält auch auf gesunden Stimuli; die Hauptblock-Verdikte auf zerstörten Stimuli sind dagegen ungültig."
+  },
+  "kontext_grenzen": [
+    "Mittlere Übersteuerung (Plateau 0,05–0,3) ist ohne Rezept-Kontext nicht von gewollten Clip-Defekten zu trennen (declip_fokus t012 Bestand 0,125, s43 t003 0,109) — nur report-only.",
+    "Die Kurz-Verdikte 2026-12-02…06 (scripts/hoer_entscheidung.py, ohne Sitzungs-Cache und ohne Hash) sind über Trial-ID (<titel-slug>__<probe-index>), Manifest-Titel und Datei-mtime zugeordnet (Abschnitt verdikte_hoer_entscheidung) — Indiz, kein Bit-Beleg.",
+    "Beobachtung ohne Bewertung: declip_fokus t005 und s43 t001/t002 — Kandidat weicht nur −30 bis −42 dB vom Bestand ab, Plateau-Anteil unverändert (0,0995 → 0,0992); konsistent mit dem in diesem Commit behobenen Phase-07-Witness-Verwurf, nicht separat belegt.",
+    "Die Kurz-Verdikte tragen label_a = 'Bestand/Referenz (A)' und kandidat_seite = 'B' (Generator: probeNN_a = Schaden-Fenster ohne Reparatur, probeNN_b = Reparatur). Alle Siege gingen an A = Bestand; Register-Formulierungen 'Kandidat A bevorzugt' sind falsch beschriftet."
+  ],
+  "keine_freigabe": "Report-only. Kein Flag-Flip, keine Gewichtsänderung, keine Hörfreigabe.",
+  "verdikte_hoer_entscheidung": {
+    "methode": "Trial-ID <slug(titel)>__<index> gegen manifest.jsonl der Klasse; Dateien probeNN_a/b.wav im Main-Baum (study_stimuli/hoerproben/witness_kopf/<klasse>/), mtime vor dem Verdikt = unverändert seit dem Hören. Gesundheit mit scripts/pruefe_stimuli_gesundheit.pruefe_datei.",
+    "befund_ladebug_zeitfenster": "Probes vom 2026-11-28 13:48 sind gesund, alle Probes ab 2026-11-28 14:30 zerstört — der Lade-Bug (D-K3-180) trat zwischen beiden Läufen in Kraft.",
+    "klassen": {
+      "hum": {
+        "verdikt": "6:0 Bestand (2026-12-02)",
+        "stimuli": "probe01–06 vom 11-28 13:48, alle gesund (1 s, mono, PCM_16)",
+        "zuordnung": "mtime-Indiz; Manifest seit 12-05 leer, Titel nicht prüfbar",
+        "folgerung": "einziges Kurz-Verdikt auf gesunden Stimuli: Hörer zog den unreparierten Bestand 6:0 vor (p = 0,031) — gegen den hum-Kandidaten"
+      },
+      "clicks": {
+        "verdikt": "8:0 Bestand (bis 2026-12-05)",
+        "stimuli": "2 Trials titelgleich auf zerstörten Probes (11-28 14:30), 4 Trials auf gesunden Probes 03–06 (11-28 13:48, Titel nicht prüfbar), 2 Trials auf überschriebenen Probes 01/02",
+        "folgerung": "4 gesunde Indiz-Trials, alle Bestand; Gesamtverdikt gemischt, nicht buchbar"
+      },
+      "groove_echo": {
+        "verdikt": "10:0 Bestand (2026-12-05)",
+        "stimuli": "Probes am 2026-12-13 neu gerendert (und zerstört); gehörte Fassung nicht mehr vorhanden",
+        "folgerung": "nicht zuordenbar"
+      },
+      "sticky_shed_residue": {
+        "verdikt": "6:0 Bestand (2026-12-06)",
+        "stimuli": "6/6 Trials titelgleich, Probes 11-28 14:31, beide Seiten zerstört",
+        "folgerung": "Verdikt auf zerstörten Stimuli — ungültig"
+      },
+      "sibilance": {
+        "verdikt": "5:0 Bestand (2026-12-06)",
+        "stimuli": "5/5 Trials titelgleich, Probes 11-28 14:30, Bestand-Seite 5/5 zerstört (Kandidat 4/5)",
+        "folgerung": "Verdikt auf zerstörten Stimuli — ungültig"
+      }
+    },
+    "bestand_main_baum": {
+      "zerstoert_je_klasse_von_12": {
+        "clicks": 4,
+        "compression_artifacts": 12,
+        "dynamic_compression_excess": 6,
+        "groove_echo": 12,
+        "jitter_artifacts": 12,
+        "phase_rotation": 10,
+        "sibilance": 9,
+        "sticky_shed_residue": 12,
+        "tape_head_clog": 12,
+        "transport_bump": 3,
+        "wow": 4
+      },
+      "gesund": [
+        "dropout_head_contact",
+        "dropout_oxide",
+        "dropouts",
+        "hum",
+        "tape_head_level_dip",
+        "tape_splice_artifact",
+        "alle vorhandenen *_gegenprobe"
+      ]
+    }
+  }
+}

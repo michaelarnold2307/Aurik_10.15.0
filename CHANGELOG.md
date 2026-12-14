@@ -1,4 +1,19 @@
-# Changelog — Aurik 10.15.1
+# Changelog — Aurik 10.15.2
+
+## 10.15.2 (2026-12-14)
+
+> Unfreigegebener Integrationskandidat: Gesamtketten-, Budget- und menschliche Hörabnahme stehen aus. Keine Flag-Flips, keine Schwellen- oder Gewichtsänderungen.
+
+* **fix(hoerproben):** `erstelle_witness_kopf_hoerproben._lade_mono` machte aus jeder PCM_16-Quelle ein Rechtecksignal (float32-Cast vor der int16-Skalierung, danach `clip(±1)`; 99,7 % der Samples auf ±1) und behandelte 44,1-kHz-Quellen als 48 kHz. Laden jetzt über soundfile-Float ohne Clip, `resample_poly` auf 48 kHz, Schreiben über `powr_dither.quantize_to_int` (D-K3-180).
+* **fix(hoerproben):** Das raum-Rezept von `erstelle_schadens_proben.py` hob den Pegel um +22,5…+23,9 dB und clippte; jetzt `fftconvolve` mit RMS-Pegel-Erhalt (gemessen 0/10 zerstört, ΔRMS 0,000 dB, D-K3-181).
+* **feat(evidence):** `scripts/pruefe_stimuli_gesundheit.py` erkennt zerstörte Stimuli (Crest < 2 und Anteil ±1 bzw. Plateau > 0,3; Exit 3). `hoersitzung._pruefe_paar` schließt zerstörte Paare fail-closed aus; `flag_freigabe.verdikt_ok` lehnt Verdikte mit `stimuli_gueltig: false` ab.
+* **docs(evidence):** Alle versionierten Witness-Hörverdikte tragen `stimuli_gueltig`/`stimuli_pruefung`. Gültig sind nur hum (gesunde Proben) und die `*_gegenprobe`-Blöcke (s43 1:20 für den Bestand, p=2,1e-5); die übrigen Hauptblock-Urteile sind ungültig. „A“ bezeichnet in `hoer_entscheidung.py` die Bestand-Seite. Register-Zeilen D-K3-114/116/120/121/143 sind wieder offen; Beleg `docs/reports/current/2026-12-14_witness_stimuli_rechteck_befund.json`.
+* **fix(phase07):** Der Passthrough-Check kannte Musik-Declip-Kopf und Witness-Köpfe nicht; ein übernommener Kopf wurde verworfen, sobald PCHIP nichts annahm. Ein reiner Witness-Kopf bucht kein CLIPPING als behoben. Mit Standard-Flags (alle Köpfe AUS) ist der Ausgang unverändert.
+* **fix(tests):** `test_vocal_harshness_expansion` überschrieb `docs/reports/current/*_klassen_manifest_anhaengen_vocal_harshness.json`; `haenge_klassen_manifest_an.py` hat jetzt `--beleg-dir`, die drei Leck-Dateien sind entfernt (D-K3-182).
+* **fix(hoerproben):** `erstelle_witness_kopf_hoerproben.py --klassen` lehnt doppelte Klassen ab (sonst überschrieb die zweite Runde das Manifest der ersten).
+* **fix(evidence):** Gebundene Declip- und Witness-Hörpaare (`erstelle_hoerproben.py`) rendern den Produktionsweg: Phase 07 bei Pipeline-Rate mit genau einem umgeschalteten Flag statt des rohen Kopfes bei 44,1 kHz. Kanäle ohne booleschen Produktions-Flag werden abgelehnt.
+* **fix(training):** Die Witness-Kopf-Trainingspaare waren zeitlich versetzt: `erstelle_klassen_paare.py` paarte 48-kHz-Mono-Schaden mit Clean in Quellrate bzw. Stereo (Bestand: r_lag0 ≈ 0, Lag-Betrag 560–710 Samples), und `ohr_panel.defekt_variante('bandlimit')` verschob den Schaden kausal um 32 Samples. Der Generator resampelt jetzt auf die Schaden-Rate, mischt mono und richtet jede Region aus (`ausrichtung_schema`, Prüfmodus `--pruefe-ausrichtung`). Bandlimit ist linearphasig ohne Versatz. `train_witness_kopf.py` verwirft Zeilen ohne Ausrichtungsnachweis mit Warnung, `haenge_klassen_manifest_an.py` meldet blockierte Neuzeilen. Wirkung bei Neugenerierung: r_lag0 0,78–0,98. Die 17 bestehenden Köpfe bleiben auf Musik untreu (SDR ≤ 0,24 dB); Neutraining offen, Flags AUS (D-K3-183).
+* **fix(tests):** `test_messe_kanalsatz_ab` ließ alle Witness-Kopf-Flags für spätere Tests aktiv (Phase-07-SDR-Test kippte reihenfolgeabhängig); die Flags werden jetzt per `monkeypatch` zurückgesetzt.
 
 ## 10.15.1 (2026-12-13)
 

@@ -74,6 +74,20 @@ def test_ab_stats_1_ohne_richtung_ist_nicht_buchbar() -> None:
     assert not ok and "Richtung" in grund
 
 
+def test_ab_stats_auf_zerstoerten_stimuli_ist_nie_buchbar() -> None:
+    """D-K3-180: ein sonst buchbares Votum verliert seine Gültigkeit mit den Stimuli."""
+    daten = {
+        "schema": "aurik.ab_stats/2",
+        "signifikant": True,
+        "siege_kandidat": 6,
+        "siege_bestand": 0,
+        "p_wert_vorzeichen_test": 0.03125,
+    }
+    assert verdikt_ok(daten)[0]
+    ok, grund = verdikt_ok({**daten, "stimuli_gueltig": False})
+    assert not ok and "zerstörten Stimuli" in grund
+
+
 def test_ab_stats_1_votum_fuer_den_bestand_ist_nie_buchbar() -> None:
     daten = {"schema": "aurik.ab_stats/1", "signifikant": True, "siege_a": 15, "siege_b": 5}
     ok, grund = verdikt_ok(daten, kandidat_seite="B")  # B = Kandidat hat nur 5 von 20
@@ -219,3 +233,168 @@ def test_buchung_mit_objektivbeschluss_text() -> None:
     flags = "use_x: bool = False  # Alt\n"
     geflippt = flippe_flag(flags, "use_x", "fit.json", verfahren="Objektivbeschluss B3, Hör-Vorbehalt")
     assert "AKTIV nach Objektivbeschluss B3" in geflippt
+
+
+# --- Gebundene Hörverdikte (2026-12-14): Flag-Flip nur mit render-gebundenem Hörbeleg ---
+
+
+def _sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: str) -> dict[str, Path]:
+    """Register, Flag-Datei und Testbaum als tmp-Kopien — der echte Baum bleibt unberührt."""
+    import scripts.flag_freigabe as ff
+
+    reg = tmp_path / "REGISTER.md"
+    reg.write_text(
+        "# R\n| ID | Artefakt | Klasse | Domäne | Evidenz | Status | Blocker | Beleg |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        f"| D-K4-1 | `x.py` | K4 | Musik | 4/4 | in-arbeit | Flag | {flag} offen |\n",
+        encoding="utf-8",
+    )
+    flags = tmp_path / "flags.py"
+    flags.write_text(f"{flag}: bool = False  # Challenger\n", encoding="utf-8")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_x.py").write_text(f"assert mmf.{flag} is False\n", encoding="utf-8")
+    signoff = tmp_path / "signoff.md"
+    signoff.write_text("Sign-off\n", encoding="utf-8")
+    monkeypatch.setattr(ff, "REGISTER", reg)
+    monkeypatch.setattr(ff, "FLAGS_PY", flags)
+    monkeypatch.setattr(ff, "TESTS_DIR", tests)
+    return {"reg": reg, "flags": flags, "tests": tests / "test_x.py", "signoff": signoff}
+
+
+def _unveraendert(pfade: dict[str, Path], flag: str) -> bool:
+    return (
+        "in-arbeit" in pfade["reg"].read_text(encoding="utf-8")
+        and f"{flag}: bool = False" in pfade["flags"].read_text(encoding="utf-8")
+        and "is False" in pfade["tests"].read_text(encoding="utf-8")
+    )
+
+
+@pytest.mark.parametrize(
+    "verdikt",
+    [
+        {"verdict": "HOERBAR_BELEGT", "pooled": {"above_chance_ci95": True, "trials_sufficient": True, "trials": 24}},
+        {
+            "schema": "aurik.ab_stats/2",
+            "signifikant": True,
+            "siege_kandidat": 10,
+            "siege_bestand": 1,
+            "simuliert": False,
+            "gueltig": True,
+            "vollstaendig": True,
+        },
+    ],
+    ids=["fit_json", "ab_stats_2"],
+)
+def test_main_lehnt_ungebundene_verdikte_ab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verdikt: dict) -> None:
+    import json
+
+    import scripts.flag_freigabe as ff
+
+    flag = "use_aspade_declipper"
+    pfade = _sandbox(tmp_path, monkeypatch, flag)
+    monkeypatch.setattr(ff.subprocess, "run", lambda *a, **k: pytest.fail("Nach-Gate/Commit darf nicht laufen"))
+    datei = tmp_path / "verdikt.json"
+    datei.write_text(json.dumps(verdikt), encoding="utf-8")
+    rc = ff.main(["--flag", flag, "--verdikt", str(datei), "--signoff", str(pfade["signoff"])])
+    assert rc == 2
+    assert _unveraendert(pfade, flag)
+
+
+@pytest.mark.parametrize(
+    ("flag", "erwartet"),
+    [
+        ("use_tf_gridnet_quality", "Komponentenvergleich"),
+        ("use_bigvgan_f3_studio", "Produktionspfad"),
+        ("use_unbekannt_xyz", "kein gebundener Hörkanal"),
+        ("use_scnet_music", "kein gebundener Hörkanal"),
+    ],
+)
+def test_nicht_buchbare_flags_fail_closed(tmp_path: Path, flag: str, erwartet: str) -> None:
+    import json
+
+    from scripts.flag_freigabe import hoerverdikt_buchbar
+
+    datei = tmp_path / "hoerbeleg.json"
+    datei.write_text(json.dumps({"schema": "aurik.hoerbeleg/1", "kanal": "m9"}), encoding="utf-8")
+    ok, grund = hoerverdikt_buchbar(datei, flag)
+    assert not ok and erwartet in grund
+
+
+def test_hoerbeleg_wird_render_gebunden_geprueft(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    import scripts.perzeptive_schranke as ps
+    from scripts.flag_freigabe import hoerverdikt_buchbar
+
+    aufrufe: list[tuple[str, object]] = []
+
+    def _fake(beleg: Path, kanal: str, min_n: int = 6, *, render_spec: object = None) -> tuple[bool, str]:
+        aufrufe.append((kanal, render_spec))
+        return True, "bestanden"
+
+    monkeypatch.setattr(ps, "pruefe_hoerbeleg", _fake)
+    datei = tmp_path / "hoerbeleg_clicks.json"
+    datei.write_text(json.dumps({"schema": "aurik.hoerbeleg/1", "kanal": "clicks"}), encoding="utf-8")
+    ok, _ = hoerverdikt_buchbar(datei, "use_witness_kopf_clicks")
+    assert ok
+    kanal, spec = aufrufe[-1]
+    assert kanal == "clicks" and spec is not None
+    assert spec.parameters["flag"] == "use_witness_kopf_clicks" and spec.parameters["stage"] == "phase_07"
+    ok2, _ = hoerverdikt_buchbar(datei, "use_aspade_declipper")
+    assert ok2 and aufrufe[-1][0] == "declip"
+    assert aufrufe[-1][1].parameters["flag"] == "use_aspade_declipper"
+
+
+def test_hoerbeleg_ohne_gegenprobe_oder_fremder_kanal_abgelehnt(tmp_path: Path) -> None:
+    import json
+
+    from scripts.flag_freigabe import hoerverdikt_buchbar
+
+    datei = tmp_path / "hoerbeleg.json"
+    datei.write_text(
+        json.dumps(
+            {"schema": "aurik.hoerbeleg/1", "kanal": "clicks", "n": 8, "signifikant": True, "richtung": "kandidat"}
+        ),
+        encoding="utf-8",
+    )
+    ok, grund = hoerverdikt_buchbar(datei, "use_aspade_declipper")
+    assert not ok and "Kanal" in grund
+    ok2, grund2 = hoerverdikt_buchbar(datei, "use_witness_kopf_clicks")
+    assert not ok2 and "Gegenprobe" in grund2
+
+
+def test_main_commit_staged_explizit_mit_abnahme_tier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    import scripts.flag_freigabe as ff
+    import scripts.perzeptive_schranke as ps
+
+    flag = "use_aspade_declipper"
+    pfade = _sandbox(tmp_path, monkeypatch, flag)
+    monkeypatch.setattr(ps, "pruefe_hoerbeleg", lambda *a, **k: (True, "bestanden"))
+    aufrufe: list[list[str]] = []
+
+    class _R:
+        returncode = 0
+
+    def _run(cmd: list[str], **_: object) -> _R:
+        aufrufe.append([str(c) for c in cmd])
+        return _R()
+
+    monkeypatch.setattr(ff.subprocess, "run", _run)
+    beleg = tmp_path / "hoerbeleg_declip.json"
+    beleg.write_text(json.dumps({"schema": "aurik.hoerbeleg/1", "kanal": "declip"}), encoding="utf-8")
+    basis = ["--flag", flag, "--verdikt", str(beleg), "--signoff", str(pfade["signoff"]), "--commit"]
+    assert ff.main(basis) == 2, "--commit ohne System-Abnahme-Beleg ist unzulässig"
+    assert _unveraendert(pfade, flag)
+
+    system = tmp_path / "system_abnahme.json"
+    system.write_text("{}", encoding="utf-8")
+    assert ff.main([*basis, "--system-abnahme", str(system)]) == 0
+    assert f"{flag}: bool = True" in pfade["flags"].read_text(encoding="utf-8")
+    add = next(c for c in aufrufe if c[:2] == ["git", "add"])
+    assert "-A" not in add and str(pfade["flags"]) in add and str(pfade["reg"]) in add and str(pfade["tests"]) in add
+    commit = next(c for c in aufrufe if c[:2] == ["git", "commit"])
+    text = "\n".join(commit)
+    assert "Abnahme-Tier: 1" in text and f"System-Abnahme: {system}" in text

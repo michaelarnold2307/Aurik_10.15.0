@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -122,10 +123,11 @@ def test_disziplinregister_erkennt_fehlende_und_doppelte_zeilen() -> None:
 
 def test_gesichert_erfordert_zeileneigenes_existierendes_runbook() -> None:
     register = parity.LEDGER.read_text(encoding="utf-8")
-    register = register.replace(
-        "§4-Runbook: `docs/guides/GO_NO_GO_DECISION_PROTOCOL.md`",
-        "§4-Hör-/RX-Vergleichshörtest",
-    )
+    dereverb_zeile = next(zeile for zeile in register.splitlines() if zeile.startswith("| Dereverb "))
+    ohne_runbook = re.sub(r"`docs/guides/[^`]+\.md`", "Hör-/RX-Vergleichshörtest", dereverb_zeile)
+    ohne_runbook = ohne_runbook.replace("Runbook", "Hörplan")
+    assert ohne_runbook != dereverb_zeile  # sonst prüft der Test nichts (Drift-Schutz)
+    register = register.replace(dereverb_zeile, ohne_runbook, 1)
     fehler: list[str] = []
     parity._pruefe_disziplin_tabelle(register, fehler)
     assert any("Dereverb" in f and "zeileneigenes Hör-Runbook" in f for f in fehler)

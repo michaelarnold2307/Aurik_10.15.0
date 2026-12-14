@@ -1,6 +1,6 @@
 # 🎵 Aurik 10 — Intelligentes Musik-Restaurierungs- und Rekonstruktionssystem
 
-**Version:** 10.15.1 | **Stand:** 2026-12-13 — Export-Fehlerpfade und PCM-Dither-Verträge abgesichert
+**Version:** 10.15.2 | **Stand:** 2026-12-14 — Hörstimuli-Gesundheit: Lade-/Rezept-Fehler der Hörproben behoben, ungültige Urteile markiert
 
 > Normativer Ist-Stand: `.github/specs/`, `.github/copilot-instructions.md`, `CHANGELOG.md`, `denker/README.md`.
 

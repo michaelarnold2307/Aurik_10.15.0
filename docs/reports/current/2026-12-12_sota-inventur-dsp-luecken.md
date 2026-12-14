@@ -46,6 +46,8 @@
     `2026-11-28_hoer_signoff_witness_clicks_abgelehnt.md`.
   - **Spätere Hör-Sitzung (D-K3-113, 2026-12-05):** clicks **8/0 (p=0,0078)**,
     Kandidat A bevorzugt — **kein Flag-Flip** (§3-Stand 2026-12-05).
+    *Korrektur 2026-12-14 (D-K3-180): „A“ = Bestand; das Urteil lief teils auf
+    Rechteck-Stimuli (Lade-Bug) und ist ungültig.*
 - **Kandidaten:** Witness-Kopf clicks (der einzige messbar verdrahtete
   Kandidat); kanonischer ML-Declip-Kopf ist separater Pfad (siehe Declip).
 - **Kandidaten-Befund:** Regionen-Gate **bestanden** (`q 1,1478`), Ganz-Titel-

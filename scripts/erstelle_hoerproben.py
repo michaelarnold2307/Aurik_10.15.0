@@ -76,29 +76,42 @@ def hearing_render_spec(
         parameters = {"mel_mode": "prod", "stage": "hr_v1_additive"}
         renderer = "_render_bigvgan"
     elif channel == "declip":
-        from backend.core.dsp.musik_declip_kopf import MODELL_PFAD
-        from plugins.aspade_declipper_plugin import DEFAULT_MODEL_SUBPATH
-        from plugins.cqtdiff_plus_plugin import CQTdiffPlusPlugin
-
-        models = {
-            "music_declip": MODELL_PFAD,
-            "aspade": ROOT / DEFAULT_MODEL_SUBPATH,
-            "cqtdiff": CQTdiffPlusPlugin.MODELS_DIR,
+        models = _phase07_modelle()
+        parameters = {
+            "stage": "phase_07",
+            "flag": "use_aspade_declipper",
+            "baseline_flag": False,
+            "candidate_flag": True,
         }
-        parameters = {"stage": "phase_07", "baseline_flag": False, "candidate_flag": True}
         renderer = "_render_declip"
     else:
         import importlib
 
+        import backend.core.music_model_flags as mmf
         from scripts.verify_witness_kopf_gate import PRODUKTIONS_SEMANTIK
 
         if channel not in PRODUKTIONS_SEMANTIK:
             raise ValueError(f"Kein gebundener Hör-Render für Kanal {channel!r}")
+        flag = f"use_witness_kopf_{channel}"
+        if not isinstance(getattr(mmf, flag, None), bool):
+            raise ValueError(f"Witness-Kanal {channel!r} besitzt kein Produktionsflag {flag}")
         module = importlib.import_module(f"backend.core.dsp.{PRODUKTIONS_SEMANTIK[channel][0]}")
-        models = {"candidate": candidate or Path(module._KOPF_CKPT), "witness": Path(module._WITNESS_CKPT)}
-        parameters = {"class": channel}
+        # Produktionsparität (2026-12-14): Die Köpfe wirken produktiv nur in
+        # Phase 07 hinter ihrem Flag — gerendert wird deshalb derselbe
+        # Phasen-Toggle bei Pipeline-Rate, nicht der rohe Kopf.
+        models = {
+            **_phase07_modelle(),
+            "candidate": candidate or Path(module._KOPF_CKPT),
+            "witness": Path(module._WITNESS_CKPT),
+        }
+        parameters = {
+            "class": channel,
+            "stage": "phase_07",
+            "flag": flag,
+            "baseline_flag": False,
+            "candidate_flag": True,
+        }
         renderer = "_render_witness"
-        rate = 44100
     return HearingRenderSpec(
         channel,
         f"scripts.erstelle_hoerproben:{renderer}",
@@ -107,6 +120,35 @@ def hearing_render_spec(
         sample_rate=rate,
         seed=seed,
     )
+
+
+def _phase07_modelle() -> dict[str, Path]:
+    """Modellartefakte, die ein Phase-07-Lauf bei Pipeline-Rate laden kann."""
+    from backend.core.dsp.musik_declip_kopf import MODELL_PFAD
+    from plugins.aspade_declipper_plugin import DEFAULT_MODEL_SUBPATH
+    from plugins.cqtdiff_plus_plugin import CQTdiffPlusPlugin
+
+    return {
+        "music_declip": MODELL_PFAD,
+        "aspade": ROOT / DEFAULT_MODEL_SUBPATH,
+        "cqtdiff": CQTdiffPlusPlugin.MODELS_DIR,
+    }
+
+
+def _phase07_flag_lauf(audio: np.ndarray, sr: int, flag: str, wert: bool) -> tuple[np.ndarray, dict[str, Any]]:
+    """Ein Produktions-Phase-07-Lauf mit genau einem umgeschalteten Flag."""
+    import backend.core.music_model_flags as mmf
+    from backend.core.phases.phase_07_declipper import DeclipperPhase
+
+    alt = getattr(mmf, flag)
+    if not isinstance(alt, bool):
+        raise ValueError(f"Kein boolesches Produktionsflag: {flag}")
+    setattr(mmf, flag, bool(wert))
+    try:
+        ergebnis = DeclipperPhase().process(audio, sample_rate=int(sr))
+        return np.asarray(ergebnis.audio, dtype=np.float32), dict(ergebnis.metrics)
+    finally:
+        setattr(mmf, flag, alt)
 
 
 def _render_cantus(
@@ -150,12 +192,9 @@ def _render_bigvgan(
 def _render_declip(
     audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
 ) -> tuple[np.ndarray, np.ndarray]:
-    from scripts.erstelle_aspade_hoerpaare import _declip_lauf
-
-    return (
-        _declip_lauf(audio.copy(), sr, aspade_an=parameters["baseline_flag"]),
-        _declip_lauf(audio.copy(), sr, aspade_an=parameters["candidate_flag"]),
-    )
+    before, _ = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["baseline_flag"])
+    after, _ = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["candidate_flag"])
+    return before, after
 
 
 def _render_witness(
@@ -166,10 +205,12 @@ def _render_witness(
     _, function, status = _lade_produktions_semantik(parameters["class"], models["candidate"], models["witness"])
     if function is None:
         raise ValueError(f"Witness-Render nicht produktionsparitätisch: {status}")
-    result = function(audio.copy(), sr)
-    if result is None:
-        raise ValueError("Witness-Kopf nicht angewandt; kein neues Hörpaar")
-    return audio, np.asarray(result, dtype=np.float32)
+    before, _ = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["baseline_flag"])
+    after, metrics = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["candidate_flag"])
+    if not any(key.startswith("witness_kopf") and key.endswith("_used") and value for key, value in metrics.items()):
+        # Phase 07 ruft die Köpfe nur auf erkanntem Clipping auf (frühe Rückkehr ohne Clips).
+        raise ValueError("Witness-Kopf in Phase 07 nicht angewandt; kein neues Hörpaar")
+    return before, after
 
 
 def erzeuge_gebundene_proben(

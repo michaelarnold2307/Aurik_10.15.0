@@ -475,6 +475,16 @@ def _pruefe_paar(paar: Paar) -> tuple[tuple[np.ndarray, np.ndarray, int] | None,
         return None, "leere Datei"
     if np.array_equal(b, k):
         return None, "Bestand und Kandidat sind identisch (A=B) — kein hörbarer Unterschied zu prüfen"
+    from scripts.pruefe_stimuli_gesundheit import ist_zerstoert, rechteck_signatur
+
+    # D-K3-180 (SOTA_DEFICIT_REGISTER.md): Rechteck-/Dauer-Clip-Stimuli messen den Ladedefekt, nicht den Kanal.
+    for seite, audio in (("Bestand", b), ("Kandidat", k)):
+        sig = rechteck_signatur(audio)
+        if sig is not None and ist_zerstoert(sig):
+            return None, (
+                f"{seite} zerstört (Rechteck-/Dauer-Clip-Signatur: frac={sig['frac']:.2f}, "
+                f"Plateau={sig['plateau']:.2f}, Crest={sig['crest']:.2f}) — Stimulus neu erzeugen"
+            )
     if paar.block == "m5_rekonstruktion":
         luecke = _luecke_ungefuellt_db(k, sr_b)
         if luecke is not None and luecke < -LUECKE_MIN_REL_DB:

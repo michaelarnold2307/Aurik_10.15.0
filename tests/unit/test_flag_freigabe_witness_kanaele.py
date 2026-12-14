@@ -7,13 +7,16 @@ D-K3-Zeile (D-K3-114…D-K3-123), die genau dieses Flag nennt — eine Buchung
 schließt nur den eigenen Kanal (§G9 (copilot-instructions.md) — eine Quelle;
 `flag_freigabe.py` Weg A). Diese Tests pinnen den Vertrag modell-frei.
 
-Fortschreibung 2026-12-06 (Hör-Sitzung 2026-12-05, D-K3-113): drei Kanäle
-(groove_echo, hum, sticky_shed_residue) tragen ein signifikantes HÖR-ERGEBNIS
-(„Kandidat A bevorzugt, KEIN Flag-Flip“) und sind damit per §4 entschieden
-geschlossen — für sie gibt es legal KEINE offene Träger-Zeile mehr (ein späterer
-Flip-Versuch MUSS fail-closed abbrechen). Der Vertrag lautet daher: jeder Flag
-hat genau EINE D-K3-Träger-Zeile, die entweder `offen` (Buchung möglich) oder
+Fortschreibung 2026-12-06 (Hör-Sitzung 2026-12-05, D-K3-113): Kanäle mit
+signifikantem HÖR-ERGEBNIS („A“ = Bestand bevorzugt, KEIN Flag-Flip) sind per §4
+entschieden geschlossen — für sie gibt es legal KEINE offene Träger-Zeile mehr (ein
+späterer Flip-Versuch MUSS fail-closed abbrechen). Der Vertrag lautet daher: jeder
+Flag hat genau EINE D-K3-Träger-Zeile, die entweder `offen` (Buchung möglich) oder
 `geschlossen` MIT gebuchtem Hör-Verdikt-Beleg (entschieden) ist.
+
+Fortschreibung 2026-12-14 (D-K3-180, SOTA_DEFICIT_REGISTER.md): Urteile auf
+Rechteck-Stimuli (Lade-Bug) sind ungültig — deren Träger-Zeilen sind wieder `offen`;
+geschlossen bleibt nur hum (gesunde Stimuli).
 """
 
 from __future__ import annotations
@@ -95,8 +98,10 @@ def test_jeder_witness_flag_traegt_eine_eigene_zeile() -> None:
 
 def test_buchung_eines_kanals_schliesst_nur_den_eigenen_traeger() -> None:
     text = _register_text()
-    flag = WITNESS_FLAGS[0]  # compression_artifacts — offen (§4-Urteil steht aus)
-    assert _status_zelle(_traeger(text, flag)[0][1]) == "offen", f"{flag}: Voraussetzung offen"
+    offene = [f for f in WITNESS_FLAGS if _status_zelle(_traeger(text, f)[0][1]) == "offen"]
+    if not offene:
+        pytest.skip("kein Witness-Kanal mehr offen — alle per §4 entschieden")
+    flag = offene[0]
     gebucht = buche_register(
         text,
         flag,
@@ -106,7 +111,7 @@ def test_buchung_eines_kanals_schliesst_nur_den_eigenen_traeger() -> None:
     # Der gebuchte Kanal ist geschlossen — kein offener Träger mehr (erwartet).
     assert finde_register_zeile(gebucht, flag) is None
     # Alle anderen Kanäle behalten ihren Träger: offen ODER per Hör-Verdikt entschieden.
-    for anderer in WITNESS_FLAGS[1:]:
+    for anderer in (f for f in WITNESS_FLAGS if f != flag):
         traeger = _traeger(gebucht, anderer)
         assert len(traeger) == 1, f"{anderer}: Träger durch fremde Buchung verloren"
         line = traeger[0][1]

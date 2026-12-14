@@ -987,3 +987,24 @@ def test_hoerbeleg_schreiber_gegenprobe_und_kanal(tmp_path: Path) -> None:
     assert clicks["gegenprobe"]["richtung"] == "kandidat"
     assert json.loads((tmp_path / "hoerbeleg_cantus.json").read_text(encoding="utf-8"))["gegenprobe"] is None
     assert json.loads((tmp_path / "hoerbeleg_dereverb.json").read_text(encoding="utf-8"))["signifikant"] is False
+
+
+def test_pruefe_paar_schliesst_rechteck_stimulus_aus(tmp_path: Path) -> None:
+    """D-K3-180 (SOTA_DEFICIT_REGISTER.md): zerstörte Stimuli dürfen nie in eine Sitzung gelangen."""
+    sr = 48000
+    t = np.arange(sr * 2) / sr
+    rng = np.random.default_rng(42)
+    musik = (
+        0.1
+        * (0.5 + 0.5 * np.sin(2 * np.pi * 2.0 * t) ** 2)
+        * (np.sin(2 * np.pi * 220.0 * t) + 0.3 * rng.standard_normal(t.size))
+    )
+    rechteck = np.clip(np.round(musik * 32767.0), -1.0, 1.0) * 0.9
+    bestand, kandidat = tmp_path / "b.wav", tmp_path / "k.wav"
+    sf.write(str(bestand), rechteck, sr, subtype="PCM_24")
+    sf.write(str(kandidat), musik, sr, subtype="PCM_24")
+    audio, grund = hs._pruefe_paar(hs.Paar("w", "p1", "t", bestand, kandidat))
+    assert audio is None and grund.startswith("Bestand zerstört")
+    sf.write(str(bestand), 0.8 * musik, sr, subtype="PCM_24")
+    audio, grund = hs._pruefe_paar(hs.Paar("w", "p1", "t", bestand, kandidat))
+    assert audio is not None and grund == ""

@@ -99,11 +99,21 @@ def test_anhaengen_dedupliziert_idempotent(tmp_path) -> None:
     )
     ziel = tmp_path / "haupt.jsonl"
     ziel.write_text(json.dumps(_zeile("vocal_harshness", "T1", "clipping", 0, 100)) + "\n", encoding="utf-8")
-    assert haenge.main(["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness"]) == 0
+    assert (
+        haenge.main(
+            ["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness", "--beleg-dir", str(tmp_path)]
+        )
+        == 0
+    )
     zeilen = [json.loads(l) for l in ziel.read_text(encoding="utf-8").splitlines() if l.strip()]
     assert len(zeilen) == 1, "Duplikat darf nicht erneut angehängt werden"
     # Zweiter Lauf: weiterhin idempotent.
-    assert haenge.main(["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness"]) == 0
+    assert (
+        haenge.main(
+            ["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness", "--beleg-dir", str(tmp_path)]
+        )
+        == 0
+    )
     assert len([l for l in ziel.read_text(encoding="utf-8").splitlines() if l.strip()]) == 1
 
 
@@ -118,11 +128,37 @@ def test_anhaengen_nur_eigene_klasse_und_fremde_bleiben(tmp_path) -> None:
     )
     ziel = tmp_path / "haupt.jsonl"
     ziel.write_text(json.dumps(_zeile("clicks", "T0", "kassette", 1, 2)) + "\n", encoding="utf-8")
-    assert haenge.main(["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness"]) == 0
+    assert (
+        haenge.main(
+            ["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness", "--beleg-dir", str(tmp_path)]
+        )
+        == 0
+    )
     zeilen = [json.loads(l) for l in ziel.read_text(encoding="utf-8").splitlines() if l.strip()]
     klassen = {z["klasse"] for z in zeilen}
     assert "vocal_harshness" in klassen and "clicks" in klassen
     assert len(zeilen) == 2, "nur die vocal_harshness-Zeile wird angehängt, Bestand bleibt"
+    # D-K3-182 (SOTA_DEFICIT_REGISTER.md): der Beleg landet im übergebenen Verzeichnis, nie in docs/reports/current.
+    assert len(list(tmp_path.glob("*_klassen_manifest_anhaengen_vocal_harshness.json"))) == 1
+
+
+def test_anhaengen_meldet_durch_unausgerichtete_altzeile_blockierte_zeilen(tmp_path, capsys) -> None:
+    """D-K3-183 (SOTA_DEFICIT_REGISTER.md): Altzeile ohne Ausrichtungsnachweis blockiert die Neuzeile — gemeldet."""
+    ausgerichtet = {**_zeile("vocal_harshness", "T3", "clipping", 0, 100), "ausrichtung_schema": "x/1"}
+    quelle = tmp_path / "neu.jsonl"
+    quelle.write_text(json.dumps(ausgerichtet) + "\n", encoding="utf-8")
+    ziel = tmp_path / "haupt.jsonl"
+    ziel.write_text(json.dumps(_zeile("vocal_harshness", "T3", "clipping", 0, 100)) + "\n", encoding="utf-8")
+    assert (
+        haenge.main(
+            ["--quelle", str(quelle), "--ziel", str(ziel), "--klasse", "vocal_harshness", "--beleg-dir", str(tmp_path)]
+        )
+        == 0
+    )
+    assert "WARNUNG: 1 ausgerichtete Zeilen" in capsys.readouterr().out
+    beleg = json.loads(next(tmp_path.glob("*_klassen_manifest_anhaengen_vocal_harshness.json")).read_text())
+    assert beleg["blockiert_unausgerichtet"] == 1
+    assert len([l for l in ziel.read_text(encoding="utf-8").splitlines() if l.strip()]) == 1
 
 
 def test_anhaengen_fehlt_quelle_exit_0(tmp_path) -> None:
