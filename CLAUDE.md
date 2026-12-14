@@ -78,7 +78,7 @@ Diese Invarianten entstanden aus realen Lauf-Befunden — Verstöße zerstören 
 - **Qualitäts-Baseline**: Nach Phase 0 wird `original_audio_for_goals` auf Phase-0-Referenz umgestellt (§v10.303.31).
   Alle Post-Pipeline-Checks (Goals, Goosebumps, EmotionalArc, IAD, HPI, MUSHRA) vergleichen gegen
   den ML-verbesserten Output — nicht gegen das physikalisch unerreichbare degradierte Original.
-- **Cache**: Hash-basierte Persistenz in `~/.aurik/cache/phase0/` für Batch-Imports (§v10.303.18).
+- **Cache**: Hash-basierte Persistenz in `~/.aurik/cache/phase0/` für Batch-Imports (§v10.303.18); Treffer nur bei identischer Render-Bindung (Stufenmodelle, Code, Flags, Geräte-Umgebung, Pakete — `aurik.phase0_render_binding/1`), sonst neu berechnet.
 - **PLM-Lade-Reihenfolge Phase 0**: EAR_VAE → Apollo → DeepFilterNet v3 → Resemble Enhance (Stufen-Reihenfolge der Kette, Chain-Metadaten „ear_vae→apollo→deepfilternet→resemble_enhance“).
 - **MP3-resistente Gender-Detection**: `bandwidth_loss` an `_detect_gender_robust()` übergeben.
 

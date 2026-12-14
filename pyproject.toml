@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aurik10"
-version = "10.15.3"
+version = "10.15.4"
 description = "Intelligentes Musik-Restaurierungssystem für psychoakustisch fundierte Musikrestaurierung."
 readme = "README.md"
 license = { file = "LICENSE" }

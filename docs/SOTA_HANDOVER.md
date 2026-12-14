@@ -134,8 +134,22 @@ Nachweis eines finalen Hörschadens.
 Der Phase-0-Cache bindet nun den ganzen Eingang einschließlich Titelende,
 Shape, Abtastrate, Material, Trägerkette und Version. NPZ-Publikation ist
 atomar; ungültige Cacheinhalte werden gemeldet und neu berechnet.
-**Modellgewichte, kompletter Code und sämtliche Flags sind noch nicht
-gebunden:** Cachetreffer bleiben `cached_output_only` / `unverified_cache`.
+Seit 10.15.4 ist er zusätzlich **render-gebunden**
+(`aurik.phase0_render_binding/1`): Inhalts-SHA-256 aller zehn möglichen
+Stufenmodelle (EAR_VAE, Apollo-Kern/-TorchScript, DFN-Legacy und
+-Musik-Finetune) samt ONNX-Begleitdaten, die Code-Obermenge unter
+`backend/plugins/denker/forensics/config`, alle JSON-fähigen
+`music_model_flags`, die geräte- und stufensteuernden Umgebungsvariablen,
+Paketstände, Python und Architektur. Ein Treffer kommt nur bei identischem
+Fingerabdruck (`bound_cache`); fehlt `models/apollo/apollo_core.onnx`
+lokal (möglicher Manifest-Download), wird der Cache weder gelesen noch
+geschrieben (`bypassed_unbound`). Grenzen: Gerät/Provider nur über die
+Umgebung gebunden (GPU-Kerne paritätsgeprüft, nicht bit-identisch); der
+prozessweite Dateistempel-Memo erkennt keine gleich großen In-place-
+Rewrites innerhalb der Zeitstempel-Granularität; Cachedateien sind nicht
+gegen Manipulation signiert; alte `source-v2_*`-Dateien bleiben ungelesen
+liegen. Treffer bleiben `cached_output_only` — das Ohr hört dort nur das
+Aggregat, nicht die Einzelstufen.
 
 Die kanonische perzeptive Schranke berechnet Hörbelege aus gebundenen Plänen,
 PCM-Inhalten und Rohantworten neu. Duplikate, veränderte Zuordnungen,
@@ -174,8 +188,7 @@ bleibt offen; kein blindes Rebaselining.
 
 **Weiterhin offen (D-K3-155/175/176):** unabhängige Realgesangs-/Polyphonie-
 und Gesangsatemkalibrierung; vollständige reale Pfad-/Volltitel-,
-Never-worsen-, Wiederholungs-, Song-Isolations- und Budgetabnahme;
-Modell-/Codebindung des Phase-0-Caches. Der globale Aktivierungsweg
+Never-worsen-, Wiederholungs-, Song-Isolations- und Budgetabnahme. Der globale Aktivierungsweg
 `flag_freigabe.py::verdikt_ok()` verlangt noch nicht den neuen Rendervertrag;
 Legacy-Hörgeneratoren sind damit ebenfalls nicht vollständig ersetzt.
 Die Komponentenverträge rechtfertigen deshalb keine globale Modellfreigabe.

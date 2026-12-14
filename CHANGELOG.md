@@ -1,4 +1,10 @@
-# Changelog — Aurik 10.15.3
+# Changelog — Aurik 10.15.4
+
+## 10.15.4 (2026-12-14)
+
+> Unfreigegebener Integrationskandidat: Gesamtketten-, Budget- und menschliche Hörabnahme stehen aus. Keine Flag-Flips, keine Schwellen- oder Gewichtsänderungen; auf dem Cache-Fehlpfad keine Signalpfad-Änderung.
+
+* **fix(phase0):** Ein Phase-0-Cachetreffer (`~/.aurik/cache/phase0`) konnte die Ausgabe eines anderen Modell-, Code- oder Flag-Stands liefern: Der Schlüssel band nur Eingang, Quellkontext und Version (`unverified_cache`), ein nachtrainiertes DFN-/Apollo-Modell, ein Code-Fix ohne Versionssprung oder ein umgeschaltetes `use_df_musik` lieferten weiter das alte Audio (§G5 (copilot-instructions.md)). `phase0_render_binding()` bindet jetzt Inhalts-SHA-256 aller zehn möglichen Stufenmodelle samt ONNX-Begleitdaten, die Code-Obermenge (`backend`, `plugins`, `denker`, `forensics`, `config`), alle JSON-fähigen `music_model_flags`, die geräte- und stufensteuernden Umgebungsvariablen (laufbezogene wie `AURIK_LOG_FILE` nicht), Paketstände, Python und Architektur (`aurik.phase0_render_binding/1`). Schlüssel `aurik.phase0_source_context/3`, Dateien `source-v3_*`, Bindung zusätzlich in der NPZ geprüft; Treffer melden `bound_cache`. Fehlt `models/apollo/apollo_core.onnx` lokal (möglicher Manifest-Download) oder ist die Bindung nicht ermittelbar, wird der Cache weder gelesen noch geschrieben (`bypassed_unbound`, Warnung bzw. Info). Erstmessung je Prozess ≈ 2 s (≈ 740 MB Modelle aus dem Seitencache), danach ≈ 50 ms. Grenzen: Gerät/Provider nur über die Umgebung gebunden, Cachedateien unsigniert, alte `source-v2_*` bleiben ungelesen liegen.
 
 ## 10.15.3 (2026-12-14)
 

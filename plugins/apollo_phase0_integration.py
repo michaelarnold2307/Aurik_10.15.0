@@ -14,9 +14,16 @@ Vermeidet wiederholte ML-Inferenz bei Batch-Imports und Re-Imports.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import os
+import platform
+import threading
 import time
-from collections.abc import Callable
+import types
+from collections.abc import Callable, Sequence
+from importlib import metadata as _importlib_metadata
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -828,6 +835,216 @@ class EARVAEPhase0Stage:
             return audio, False
 
 
+# ── §v10.303.18 Render-Bindung des Phase-0-Caches ────────────────────────
+# Ein Cachetreffer darf nur zurückkommen, wenn Modelle, Code, Flags,
+# Laufzeitumgebung und Paketstände dem Lauf entsprechen, der ihn erzeugt hat
+# (§G5 (copilot-instructions.md): gleicher Input + gleiche Version ⇒ gleicher Output).
+_PHASE0_BINDING_SCHEMA = "aurik.phase0_render_binding/1"
+_PHASE0_ROOT = Path(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
+# Obermenge statt AST-Hülle: dynamische Importe der Stufen bleiben gebunden.
+_PHASE0_CODE_ROOTS = ("backend", "plugins", "denker", "forensics", "config")
+_PHASE0_CODE_SUFFIXES = frozenset({".py", ".json", ".toml", ".yaml", ".yml"})
+_PHASE0_SKIP_DIRS = frozenset({"__pycache__", "logs"})
+# Superset aller Dateien, die EAR_VAE, Apollo (Guard + PLM) und DeepFilterNet
+# (Musik-Finetune und Legacy, je nach use_df_musik) laden können.
+_PHASE0_MODEL_FILES = (
+    "models/ear_vae/encoder.onnx",
+    "models/ear_vae/decoder.onnx",
+    "models/apollo/apollo_core.onnx",
+    "models/apollo/apollo_model.pt",
+    "models/deepfilternet_v3_ii/enc.onnx",
+    "models/deepfilternet_v3_ii/dec.onnx",
+    "models/deepfilternet_v3_ii/erb_dec.onnx",
+    "models/deepfilternet_v3_ii/finetuned/enc.onnx",
+    "models/deepfilternet_v3_ii/finetuned/dec.onnx",
+    "models/deepfilternet_v3_ii/finetuned/erb_dec.onnx",
+)
+# Fehlt der Apollo-Core lokal, kann das PLM-Plugin ein Manifest-Download
+# außerhalb von models/ laden — dieser Lauf ist nicht bindbar.
+_PHASE0_LOCAL_REQUIRED = "models/apollo/apollo_core.onnx"
+# Nur Variablen, die Stufen-Code oder Gerätewahl steuern; laufbezogene
+# Variablen (AURIK_LOG_FILE, AURIK_OUTPUT_DIR, …) dürfen den Cache nicht leeren.
+_PHASE0_ENV_KEYS = (
+    "AURIK_APOLLO_MODEL",
+    "AURIK_APOLLO_HALLUCINATION_THRESHOLD",
+    "AURIK_FORCE_CPU",
+    "AURIK_MODEL_DOWNLOAD",
+    "CUDA_VISIBLE_DEVICES",
+    "HIP_VISIBLE_DEVICES",
+    "ROCR_VISIBLE_DEVICES",
+    "HSA_OVERRIDE_GFX_VERSION",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+)
+_PHASE0_PACKAGES = (
+    "numpy",
+    "scipy",
+    "onnx",
+    "onnxruntime",
+    "onnxruntime-gpu",
+    "onnxruntime-rocm",
+    "torch",
+    "torchaudio",
+)
+_PHASE0_ONNX_MARKER = b"location"
+_phase0_digest_memo: dict[str, tuple[tuple[int, ...], str, bool]] = {}
+_phase0_digest_lock = threading.Lock()
+
+
+def _phase0_stamp(path: Path) -> tuple[int, ...]:
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _phase0_file_digest(path: Path) -> tuple[str, bool]:
+    """SHA-256 + ONNX-Begleitdatei-Hinweis; prozessweit per Datei-Stempel gemerkt."""
+    stamp = _phase0_stamp(path)
+    key = str(path)
+    with _phase0_digest_lock:
+        memo = _phase0_digest_memo.get(key)
+    if memo is not None and memo[0] == stamp:
+        return memo[1], memo[2]
+    digest = hashlib.sha256()
+    scan_marker = path.suffix.lower() == ".onnx"
+    marker = False
+    tail = b""
+    with path.open("rb") as stream:
+        while chunk := stream.read(1 << 20):
+            digest.update(chunk)
+            if scan_marker and not marker:
+                marker = _PHASE0_ONNX_MARKER in tail + chunk
+                tail = chunk[-(len(_PHASE0_ONNX_MARKER) - 1) :]
+    if _phase0_stamp(path) != stamp:
+        raise ValueError(f"Datei während der Fingerabdruckmessung verändert: {path}")
+    result = digest.hexdigest()
+    with _phase0_digest_lock:
+        _phase0_digest_memo[key] = (stamp, result, marker)
+    return result, marker
+
+
+def _phase0_onnx_external_files(path: Path) -> list[Path]:
+    import onnx
+    from onnx.external_data_helper import _get_all_tensors
+
+    model = onnx.load(str(path), load_external_data=False)
+    files: set[Path] = set()
+    for tensor in _get_all_tensors(model):
+        for entry in tensor.external_data:
+            if entry.key == "location":
+                relative = Path(entry.value)
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise ValueError(f"ONNX-Begleitdatei außerhalb des Modellpakets: {entry.value}")
+                files.add(path.parent / relative)
+    return sorted(files)
+
+
+def _phase0_model_entry(path: Path) -> Any:
+    if not path.is_file():
+        return "absent"
+    sha, marker = _phase0_file_digest(path)
+    entry: dict[str, Any] = {"sha256": sha}
+    if marker:
+        entry["external"] = {
+            external.name: _phase0_file_digest(external)[0] for external in _phase0_onnx_external_files(path)
+        }
+    return entry
+
+
+def _phase0_code_digest(root: Path) -> dict[str, Any]:
+    lines: list[str] = []
+    for top in _PHASE0_CODE_ROOTS:
+        base = root / top
+        if not base.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = sorted(d for d in dirnames if d not in _PHASE0_SKIP_DIRS and not d.startswith("."))
+            for name in sorted(filenames):
+                path = Path(dirpath) / name
+                if path.suffix in _PHASE0_CODE_SUFFIXES and path.is_file():
+                    lines.append(f"{path.relative_to(root).as_posix()}\0{_phase0_file_digest(path)[0]}\n")
+    if not lines:
+        raise ValueError(f"Kein Phase-0-Code unter {root} gefunden")
+    return {"files": len(lines), "sha256": hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()}
+
+
+def _phase0_flag_snapshot() -> dict[str, Any]:
+    from backend.core import music_model_flags as flags
+
+    snapshot: dict[str, Any] = {}
+    for name, value in sorted(vars(flags).items()):
+        if name.startswith("_") or callable(value) or isinstance(value, types.ModuleType):
+            continue
+        try:
+            json.dumps(value, sort_keys=True, allow_nan=False)
+        except (TypeError, ValueError):
+            continue  # Pfad-Tabellen: Modellinhalt ist separat gebunden.
+        snapshot[name] = value
+    return snapshot
+
+
+def _phase0_package_versions() -> dict[str, str | None]:
+    versions: dict[str, str | None] = {}
+    for name in _PHASE0_PACKAGES:
+        try:
+            versions[name] = _importlib_metadata.version(name)
+        except _importlib_metadata.PackageNotFoundError:
+            versions[name] = None
+    return versions
+
+
+def _phase0_model_key(path: Path, root: Path) -> str:
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:  # no-log: Modell außerhalb der Repo-Wurzel — absoluter Pfad ist der Schlüssel
+        return path.as_posix()
+
+
+def phase0_render_binding(extra_model_paths: Sequence[str] = ()) -> dict[str, Any] | None:
+    """Fingerabdruck von Modellen, Code, Flags, Umgebung und Paketen der Phase 0.
+
+    ``None`` bedeutet: nicht bindbar — der Cache wird für diesen Lauf weder
+    gelesen noch geschrieben. Gerät/Provider ist nur über die Umgebung
+    gebunden (keine GPU-Probe im Trefferpfad); GPU-Kerne sind paritätsgeprüft,
+    aber nicht bit-identisch zur CPU (§III.9 (copilot-instructions.md)).
+    """
+    root = _PHASE0_ROOT
+    try:
+        models: dict[str, Any] = {rel: _phase0_model_entry(root / rel) for rel in _PHASE0_MODEL_FILES}
+        if models[_PHASE0_LOCAL_REQUIRED] == "absent":
+            logger.info(
+                "Verarbeitungsschritt-0: %s fehlt lokal — Render-Bindung unmöglich, Zwischenspeicher umgangen",
+                _PHASE0_LOCAL_REQUIRED,
+            )
+            return None
+        for extra in extra_model_paths:
+            if not extra:
+                continue
+            model_path = Path(os.path.normpath(os.path.abspath(extra)))
+            for candidate in (model_path, model_path.parent / "apollo_core.onnx"):
+                key = _phase0_model_key(candidate, root)
+                if key not in models:
+                    models[key] = _phase0_model_entry(candidate)
+        payload = {
+            "schema": _PHASE0_BINDING_SCHEMA,
+            "models": models,
+            "code": _phase0_code_digest(root),
+            "flags": _phase0_flag_snapshot(),
+            "env": {key: os.environ.get(key) for key in _PHASE0_ENV_KEYS},
+            "packages": _phase0_package_versions(),
+            "python": platform.python_version(),
+            "machine": platform.machine(),
+        }
+        encoded = json.dumps(payload, sort_keys=True, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    except Exception as exc:
+        logger.warning(
+            "Verarbeitungsschritt-0: Render-Bindung nicht ermittelbar — Zwischenspeicher umgangen: %s",
+            exc,
+        )
+        return None
+    return {"schema": _PHASE0_BINDING_SCHEMA, "digest": hashlib.sha256(encoded).hexdigest(), "payload": payload}
+
+
 class ChainedPhase0Preprocessor:
     """Verketteter Phase-0 Pre-Processor mit korrekter Reihenfolge.
 
@@ -888,23 +1105,27 @@ class ChainedPhase0Preprocessor:
 
         from backend.core.version import AURIK_VERSION
 
+        _binding = phase0_render_binding((str(getattr(self._apollo, "_model_path", "") or ""),))
+        _binding_ref = None if _binding is None else {"schema": _binding["schema"], "digest": _binding["digest"]}
         _source_context = {
-            "schema": "aurik.phase0_source_context/2",
+            "schema": "aurik.phase0_source_context/3",
             "version": AURIK_VERSION,
             "sample_rate": sr,
             "shape": list(_current.shape),
             "material": _mat,
             "transfer_chain": transfer_chain or [],
+            "render_binding": None if _binding is None else _binding["digest"],
         }
         _source_hash = hashlib.sha256(_json.dumps(_source_context, sort_keys=True, allow_nan=False).encode("utf-8"))
         _source_hash.update(memoryview(np.ascontiguousarray(_current)).cast("B"))
         _cache_key = _source_hash.hexdigest()
-        _cache_file = _os.path.join(self._cache_dir, f"source-v2_{_cache_key}.npz")
-        if _os.path.exists(_cache_file):
+        _cache_file = _os.path.join(self._cache_dir, f"source-v3_{_cache_key}.npz")
+        if _binding is not None and _os.path.exists(_cache_file):
             try:
                 with np.load(_cache_file, allow_pickle=False) as _cached:
                     _cached_audio = _cached["audio"]
                     _cached_stages_str = str(_cached["stage_info"][0])
+                    _cached_binding = str(_cached["render_binding"][0])
                 _cached_stages = [
                     {"stage": s.strip(), "applied": True} for s in _cached_stages_str.split(",") if s.strip()
                 ]
@@ -912,8 +1133,9 @@ class ChainedPhase0Preprocessor:
                     _cached_audio.shape != _current.shape
                     or not np.all(np.isfinite(_cached_audio))
                     or not _cached_stages
+                    or _cached_binding != _binding["digest"]
                 ):
-                    raise ValueError("Phase-0-Cache verletzt Form-, Endlichkeits- oder Stufenvertrag")
+                    raise ValueError("Phase-0-Cache verletzt Form-, Endlichkeits-, Stufen- oder Bindungsvertrag")
                 else:
                     logger.info("§v10.303.18 Verarbeitungsschritt-0 Zwischenspeicher HIT: %s", _cache_key[:16])
                     _cached_audio = _cached_audio.astype(np.float32)
@@ -928,7 +1150,8 @@ class ChainedPhase0Preprocessor:
                             "chain": "ear_vae→apollo→deepfilternet",
                             "cached": True,
                             "hearing_scope": "cached_output_only",
-                            "model_render_binding": "unverified_cache",
+                            "model_render_binding": "bound_cache",
+                            "render_binding": _binding_ref,
                         },
                     )
             except (OSError, ValueError, KeyError, EOFError, BadZipFile):
@@ -1034,8 +1257,8 @@ class ChainedPhase0Preprocessor:
         # §v10.306: DeepFilterNet sofort entladen — 34 MB RAM freigeben
         self._deepfilter.unload()
 
-        # ── §v10.303.18 Cache speichern ──
-        if _any_applied:
+        # ── §v10.303.18 Cache speichern (nur render-gebunden) ──
+        if _any_applied and _binding is not None:
             try:
                 _stage_info = ",".join(sorted({s["stage"] for s in _meta_stages if s.get("applied")}))
                 with _tempfile.TemporaryDirectory(prefix=".phase0-", dir=self._cache_dir) as _temporary:
@@ -1044,6 +1267,7 @@ class ChainedPhase0Preprocessor:
                         _pending,
                         audio=_current.astype(np.float32),
                         stage_info=np.array([_stage_info]),
+                        render_binding=np.array([_binding["digest"]]),
                     )
                     _os.replace(_pending, _cache_file)
                 logger.debug("§v10.303.18 Verarbeitungsschritt-0 Zwischenspeicher gespeichert: %s", _cache_key[:16])
@@ -1060,6 +1284,8 @@ class ChainedPhase0Preprocessor:
                 "stages": _meta_stages,
                 "chain": "ear_vae→apollo→deepfilternet",
                 "hearing_scope": "executed_stage_outputs" if stage_observer is not None else "not_observed",
+                "render_binding": _binding_ref,
+                "cache": "bound" if _binding is not None else "bypassed_unbound",
             },
         )
 

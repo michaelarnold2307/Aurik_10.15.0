@@ -1,6 +1,6 @@
 # 🎵 Aurik 10 — Intelligentes Musik-Restaurierungs- und Rekonstruktionssystem
 
-**Version:** 10.15.3 | **Stand:** 2026-12-14 — Hörbeleg-Vertrag: Hörsitzung führt render-gebunden mit Gegenprobe bis zur Buchung
+**Version:** 10.15.4 | **Stand:** 2026-12-14 — Phase-0-Cache render-gebunden: Treffer nur bei identischen Stufenmodellen, Code, Flags und Laufzeitumgebung
 
 > Normativer Ist-Stand: `.github/specs/`, `.github/copilot-instructions.md`, `CHANGELOG.md`, `denker/README.md`.
 

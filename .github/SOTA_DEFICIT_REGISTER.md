@@ -520,8 +520,11 @@ Atem-Rauschkandidaten sind pegel-/layoutstabil, aber report-only.
 In-place-Referenzschutz, Parallelkandidaten/-merge, Phase 0, Stems und
 äußere Denker-/Retry-/Auswahlpfade sind instrumentiert und gezielt getestet.
 Der finale Denkerbericht kennzeichnet den tatsächlich gewählten Ausgang.
-Der Phase-0-Cache bindet nun den ganzen Eingang und Quellkontext, aber
-noch nicht Modelle, kompletten Code und sämtliche Flags (`unverified_cache`).
+Der Phase-0-Cache bindet den ganzen Eingang und Quellkontext und seit
+10.15.4 auch Stufenmodelle (inkl. ONNX-Begleitdaten), Code-Obermenge,
+Flags, Geräte-Umgebung und Paketstände (`bound_cache`); ohne lokalen
+Apollo-Kern wird er umgangen. Gerät/Provider ist nur über die Umgebung
+gebunden, Cachedateien sind unsigniert.
 322 Regressionen bestanden; der zuvor bei 180 s abgebrochene Render-E2E
 bestand separat mit Heavy-Opt-in in 126,71 s.
 Keine vollständige reale Pfadabnahme, Gesamtketten-Schadensfreiheit,
