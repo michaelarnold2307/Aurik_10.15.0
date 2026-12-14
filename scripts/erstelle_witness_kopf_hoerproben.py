@@ -270,12 +270,16 @@ def main(argv: list[str] | None = None) -> int:
         ziel.mkdir(parents=True, exist_ok=True)
         zeilen = []
         # Ein Paar je (Titel, Rezept)-Kombination: echter Musik-Kontext.
-        gesehen: set[tuple[str, str]] = set()
+        # Befund 2026-12-14: tape_head_level_dip hat nur 4 Kombinationen im
+        # Manifest — n=4 < 6 wäre nie entscheidbar. Zweit-Paar je Kombination
+        # erlaubt (andere Region = anderer Dip und anderer Kontext; Offsets
+        # werden im Manifest belegt).
+        gesehen: dict[tuple[str, str], int] = {}
         for e in kandidaten:
             if len(zeilen) >= args.paare:
                 break
             schluessel = (str(e["titel"]), str(e["rezept"]))
-            if schluessel in gesehen:
+            if gesehen.get(schluessel, 0) >= 2:
                 continue
             voll_pfad = VOLL_SONG_BASE / f"{e['titel']} ({e['rezept']}).wav"
             if not voll_pfad.is_file():
@@ -306,29 +310,75 @@ def main(argv: list[str] | None = None) -> int:
                 if _re - _rs < 1:
                     continue
                 _reg_len = _re - _rs
+                von = _rs - s0
+                _defekt_quelle = "voll_song"
                 region = x[_rs:_re]
                 if len(region) < SR:
                     region = np.pad(region, (0, SR - len(region)))
                 region = np.asarray(region[:SR], dtype=np.float32)
                 repariert = f(region, SR)
                 if repariert is None:
-                    # Trigger ohne Gewinn/Never-worsen ⇒ nur WIRKSAME Paare.
-                    continue
+                    # Datenbefund 2026-12-14 (docs/reports/current/
+                    # 2026-12-14_tape_head_hoerproben_datenbefund.md): die
+                    # Voll-Songs tragen die Klassen-Defekte an den Manifest-
+                    # Offsets nicht (Detektor P≈0; Korrelation Region-Datei vs.
+                    # Song-Ausschnitt 0,03). Splice-Verfahren: die Region-DATEI
+                    # ist der Detektor-validierte Original-Defekt (P≈1) — sie
+                    # wird in den Musikkontext eingesetzt (A) und dann durch den
+                    # Witness repariert (B). §V6 (copilot-instructions.md):
+                    # Übergang mit warning + Begründung.
+                    _rd_pfad = Path(e["schaden"])
+                    if not _rd_pfad.is_file():
+                        continue
+                    try:
+                        _rd = _lade_quelle(_rd_pfad)
+                    except Exception as _rd_exc:
+                        logger.warning(
+                            "Region-Datei %s nicht ladbar (%s) — Kandidat übersprungen",
+                            _rd_pfad,
+                            _rd_exc,
+                        )
+                        continue
+                    _rd = np.asarray(_rd, dtype=np.float32).reshape(-1)
+                    if len(_rd) != _reg_len:
+                        _rd = _rd[:_reg_len] if len(_rd) > _reg_len else np.pad(_rd, (0, _reg_len - len(_rd)))
+                    logger.warning(
+                        "Voll-Song-Region %d..%d ohne Detektor-Trigger — Splice der "
+                        "Region-Datei %s in den Kontext (Datenbefund 2026-12-14).",
+                        _rs,
+                        _re,
+                        _rd_pfad.name,
+                    )
+                    fenster = _splice(fenster, _rd, von, int(CROSSFADE_S * SR))
+                    region = _rd
+                    if len(region) < SR:
+                        region = np.pad(region, (0, SR - len(region)))
+                    region = np.asarray(region[:SR], dtype=np.float32)
+                    _defekt_quelle = "region_datei_splice"
+                    repariert = f(region, SR)
+                    if repariert is None:
+                        # Trigger ohne Gewinn/Never-worsen ⇒ nur WIRKSAME Paare.
+                        continue
                 repariert = np.asarray(repariert, dtype=np.float32).reshape(-1)[:SR]
                 # Qualitäts-Filter (Befund 2026-12-13, tape_head-Validierung):
                 # nur der REGIONEN-Anteil zählt — Pad-Änderungen am 1-s-Polster
-                # erzeugen sonst A=B-Duds. Zusätzlich Lokalitäts-Guard: die
-                # Reparatur darf den Regionen-Anteil ändern, aber nicht das ganze
-                # Fenster umschreiben (Voll-Umschreibung = kein chirurgischer Eingriff).
+                # erzeugen sonst A=B-Duds (max|delta| auf der Region bleibt
+                # Pflicht). Lokalitäts-Guard: eine Reparatur, die den größten
+                # Teil einer LANGEN Region umschreibt, ist kein chirurgischer
+                # Eingriff; kurze Regionen (≤ 0,5 s, z. B. ein tape_head-
+                # Level-Dip) dürfen per Konstruktion vollständig repariert
+                # werden — Lokalität im 5-s-Kontext garantiert die
+                # Splice-Architektur (nur _reg_len Samples ändern sich; Befund
+                # 2026-12-14: anteil 0,995 auf einer 0,25-s-Dip-Region war ein
+                # korrekter Reparatur-Fall und wurde fälschlich verworfen).
                 _delta = np.abs(repariert[:_reg_len] - region[:_reg_len])
                 if float(_delta.max()) < 1e-4:
                     continue
                 _anteil = float(np.mean(_delta > 1e-4))
-                if _anteil > 0.9:
+                if _anteil > 0.9 and _reg_len > SR // 2:
                     continue
                 # Splice: nur der Regionen-Anteil (ohne Trainings-Pad) ersetzt das
                 # Regionen-Fenster im Kontext (10-ms-Crossfade).
-                von = _rs - s0
                 b = _splice(fenster, repariert[:_reg_len], von, int(CROSSFADE_S * SR))
             else:
                 # Fallback (2026-12-07, D-K3-151): Manifest-Offsets liegen
@@ -391,6 +441,7 @@ def main(argv: list[str] | None = None) -> int:
                 if fund is None:
                     continue
                 fenster, von, repariert = fund
+                _defekt_quelle = "trigger_suche"
                 b = _splice(fenster, repariert, von, int(CROSSFADE_S * SR))
             # Gemeinsames Lautheits-Normalisieren BEIDER Seiten (Befund 28.11.):
             # A (Schaden-Fenster) ist teils vollgesättigt (rms ≈ 0,97, Peak 1,0)
@@ -415,9 +466,12 @@ def main(argv: list[str] | None = None) -> int:
                     "a": str(a_pfad.relative_to(_ROOT)),
                     "b": str(b_pfad.relative_to(_ROOT)),
                     "titel": e["titel"],
+                    "defekt_quelle": _defekt_quelle,
+                    "start": e["start"],
+                    "end": e["end"],
                 }
             )
-            gesehen.add(schluessel)
+            gesehen[schluessel] = gesehen.get(schluessel, 0) + 1
         (ziel / "manifest.jsonl").write_text(
             "\n".join(json.dumps(z, ensure_ascii=False) for z in zeilen) + "\n", encoding="utf-8"
         )
