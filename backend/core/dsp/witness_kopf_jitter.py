@@ -206,6 +206,17 @@ def witness_kopf_jitter_artifacts(
 
         kandidat = maske * kopf_signal + (1.0 - maske) * x
 
+        # Energie-Plausibilitäts-Guard (Befund 2026-12-14, Kanal-Probe):
+        # kein Aussetzer — > 6 dB Energie-Loch im Nicht-Pad-Anteil ⇒ Eingang bleibt.
+        from backend.core.dsp.witness_detektor import energie_plausibel  # pylint: disable=import-outside-toplevel
+
+        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in]):
+            logger.info(
+                "Witness-Kopf jitter_artifacts: Energie-Plausibilität verletzt "
+                "(Regions-Energie um > 6 dB gesenkt) — Eingang bleibt."
+            )
+            return None
+
         # Never-worsen-Guard: nur bei striktem Witness-Gewinn übernehmen.
         p_in = float(np.mean(p_werte)) if p_werte else 0.0
         p_out = 0.0
