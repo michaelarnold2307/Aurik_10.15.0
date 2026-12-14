@@ -226,3 +226,9 @@ study_stimuli/
 # (Pre-Commit wuerde den fortlaufend wachsenden Beleg sonst als Hook-Modifikation sehen).
 # Finale Beleger werden mit `git add -f` eingecheckt.
 docs/reports/current/*_sweep.jsonl
+
+# UTMOSv2-Finetune (Kette 5): nur die gepatchte Trainings-Einstiegsdatei ist
+# Repo-Artefakt (wandb-optional); der Rest bleibt lokaler GPU-Box-Bestand.
+!/models/utmosv2/
+/models/utmosv2/*
+!/models/utmosv2/train.py

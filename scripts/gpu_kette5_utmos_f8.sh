@@ -27,13 +27,15 @@ fi
 
 # ── R1: UTMOSv2-Musik-MOS-Finetune (F8, D-K4-4) ─────────────────────────────
 # Offizieller Feintuning-Modus (models/utmosv2/docs/training.md):
-#   train.py --config spec_only --data_config <dc> --weight <basis>.pth
-# Basis = deploytes fold0_s42_best_model.pth; Daten = Musik-Ratings (4 Quellen).
+#   train.py --config fusion_stage3_wo_somos --data_config <dc> --weight <basis>.pth
+# Basis = deploytes fold0_s42_best_model.pth (STRONG-Variante 6686, Produktions-
+# Konfig fusion_stage3_wo_somos lt. plugins/utmos_plugin.py — spec_only wäre ein
+# 5124-fc-Mismatch, Befund 2026-12-14); Daten = Musik-Ratings (4 Quellen).
 R --name sota_utmos_f8 \
   --ckpt-dir models/utmosv2 \
   --phase sota_utmos_f8 \
-  --cmd "env PYTHONPATH=. $PY -B models/utmosv2/train.py --config spec_only --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42" \
-  --resume-cmd "env PYTHONPATH=. $PY -B models/utmosv2/train.py --config spec_only --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42" \
+  --cmd "env PYTHONPATH=. $PY -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42" \
+  --resume-cmd "env PYTHONPATH=. $PY -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42" \
   --timeout-s 18000
 
 echo "KETTE5-ENDE"
