@@ -449,12 +449,14 @@ def main(argv: list[str] | None = None) -> int:
             # (Hörordnung §7 (hoerordnung.instructions.md)). Beide Seiten auf
             # Ziel-RMS 0,15 (Peak-Deckel 0,95) — der Charakter-Unterschied
             # (Defekt vs. repariert) bleibt vollständig hörbar.
-            for _arr in (fenster, b):
-                _r = float(np.sqrt(np.mean(_arr.astype(np.float64) ** 2) + 1e-12))
-                _pk = float(np.max(np.abs(_arr))) + 1e-12
-                if _r > 1e-9:
-                    _g = min(0.15 / _r, 0.95 / _pk)
-                    _arr *= float(_g)
+            # Befund 2026-12-14 (groove_echo-Analyse): je-Seite-Gains erzeugen
+            # einen Gain-Versatz (0,94…1,02) — EIN gemeinsamer Gain, vom Bestand
+            # abgeleitet, hält beide Seiten exakt vergleichbar.
+            _r_a = float(np.sqrt(np.mean(fenster.astype(np.float64) ** 2)) + 1e-12)
+            _pk_a = float(np.max(np.abs(fenster))) + 1e-12
+            _g = min(0.15 / _r_a, 0.95 / _pk_a) if _r_a > 1e-9 else 1.0
+            fenster *= float(_g)
+            b *= float(_g)
             n = len(zeilen) + 1
             a_pfad = ziel / f"probe{n:02d}_a.wav"
             b_pfad = ziel / f"probe{n:02d}_b.wav"

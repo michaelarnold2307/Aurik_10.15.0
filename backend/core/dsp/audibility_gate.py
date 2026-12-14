@@ -378,3 +378,33 @@ def _defect_audibility_zwicker(
         "threshold_db": round(threshold_db, 2),
         "skippable": not audible,
     }
+
+
+def reparatur_energie_plausibel(
+    eingang: np.ndarray,
+    ausgang: np.ndarray,
+    start: int,
+    end: int,
+    faktor: float = 0.5,
+) -> bool:
+    """Energie-Plausibilitäts-Guard für Region-Reparaturen (Befund 2026-12-14).
+
+    Hörsitzung 5bdf8dd63b67 + Kanal-Probe: 13 von 17 Witness-Köpfen senkten die
+    Regions-Energie auf 0,5–14 % (−17…−46 dB) — hörbare Musik-Dropouts. Eine
+    Reparatur, die die Energie der Reparatur-Region um mehr als 6 dB senkt
+    (Faktor < 0,5), ist kein chirurgischer Eingriff, sondern ein Aussetzer —
+    ``False`` (Vorbelegung, Hörpanel offen; Muster D-K3-160 Pegel-Plausibilität).
+
+    Kanonischer Ort für ALLE Region-Reparaturen (Witness-Köpfe nutzen die
+    maskenbasierte Variante in ``witness_detektor``; die Pipeline-Verdrahtung
+    im chirurgischen Reparatur-Loop folgt separat — D-K3-184-Vorbereitung).
+    """
+    e = np.asarray(eingang, dtype=np.float64)
+    a = np.asarray(ausgang, dtype=np.float64)
+    if a.shape != e.shape or start < 0 or end <= start or end > len(e):
+        return True
+    seg_e = e[start:end]
+    seg_a = a[start:end]
+    rms_e = float(np.sqrt(np.mean(seg_e**2)) + 1e-12)
+    rms_a = float(np.sqrt(np.mean(seg_a**2)) + 1e-12)
+    return bool(rms_a >= faktor * rms_e)

@@ -7,11 +7,13 @@
 #   deterministisch, Seed 42) — gebaut mit erstelle_utmos_musik_finetune_set.py.
 #  KEIN Flag-Flip (§5): use_utmos_music bleibt AUS; der Job schreibt nur Artefakte/Manifeste.
 #  Host-Schutz: nice 15, Thread-Caps; GPU-Venv $PY (System-python ist CPU-only).
-#  OFFENER BLOCKER (2026-12-14): fc-Mismatch 6686 (Checkpoint) vs 6668 (train.py-Modell) —
-#  der Trainingspfad baut den SSL-Encoder ohne den lokalen hidden_size-Patch aus
-#  plugins/utmos_plugin.py (_local_aware_ssl_shape, liest models/wav2vec2-base/config.json).
-#  Vor dem nächsten Lauf: denselben Patch in den Trainingspfad übernehmen (oder
-#  cfg.model.ssl.name auf den lokalen Pfad + Shape-Patch in models/utmosv2/train.py).
+#  OFFENER BLOCKER (2026-12-14, präzisiert): fc-Mismatch 6686 (Checkpoint) vs 6668
+#  (train.py-Modell) — der train-phase-Bauweg von SSLMultiSpecExtModelV2 lädt
+#  ssl_spec-Unter-Checkpoints (outputs/ssl_only_stage2_wo_somos/…) und weicht vom
+#  Produktions-Inference-Bauweg ab (Plugin-Bauweg = 6686 ✓, verifiziert).
+#  Fix: eigener Finetune-Wrapper, der das Modell wie das Plugin baut
+#  (configure_defaults + weight=None + manuelles state_dict-Laden) und dann
+#  utmosv2.runner.run_train aufruft — NICHT upstream train.py.
 #
 # Start: nohup bash scripts/gpu_kette5_utmos_f8.sh > /tmp/k5.log 2>&1 &
 set -u

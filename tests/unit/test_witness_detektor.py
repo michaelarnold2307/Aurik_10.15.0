@@ -445,3 +445,21 @@ def test_energie_plausibel_verwirft_energie_loch():
     leicht[400:600] *= 0.7  # −3 dB
     assert energie_plausibel(x, leicht, maske) is True
     assert energie_plausibel(x, x, np.zeros(1000, dtype=np.float32)) is True  # keine Maske
+
+
+def test_reparatur_energie_plausibel_kanonisch():
+    """Kanonischer Energie-Guard (audibility_gate): >6-dB-Loch ⇒ False; sonst True."""
+    from backend.core.dsp.audibility_gate import reparatur_energie_plausibel
+
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal(8000).astype(np.float32)
+    assert reparatur_energie_plausibel(x, x, 1000, 2000)
+    y = x.copy()
+    y[1000:2000] *= 0.7  # −3 dB
+    assert reparatur_energie_plausibel(x, y, 1000, 2000)
+    z = x.copy()
+    z[1000:2000] *= 0.063  # −24 dB
+    assert not reparatur_energie_plausibel(x, z, 1000, 2000)
+    # ungültige Grenzen: True (fail-open, kein Crash)
+    assert reparatur_energie_plausibel(x, z, 9000, 9500)
+    assert reparatur_energie_plausibel(x, z, 2000, 1000)

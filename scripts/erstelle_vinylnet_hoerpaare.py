@@ -144,8 +144,11 @@ def main(argv: list[str] | None = None) -> int:
         segment = _fenster_schlimmstes(audio, fenster, 0.4, sr // 2)
         basis = _produktionspfad_lauf(segment, sr, retrain=False)
         retrain_out = _produktionspfad_lauf(segment, sr, retrain=True)
-        basis = _pegel_gematcht(segment, basis)
-        retrain_out = _pegel_gematcht(segment, retrain_out)
+        # Gemeinsamer Gain (Befund 2026-12-14): je-Seite-Matching erzeugt einen
+        # Gain-Versatz — EIN Faktor, vom Bestand abgeleitet, für beide Seiten.
+        _g_v = _p25(segment) / max(_p25(basis), 1e-9)
+        basis = basis * _g_v
+        retrain_out = retrain_out * _g_v
         if np.array_equal(basis, retrain_out):
             # Flag ohne Wirkung auf diesem Fenster ⇒ kein hörbarer Unterschied zu prüfen.
             continue
