@@ -106,6 +106,7 @@ class Paar:
     titel: str
     bestand: Path
     kandidat: Path
+    render_beleg: Path | None = None
 
 
 @dataclass
@@ -162,7 +163,14 @@ def _lade_manifest_sets(proben: Path) -> list[Block]:
     bloecke = []
     for set_name, s in (daten.get("sets") or {}).items():
         paare = [
-            Paar(set_name, f"{set_name}__{i}", str(p.get("stamm", i)), _pfad(p["a"], proben), _pfad(p["b"], proben))
+            Paar(
+                set_name,
+                f"{set_name}__{i}",
+                str(p.get("stamm", i)),
+                _pfad(p["a"], proben),
+                _pfad(p["b"], proben),
+                _pfad(p["render_beleg"], proben) if p.get("render_beleg") else None,
+            )
             for i, p in enumerate(s.get("proben") or [], start=1)
         ]
         bloecke.append(Block(set_name, str(s.get("entscheidung", set_name)), None, paare))
@@ -403,7 +411,8 @@ def anker_tiefpass(x: np.ndarray, sr: int, cutoff_hz: float = ANKER_CUTOFF_HZ) -
     if cutoff_hz >= sr / 2.0:
         raise ValueError(f"Abtastrate {sr} Hz zu niedrig für einen {cutoff_hz:.0f}-Hz-Anker")
     sos = signal.butter(8, cutoff_hz / (sr / 2.0), btype="low", output="sos")
-    return np.asarray(signal.sosfilt(sos, x, axis=0), dtype=np.float32)
+    filtered: np.ndarray = np.asarray(signal.sosfilt(sos, x, axis=0), dtype=np.float32)
+    return filtered
 
 
 def _db_zu_faktor(db: float) -> float:
@@ -428,8 +437,18 @@ def _rel(p: Path) -> str:
 
 
 def _schreibe_wav(pfad: Path, erst: np.ndarray, zweit: np.ndarray, sr: int) -> float:
+    from backend.core.dsp.powr_dither import apply_powr_dither
+
     luecke = np.zeros((int(round(GAP_S * sr)), erst.shape[1]), dtype=np.float32)
-    voll = np.clip(np.concatenate([erst, luecke, zweit], axis=0), -1.0, 1.0)
+    # §V5 (copilot-instructions.md): gleiche Seeds je Arm erhalten identische Kontrollen bitgenau.
+    voll = np.concatenate(
+        [
+            apply_powr_dither(np.clip(erst, -1.0, 1.0), sr, bit_depth=24, seed=SEED),
+            luecke,
+            apply_powr_dither(np.clip(zweit, -1.0, 1.0), sr, bit_depth=24, seed=SEED),
+        ],
+        axis=0,
+    )
     sf.write(str(pfad), voll, sr, subtype="PCM_24")
     return float(voll.shape[0]) / sr
 
@@ -496,6 +515,85 @@ def _runden(dauern: list[float], runde_min: float) -> list[int]:
     return ergebnis
 
 
+def _pcm_sha256(audio: np.ndarray, sr: int) -> str:
+    """Dateinamen und Container-Metadaten machen kein neues musikalisches Paar."""
+    from scripts.beleg_identity import pcm_sha256
+
+    return pcm_sha256(audio, sr)
+
+
+def _plan_sha256(schluessel: dict[str, Any]) -> str:
+    inhalt = {k: v for k, v in schluessel.items() if k not in {"plan_sha256", "sitzung_id"}}
+    return hashlib.sha256(json.dumps(inhalt, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _lade_geprueften_plan(ausgang: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    plan = json.loads((ausgang / "plan.json").read_text(encoding="utf-8"))
+    key = json.loads((ausgang / "versiegelt" / "schluessel.json").read_text(encoding="utf-8"))
+    if not isinstance(plan, dict) or not isinstance(key, dict):
+        raise ValueError("Plan und Schlüssel müssen Objekte sein")
+    digest = _plan_sha256(key)
+    if digest != key.get("plan_sha256") or digest != plan.get("plan_sha256"):
+        raise ValueError("Plan oder Schlüssel verändert (plan_sha256) — Sitzung nicht auswertbar")
+    if (
+        plan.get("schema") != SCHEMA_PLAN
+        or key.get("schema") != SCHEMA_PLAN + "/schluessel"
+        or plan.get("sitzung_id") != digest[:12]
+        or key.get("sitzung_id") != digest[:12]
+        or type(plan.get("simuliert")) is not bool
+        or plan.get("simuliert") != key.get("simuliert")
+    ):
+        raise ValueError("Sitzungskennung, Schema oder Simulationsstatus widersprüchlich")
+    versuche = plan.get("versuche")
+    geheim = key.get("versuche")
+    if not isinstance(versuche, list) or not isinstance(geheim, dict):
+        raise ValueError("Versuchsliste fehlt")
+    ids = [v.get("id") for v in versuche if isinstance(v, dict)]
+    if len(ids) != len(versuche) or len(set(ids)) != len(ids) or set(ids) != set(geheim):
+        raise ValueError("Versuchs-IDs fehlen oder sind doppelt")
+    sha_cache: dict[Path, str] = {}
+    paare: dict[str, set[tuple[str, ...]]] = defaultdict(set)
+    paar_ids: dict[str, set[str]] = defaultdict(set)
+    for v in versuche:
+        e = geheim[v["id"]]
+        datei = f"cache/{v['id']}.wav"
+        erwartet = e.get("sha256_audio")
+        if (
+            not isinstance(erwartet, str)
+            or v.get("datei") != datei
+            or v.get("sha256_audio") != erwartet
+            or e.get("datei") != datei
+            or _sha256(ausgang / datei, sha_cache) != erwartet
+        ):
+            raise ValueError(f"Audio-Bindung fehlt oder Audio verändert: {v['id']}")
+        quellen = ("bestand", "kandidat") if e["art"] == "paar" else ("quelle",)
+        for quelle in quellen:
+            pfad = Path(e[quelle])
+            if not pfad.is_absolute():
+                pfad = ROOT / pfad
+            if _sha256(pfad, sha_cache) != e.get(f"sha256_{quelle}"):
+                raise ValueError(f"Quell-Audio verändert: {v['id']} / {quelle}")
+        if e["art"] == "paar":
+            if "render_evidence" in e:
+                from scripts.beleg_identity import check_hearing_render
+
+                check_hearing_render(e["render_evidence"], _pfad(e["bestand"], ROOT), _pfad(e["kandidat"], ROOT))
+            pcm_b, pcm_k = e.get("pcm_sha256_bestand"), e.get("pcm_sha256_kandidat")
+            if not isinstance(pcm_b, str) or not isinstance(pcm_k, str) or len(pcm_b) != 64 or len(pcm_k) != 64:
+                raise ValueError("PCM-Bindung fehlt — Altplan ist kein nachprüfbarer Hörbeleg")
+            signatur = tuple(sorted((pcm_b, pcm_k)))
+            block = e["block"]
+            if signatur in paare[block] or e["paar_id"] in paar_ids[block]:
+                raise ValueError(f"Audio-Paar doppelt: {block} / {e['paar_id']}")
+            paare[block].add(signatur)
+            paar_ids[block].add(e["paar_id"])
+    if plan.get("kalibrierung") != "cache/kalibrierung.wav" or (
+        _sha256(ausgang / "cache/kalibrierung.wav", sha_cache) != key.get("sha256_kalibrierung")
+    ):
+        raise ValueError("Kalibrierungs-Audio verändert oder nicht gebunden")
+    return plan, key
+
+
 def baue_plan(
     proben: Path,
     ausgang: Path,
@@ -516,11 +614,22 @@ def baue_plan(
     machbarkeit: dict[str, dict[str, Any]] = {}
     for block in quellen:
         gueltig = []
+        gesehen: set[tuple[str, ...]] = set()
+        paar_ids: set[str] = set()
         for paar in block.paare:
             ergebnis, grund = _pruefe_paar(paar)
             if ergebnis is None:
                 ausgeschlossen.append({"block": block.id, "paar": paar.paar_id, "grund": grund})
                 continue
+            b, k, sr = ergebnis
+            signatur = tuple(sorted((_pcm_sha256(b, sr), _pcm_sha256(k, sr))))
+            if signatur in gesehen or paar.paar_id in paar_ids:
+                ausgeschlossen.append(
+                    {"block": block.id, "paar": paar.paar_id, "grund": "Audio-Paar oder Paar-ID doppelt"}
+                )
+                continue
+            gesehen.add(signatur)
+            paar_ids.add(paar.paar_id)
             gueltig.append((paar, *ergebnis))
         n = len(gueltig)
         median_s = float(np.median([min(len(b), len(k)) / sr for _p, b, k, sr in gueltig])) if gueltig else 0.0
@@ -579,6 +688,13 @@ def baue_plan(
         seiten = _balanciert(len(reihenfolge), rng)
         for (paar, b, k, sr), kandidat_zuerst in zip(reihenfolge, seiten):
             g_b, g_k, pegel = pegel_gains(b, k)
+            render_evidence: dict[str, Any] = {}
+            if paar.render_beleg is not None:
+                from scripts.beleg_identity import check_hearing_render
+
+                receipt = json.loads(paar.render_beleg.read_text(encoding="utf-8"))
+                check_hearing_render(receipt, paar.bestand, paar.kandidat)
+                render_evidence["render_evidence"] = receipt
             echte.append(
                 {
                     "art": "paar",
@@ -588,9 +704,12 @@ def baue_plan(
                     "erstes": "kandidat" if kandidat_zuerst else "bestand",
                     "bestand": paar.bestand,
                     "kandidat": paar.kandidat,
+                    "pcm_sha256_bestand": _pcm_sha256(b, sr),
+                    "pcm_sha256_kandidat": _pcm_sha256(k, sr),
                     "gain_bestand_db": round(g_b, 3),
                     "gain_kandidat_db": round(g_k, 3),
                     "pegel": pegel,
+                    **render_evidence,
                     "_b": b if g_b == 0.0 else b * _db_zu_faktor(g_b),
                     "_k": k if g_k == 0.0 else k * _db_zu_faktor(g_k),
                     "_sr": sr,
@@ -620,16 +739,30 @@ def baue_plan(
         else:
             eintrag["quelle"] = _rel(v["quelle"])
             eintrag["sha256_quelle"] = _sha256(v["quelle"], sha_cache)
+        eintrag["datei"] = f"cache/{vid}.wav"
+        eintrag["sha256_audio"] = _sha256(cache / f"{vid}.wav", sha_cache)
         schluessel_eintraege[vid] = eintrag
-        oeffentlich.append({"nr": nr, "id": vid, "datei": f"cache/{vid}.wav", "dauer_s": round(dauer, 2)})
+        oeffentlich.append(
+            {
+                "nr": nr,
+                "id": vid,
+                "datei": eintrag["datei"],
+                "sha256_audio": eintrag["sha256_audio"],
+                "dauer_s": round(dauer, 2),
+            }
+        )
     for eintrag_o, runde in zip(oeffentlich, _runden(dauern, runde_min)):
         eintrag_o["runde"] = runde
         schluessel_eintraege[eintrag_o["id"]]["runde"] = runde
 
+    from backend.core.dsp.powr_dither import apply_powr_dither
+
     kal = next((v for v in versuche if len(_erste_probe(v)) / v["_sr"] >= ANKER_MIN_DAUER_S), versuche[0])
     sf.write(
         str(cache / "kalibrierung.wav"),
-        np.clip(_erste_probe(kal)[: int(8 * kal["_sr"])], -1.0, 1.0),
+        apply_powr_dither(
+            np.clip(_erste_probe(kal)[: int(8 * kal["_sr"])], -1.0, 1.0), kal["_sr"], bit_depth=24, seed=SEED
+        ),
         kal["_sr"],
         subtype="PCM_24",
     )
@@ -638,14 +771,14 @@ def baue_plan(
         "schema": SCHEMA_PLAN + "/schluessel",
         "seed": seed,
         "simuliert": simuliert,
+        "sha256_kalibrierung": _sha256(cache / "kalibrierung.wav", sha_cache),
         "versuche": schluessel_eintraege,
         "bloecke": {b.id: {"name": b.name, "flag": b.flag, "n_paare": len(g)} for b, g in aktiv},
         "machbarkeit": machbarkeit,
         "zurueckgestellt": zurueckgestellt,
         "ausgeschlossen": ausgeschlossen,
     }
-    kanonisch = json.dumps(schluessel, sort_keys=True, ensure_ascii=False)
-    plan_sha = hashlib.sha256(kanonisch.encode("utf-8")).hexdigest()
+    plan_sha = _plan_sha256(schluessel)
     sitzung_id = plan_sha[:12]
     schluessel["plan_sha256"] = plan_sha
     schluessel["sitzung_id"] = sitzung_id
@@ -692,7 +825,8 @@ def _erste_probe(v: dict[str, Any]) -> np.ndarray:
     if v["art"] == "paar":
         probe: np.ndarray[Any, Any] = np.asarray(v["_k"] if v["erstes"] == "kandidat" else v["_b"], dtype=np.float64)
         return probe
-    return np.asarray(v["_erst"], dtype=np.float64)
+    probe = np.asarray(v["_erst"], dtype=np.float64)
+    return probe
 
 
 def _baue_kontrollen(echte: list[dict[str, Any]], rng: np.random.Generator) -> list[dict[str, Any]]:
@@ -804,7 +938,7 @@ def lese_taste() -> str:
     return zeile.strip()[:1] if zeile else "q"
 
 
-def _lade_antworten(pfad: Path) -> dict[str, dict[str, Any]]:
+def _lade_antworten(pfad: Path, *, strikt: bool = False) -> dict[str, dict[str, Any]]:
     """Letzter gültiger Eintrag je Versuch; ein Widerruf entfernt den Versuch."""
     antworten: dict[str, dict[str, Any]] = {}
     if not pfad.is_file():
@@ -814,13 +948,25 @@ def _lade_antworten(pfad: Path) -> dict[str, dict[str, Any]]:
             continue
         try:
             d = json.loads(zeile)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as exc:
+            if strikt:
+                raise ValueError(f"Antwortprotokoll {pfad.name}: defekte Zeile") from exc
             logger.warning("Antwortprotokoll %s: defekte Zeile ignoriert", pfad.name)
             continue
+        if not isinstance(d, dict):
+            raise ValueError(f"Antwortprotokoll {pfad.name}: Eintrag ist kein Objekt")
+        vid = d.get("id")
+        if not isinstance(vid, str) or not vid:
+            if strikt:
+                raise ValueError(f"Antwortprotokoll {pfad.name}: Versuchs-ID fehlt")
+            logger.warning("Antwortprotokoll %s: Eintrag ohne Versuchs-ID ignoriert", pfad.name)
+            continue
         if d.get("widerrufen"):
-            antworten.pop(d.get("id"), None)
-        elif d.get("id") and d.get("antwort") in ("1", "2", "="):
-            antworten[d["id"]] = d
+            antworten.pop(vid, None)
+        elif d.get("antwort") in ("1", "2", "="):
+            antworten[vid] = d
+        elif strikt:
+            raise ValueError(f"Antwortprotokoll {pfad.name}: ungültige Antwort")
     return antworten
 
 
@@ -850,7 +996,7 @@ def hoeren(
 
     if not NAME_RE.match(hoerer):
         raise ValueError("Hörer-Kennung: 1–40 Zeichen aus A–Z, a–z, 0–9, _ und -")
-    plan = json.loads((ausgang / "plan.json").read_text(encoding="utf-8"))
+    plan, _ = _lade_geprueften_plan(ausgang)
     versuche = plan["versuche"]
     spiele_fn = spiele_fn or (lambda p: spiele(p))
     taste_fn = taste_fn or lese_taste
@@ -898,6 +1044,8 @@ def hoeren(
         aktion: str | None = None
         while aktion is None:
             ausgabe(f"Probe {v['nr']}/{len(versuche)} · Runde {v['runde']}/{plan['n_runden']}  ▶")
+            if _sha256(ausgang / v["datei"], {}) != v["sha256_audio"]:
+                raise ValueError(f"Audio während der Sitzung verändert: {v['id']}")
             if not spiele_fn(ausgang / v["datei"]):
                 ausgabe("Abspielen fehlgeschlagen — Sitzung gespeichert, bitte Audioausgabe prüfen und neu starten.")
                 return {
@@ -948,6 +1096,8 @@ def hoeren(
             "schema": SCHEMA_ANTWORT,
             "hoerer": hoerer,
             "sitzung_id": plan["sitzung_id"],
+            "plan_sha256": plan["plan_sha256"],
+            "audio_sha256": v["sha256_audio"],
             "id": v["id"],
             "antwort": aktion,
             "wiederholungen": wiederholungen,
@@ -984,15 +1134,20 @@ def _hoerer_validitaet(
     gleich = sum(1 for vid, _ in ident if vid in antworten and antworten[vid]["antwort"] == "=")
     beantwortet_ident = sum(1 for vid, _ in ident if vid in antworten)
     quote = (richtig / beantwortet_anker) if beantwortet_anker else None
+    fehlend = sorted(set(schluessel["versuche"]) - set(antworten))
     return {
         "anker_richtig": richtig,
         "anker_beantwortet": beantwortet_anker,
         "anker_quote": round(quote, 3) if quote is not None else None,
         "identisch_gleich": gleich,
         "identisch_beantwortet": beantwortet_ident,
-        "gueltig": bool(quote is not None and quote >= min_anker),
+        "vollstaendig": not fehlend,
+        "fehlende_versuche": fehlend,
+        "gueltig": bool(not fehlend and quote is not None and quote >= min_anker),
         "grund": (
-            "keine Anker beantwortet"
+            f"unvollständige Sitzung: {len(fehlend)} Antworten fehlen"
+            if fehlend
+            else "keine Anker beantwortet"
             if quote is None
             else ("" if quote >= min_anker else f"Anker-Trefferquote {quote:.2f} < {min_anker:.2f}")
         ),
@@ -1003,7 +1158,7 @@ def _anker_richtig(eintrag: dict[str, Any], antwort: str) -> bool:
     if antwort == "=":
         return False
     original_zuerst = eintrag["erstes"] == "original"
-    return (antwort == "1") == original_zuerst
+    return bool((antwort == "1") == original_zuerst)
 
 
 def _hoerbeleg_kanal(block_id: str) -> str:
@@ -1018,7 +1173,44 @@ def _hoerbeleg_ergebnis(verdikt: dict[str, Any]) -> dict[str, Any]:
         "bestand": verdikt["siege_bestand"],
         "signifikant": verdikt["signifikant"],
         "richtung": verdikt["richtung"],
+        "gleichstaende": verdikt.get("gleichstaende"),
+        "p_wert_vorzeichen_test": verdikt.get("p_wert_vorzeichen_test"),
+        "gueltig": verdikt["gueltig"],
+        "vollstaendig": verdikt["vollstaendig"],
+        "simuliert": verdikt["simuliert"],
+        "paar_belege": verdikt.get("paar_belege"),
     }
+
+
+def hoerbeleg_fuer_block(block_id: str, verdikte: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Reproduzierbare Belegdaten aus der Auswertung, keine Dateischreib-Nebenwirkung."""
+    verdikt = verdikte[block_id]
+    gueltig = bool(verdikt["gueltig"] and verdikt["vollstaendig"] and not verdikt["simuliert"])
+    beleg = {
+        "schema": SCHEMA_HOERBELEG,
+        "kanal": _hoerbeleg_kanal(block_id),
+        "block": block_id,
+        **_hoerbeleg_ergebnis(verdikt),
+    }
+    beleg["signifikant"] = bool(beleg["signifikant"] and gueltig)
+    gp = verdikte.get(block_id + SUFFIX_GEGENPROBE)
+    beleg["gegenprobe"] = None
+    if gp is not None:
+        gp_gueltig = bool(gp["gueltig"] and gp["vollstaendig"] and not gp["simuliert"])
+        beleg["gegenprobe"] = _hoerbeleg_ergebnis(gp)
+        beleg["gegenprobe"]["signifikant"] = bool(gp["signifikant"] and gp_gueltig)
+    beleg.update(
+        {
+            "hoerer": verdikt["hoerer"],
+            "sitzung_id": verdikt["sitzung_id"],
+            "plan_sha256": verdikt.get("plan_sha256"),
+            "antworten_sha256": verdikt.get("antworten_sha256"),
+            "quelle_sitzung": "..",
+            "quelle": "scripts/hoersitzung.py",
+            "geltungsbereich": "gepruefte_hoerpaare_keine_modell_oder_panel_freigabe",
+        }
+    )
+    return beleg
 
 
 def _schreibe_hoerbelege(verdikte: dict[str, dict[str, Any]], ergebnis_dir: Path) -> list[str]:
@@ -1030,54 +1222,49 @@ def _schreibe_hoerbelege(verdikte: dict[str, dict[str, Any]], ergebnis_dir: Path
     ``signifikant`` ist dann False.
     """
     geschrieben = []
-    for block_id, verdikt in verdikte.items():
+    for block_id in verdikte:
         if block_id.endswith(SUFFIX_GEGENPROBE):
             continue
-        gueltig = bool(verdikt["gueltig"] and verdikt["vollstaendig"] and not verdikt["simuliert"])
-        beleg = {"schema": SCHEMA_HOERBELEG, "kanal": _hoerbeleg_kanal(block_id), **_hoerbeleg_ergebnis(verdikt)}
-        beleg["signifikant"] = bool(beleg["signifikant"] and gueltig)
-        gp = verdikte.get(block_id + SUFFIX_GEGENPROBE)
-        if gp is None:
-            beleg["gegenprobe"] = None
-        else:
-            gp_gueltig = bool(gp["gueltig"] and gp["vollstaendig"] and not gp["simuliert"])
-            beleg["gegenprobe"] = _hoerbeleg_ergebnis(gp)
-            beleg["gegenprobe"]["signifikant"] = bool(gp["signifikant"] and gp_gueltig)
-        beleg.update(
-            {
-                "hoerer": verdikt["hoerer"],
-                "sitzung_id": verdikt["sitzung_id"],
-                "simuliert": verdikt["simuliert"],
-                "quelle": "scripts/hoersitzung.py",
-            }
-        )
+        beleg = hoerbeleg_fuer_block(block_id, verdikte)
         name = f"hoerbeleg_{beleg['kanal']}.json"
         (ergebnis_dir / name).write_text(json.dumps(beleg, indent=2, ensure_ascii=False), encoding="utf-8")
         geschrieben.append(name)
     return geschrieben
 
 
-def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[str, Any]:
-    """Löst A/B auf Kandidat/Bestand auf, prüft Validität und schreibt richtungs-explizite Belege."""
-    plan = json.loads((ausgang / "plan.json").read_text(encoding="utf-8"))
-    schluessel = json.loads((ausgang / "versiegelt" / "schluessel.json").read_text(encoding="utf-8"))
-    if plan["plan_sha256"] != schluessel["plan_sha256"]:
-        raise ValueError("Plan und Schlüssel passen nicht zusammen (plan_sha256) — Sitzung nicht auswertbar")
+def berechne_auswertung(
+    ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, dict[str, Any]]]:
+    """Prüft Audios/Antworten und berechnet die Statistik neu; schreibt keine Dateien."""
+    plan, schluessel = _lade_geprueften_plan(ausgang)
     simuliert = bool(plan.get("simuliert"))
     protokolle = sorted((ausgang / "antworten").glob("*.jsonl"))
-    hoerer: dict[str, dict[str, dict[str, Any]]] = {p.stem: _lade_antworten(p) for p in protokolle}
+    hoerer: dict[str, dict[str, dict[str, Any]]] = {p.stem: _lade_antworten(p, strikt=True) for p in protokolle}
+    for h, antworten in hoerer.items():
+        for vid, antwort in antworten.items():
+            e = schluessel["versuche"].get(vid)
+            if (
+                not isinstance(e, dict)
+                or antwort.get("schema") != SCHEMA_ANTWORT
+                or antwort.get("hoerer") != h
+                or antwort.get("sitzung_id") != plan["sitzung_id"]
+                or antwort.get("plan_sha256") != plan["plan_sha256"]
+                or antwort.get("audio_sha256") != e["sha256_audio"]
+            ):
+                raise ValueError(f"Antwort nicht an Hörer, Sitzung und Audio gebunden: {h} / {vid}")
     validitaet = {h: _hoerer_validitaet(schluessel, a, min_anker) for h, a in hoerer.items()}
     gueltige = sorted(h for h, v in validitaet.items() if v["gueltig"])
     ausgeschlossen = {h: validitaet[h]["grund"] for h in sorted(hoerer) if h not in gueltige}
-
-    ergebnis_dir = ausgang / "ergebnis"
-    ergebnis_dir.mkdir(exist_ok=True)
+    antworten_sha256 = {p.name: _sha256(p, {}) for p in protokolle}
     verdikte: dict[str, dict[str, Any]] = {}
     for block_id, info in schluessel["bloecke"].items():
         paar_versuche = {
             vid: e for vid, e in schluessel["versuche"].items() if e["art"] == "paar" and e["block"] == block_id
         }
+        if len(paar_versuche) != info["n_paare"]:
+            raise ValueError(f"Paarzahl im Plan widersprüchlich: {block_id}")
         stimmen_je_paar: dict[str, dict[str, list[str | None]]] = {}
+        paar_belege = {}
         vollstaendig = bool(gueltige)
         for vid, e in paar_versuche.items():
             stimmen_je_paar[e["paar_id"]] = {}
@@ -1086,6 +1273,21 @@ def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[st
                     stimmen_je_paar[e["paar_id"]][h] = [_gewinner(e, hoerer[h][vid]["antwort"])]
                 else:
                     vollstaendig = False
+            paar_belege[e["paar_id"]] = {
+                "versuch_id": vid,
+                "titel": e["titel"],
+                "erstes": e["erstes"],
+                "sha256_audio": e["sha256_audio"],
+                "sha256_bestand": e["sha256_bestand"],
+                "sha256_kandidat": e["sha256_kandidat"],
+                "pcm_sha256_bestand": e["pcm_sha256_bestand"],
+                "pcm_sha256_kandidat": e["pcm_sha256_kandidat"],
+                "antworten": {h: hoerer[h][vid]["antwort"] for h in gueltige if vid in hoerer[h]},
+            }
+            if "render_evidence" in e:
+                paar_belege[e["paar_id"]]["render_evidence"] = e["render_evidence"]
+                paar_belege[e["paar_id"]]["bestand_path"] = e["bestand"]
+                paar_belege[e["paar_id"]]["kandidat_path"] = e["kandidat"]
         urteile: dict[str, str | None] = {}
         for paar_id, je_hoerer in stimmen_je_paar.items():
             votes = [v[0] for v in je_hoerer.values()]
@@ -1122,6 +1324,9 @@ def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[st
             "sitzung_id": plan["sitzung_id"],
             "plan_sha256": plan["plan_sha256"],
             "paar_urteile": urteile,
+            "paar_belege": paar_belege,
+            "antworten_sha256": antworten_sha256,
+            "statistische_einheit": "Paarmehrheit; keine unabhängigen Hörer- oder Volltitel-Zahlen",
         }
         verdikt["buchbar"] = bool(
             signifikant
@@ -1132,6 +1337,18 @@ def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[st
             and info["flag"]
         )
         verdikte[block_id] = verdikt
+    return plan, schluessel, validitaet, verdikte
+
+
+def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[str, Any]:
+    """Wertet über denselben Messkern wie die Annahme-Gates aus und schreibt die Belege."""
+    plan, schluessel, validitaet, verdikte = berechne_auswertung(ausgang, min_anker=min_anker)
+    simuliert = bool(plan["simuliert"])
+    gueltige = sorted(h for h, v in validitaet.items() if v["gueltig"])
+    ausgeschlossen = {h: v["grund"] for h, v in validitaet.items() if not v["gueltig"]}
+    ergebnis_dir = ausgang / "ergebnis"
+    ergebnis_dir.mkdir(exist_ok=True)
+    for block_id, verdikt in verdikte.items():
         (ergebnis_dir / f"hoer_verdikt_{block_id}.json").write_text(
             json.dumps(verdikt, indent=2, ensure_ascii=False), encoding="utf-8"
         )

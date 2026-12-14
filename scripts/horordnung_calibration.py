@@ -608,6 +608,62 @@ def main() -> int:
     except (ImportError, ValueError, RuntimeError) as exc:
         failures.append(f"Physikalische Messkerne nicht verfügbar: {exc}")
 
+    try:
+        from backend.core.vibrato_detector import detect_vibrato_rate, measure_vibrato_preservation
+
+        time_fm = np.arange(sr * 4, dtype=np.float64) / sr
+        vibrato_ok = True
+        for fundamental in (110.0, 220.0, 440.0):
+            pre_phase = 2 * np.pi * np.cumsum(fundamental + 20 * np.sin(2 * np.pi * 5 * time_fm)) / sr
+            post_phase = 2 * np.pi * np.cumsum(fundamental + 10 * np.sin(2 * np.pi * 6 * time_fm)) / sr
+            pre_fm = (0.2 * np.sin(pre_phase)).astype(np.float32)
+            post_fm = (0.2 * np.sin(post_phase)).astype(np.float32)
+            detected = detect_vibrato_rate(pre_fm, sr)
+            paired = measure_vibrato_preservation(pre_fm, post_fm, sr)
+            case_ok = (
+                abs(detected.rate_hz - 5) < 0.05
+                and abs(detected.depth_hz - 40) < 2
+                and paired.rate_error_hz is not None
+                and abs(paired.rate_error_hz - 1) < 0.05
+                and paired.depth_preservation is not None
+                and abs(paired.depth_preservation - 0.5) < 0.025
+            )
+            vibrato_ok &= case_ok
+            print(
+                f"23) FM {fundamental:.0f} Hz: Rate={detected.rate_hz:.4f} Hz, "
+                f"Hub={detected.depth_hz:.4f} Hz, Tiefenerhalt={paired.depth_preservation} "
+                f"{'OK' if case_ok else 'FAIL'}"
+            )
+        if not vibrato_ok:
+            failures.append("Physikalische FM-Vibratokalibrierung verletzt")
+    except (ImportError, ValueError, RuntimeError) as exc:
+        failures.append(f"FM-Vibratokalibrierung nicht verfügbar: {exc}")
+
+    try:
+        from backend.core.dsp.breath_emotion_classifier import classify_breath_emotions
+        from backend.core.dsp.level_1_invariants_guard import Level1InvariantsGuard
+
+        candidate_noise = np.random.default_rng(42).normal(0, 0.01, sr * 2).astype(np.float32)
+        stereo_noise = np.stack([candidate_noise, candidate_noise])
+        breath_guard = Level1InvariantsGuard()
+        gain_change = breath_guard._measure_breath_structure(candidate_noise, candidate_noise * 10, sr, None)
+        cn_candidates = classify_breath_emotions(stereo_noise, sr, raise_on_error=True)
+        nc_candidates = classify_breath_emotions(stereo_noise.T, sr, raise_on_error=True)
+        breath_ok = (
+            gain_change is not None
+            and abs(gain_change) < 1e-6
+            and bool(cn_candidates)
+            and [event.to_dict() for event in cn_candidates] == [event.to_dict() for event in nc_candidates]
+        )
+        if not breath_ok:
+            failures.append("Atem-Kandidaten: Pegel-/Layout-Invarianz verletzt")
+        print(
+            f"24) Atem-Kandidaten: Gain x10 Positionsänderung={gain_change}, "
+            f"Layout-invariant={breath_ok}; Gesangs-Labelkalibrierung OFFEN {'OK' if breath_ok else 'FAIL'}"
+        )
+    except (ImportError, ValueError, RuntimeError) as exc:
+        failures.append(f"Atem-Kandidatenkalibrierung nicht verfügbar: {exc}")
+
     print()
     if failures:
         print(f"KALIBRIERUNG: {len(failures)} INVARIANTE(N) VERLETZT")

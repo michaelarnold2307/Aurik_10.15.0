@@ -3,9 +3,10 @@
 SOTA-Antwort auf die Metrik-Blindheit der §G13-Q≈0-Klassen (Handover
 Punkte 25/29): die handgefertigten gain-invarianten Features sehen den
 Schaden nicht (Q0-Witness-Forschung 2026-11-14, Δ ≈ 0), ein kleiner
-CRNN-Detektor auf der Produktions-Mel (``compute_mel_produktion``, D-K3-96)
-separiert clean/schaden dagegen leak-frei (Holdout-AUC 0,90–0,99 je Klasse,
-Beleg ``models/witness_<klasse>/report.json``).
+CRNN-Detektor auf trainingsgleichen Mel-Merkmalen soll clean/schaden
+leak-frei unterscheiden. Die erreichte Guete und Gate-Entscheidung stehen
+je Klasse in ``models/witness_<klasse>/report.json``; Registrierung oder
+erfolgreiche Inferenz belegen kein bestandenes Qualitaets-Gate.
 
 Dieses Modul ist die **Report-only-Inferenz**: P(schaden) in 0..1, höher =
 mehr Schaden. Kein Gate, kein Flag, kein Sample-Eingriff — Zeuge, kein
@@ -18,6 +19,7 @@ n_mels + frames + seed), trainiert mit
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -35,6 +37,17 @@ FLAT_TOP_SCALE = 100.0  # Feature-Skalierung (identisch zu scripts/train_witness
 # zugleich der Verdrahtungs-Nachweis des Modell-Audits (§G9 (copilot-instructions.md)):
 # jedes models/witness_<klasse>-Verzeichnis hat hier seinen statischen Konsumenten.
 WITNESS_CHECKPOINT_PFADE: dict[str, str] = {
+    "clicks": "models/witness_clicks/witness.pt",
+    "dropout_head_contact": "models/witness_dropout_head_contact/witness.pt",
+    "dropout_oxide": "models/witness_dropout_oxide/witness.pt",
+    "dropouts": "models/witness_dropouts/witness.pt",
+    "dynamic_compression_excess": "models/witness_dynamic_compression_excess/witness.pt",
+    "hum": "models/witness_hum/witness.pt",
+    "jitter_artifacts": "models/witness_jitter_artifacts/witness.pt",
+    "phase_rotation": "models/witness_phase_rotation/witness.pt",
+    "tape_head_clog": "models/witness_tape_head_clog/witness.pt",
+    "tape_splice_artifact": "models/witness_tape_splice_artifact/witness.pt",
+    "wow": "models/witness_wow/witness.pt",
     "groove_echo": "models/witness_groove_echo/witness.pt",
     "sticky_shed_residue": "models/witness_sticky_shed_residue/witness.pt",
     "tape_head_level_dip": "models/witness_tape_head_level_dip/witness.pt",
@@ -59,12 +72,11 @@ _cache: dict[str, Any] = {}
 
 
 def _lade_model(klasse: str) -> Any | None:
-    """Checkpoint-Lader mit Negativ-Cache (§V6 (copilot-instructions.md), kein stiller Rückfall)."""
+    """Geladene Modelle cachen; spaeter installierte Checkpoints erneut pruefen."""
     if klasse in _cache:
         return _cache[klasse]
     if klasse not in WITNESS_CHECKPOINT_PFADE:
         logger.warning("Unbekannte Witness-Klasse: %s — Kanal nicht verfügbar (§V6 (copilot-instructions.md))", klasse)
-        _cache[klasse] = None
         return None
     import torch
 
@@ -73,16 +85,27 @@ def _lade_model(klasse: str) -> Any | None:
         logger.warning(
             "Witness-Checkpoint fehlt: %s — Kanal nicht verfügbar (§V6 (copilot-instructions.md))", checkpoint
         )
-        _cache[klasse] = None
         return None
-    from scripts.train_witness_detektor import WitnessCRNN
+    from scripts.train_witness_detektor import lade_witness
 
-    daten = torch.load(str(checkpoint), map_location="cpu", weights_only=False)
-    model = WitnessCRNN(
-        int(daten["n_mels"]),
-        rms_skip=bool(daten.get("rms_skip", False)),
-        flat_top=bool(daten.get("flat_top", False)),
-    )
+    daten = torch.load(str(checkpoint), map_location="cpu", weights_only=True)
+    if "abs_mel" not in daten:
+        report_path = checkpoint.with_name("report.json")
+        if report_path.is_file():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            if "abs_mel" in report:
+                daten["abs_mel"] = report["abs_mel"]
+        if "abs_mel" not in daten:
+            logger.warning(
+                "Witness %s: Legacy-Checkpoint ohne Mel-Metadaten/Report — relative Legacy-Mel, "
+                "Repräsentationsnachweis offen (§V6 (copilot-instructions.md))",
+                klasse,
+            )
+            daten["abs_mel"] = False
+    if not isinstance(daten["abs_mel"], bool):
+        raise ValueError(f"Witness {klasse}: abs_mel muss bool sein")
+    with torch.random.fork_rng(devices=[]):
+        model = lade_witness(daten)
     model.load_state_dict(daten["state_dict"])
     model.eval()
     _cache[klasse] = model
@@ -122,20 +145,23 @@ def witness_schaden_kanal(audio: Any, sample_rate: int, klasse: str) -> float:
     mono = np.asarray(x, dtype=np.float32).reshape(-1)
     if mono.size < 512:
         return 0.0
-    from plugins.bigvgan_v2_plugin import compute_mel_produktion
+    from scripts.train_witness_detektor import SR, _mel_fest, _mel_fest_abs_normiert, _rms_pad
 
-    m = compute_mel_produktion(mono, int(sample_rate))
-    if m.shape[1] >= FRAMES:
-        m = m[:, :FRAMES]
-    else:
-        pad = np.full((m.shape[0], FRAMES - m.shape[1]), m.min(), dtype=np.float32)
-        m = np.concatenate([m, pad], axis=1)
+    abs_mel = getattr(model, "abs_mel", False)
+    rms_skip = getattr(model, "rms_skip", False)
+    aligned = mono
+    if (abs_mel or rms_skip) and sample_rate != SR:
+        import librosa
+
+        aligned = librosa.resample(mono, orig_sr=sample_rate, target_sr=SR).astype(np.float32)
+    m = _mel_fest_abs_normiert(aligned, SR) if abs_mel else _mel_fest(mono, int(sample_rate))
     x_t = torch.from_numpy(m.astype(np.float32)[None, None, :, :])
+    rms_global = torch.tensor([_rms_pad(aligned)], dtype=torch.float32) if rms_skip else None
     flat_top = None
     if getattr(model, "flat_top", False):
         flat_top = torch.tensor([_flat_top_ratio(mono)], dtype=torch.float32)
     with torch.no_grad():
-        logit = model(x_t, flat_top=flat_top)
+        logit = model(x_t, rms_global=rms_global, flat_top=flat_top)
         p = float(torch.sigmoid(logit).item())
     return round(p, 4)
 

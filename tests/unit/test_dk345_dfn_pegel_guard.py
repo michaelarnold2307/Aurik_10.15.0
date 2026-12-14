@@ -11,6 +11,7 @@ den Eingangspegel an (±10 dB begrenzt, 0,995-Headroom, <0,1 dB No-Op).
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from plugins.apollo_phase0_integration import _level_match, _quality_delta
 
@@ -64,3 +65,71 @@ def test_level_match_respects_headroom() -> None:
     y = (x * 1e-4).astype(np.float32)  # extrem leise → Gain begrenzt + Headroom
     y2 = _level_match(x, y)
     assert float(np.max(np.abs(y2))) <= 0.996, "Headroom-Grenze (0,995) verletzt"
+
+
+@pytest.mark.parametrize("case", ["miss", "hit", "tail", "rate", "chain"])
+def test_phase0_observes_retained_stages_or_explicit_cache_aggregate(tmp_path, monkeypatch, case):
+    from types import SimpleNamespace
+
+    from plugins.apollo_phase0_integration import ApolloResult, ChainedPhase0Preprocessor
+
+    class Stage:
+        def __init__(self, factor):
+            self.factor = factor
+
+        def process(self, audio, sr):
+            audio *= self.factor
+            return audio, True
+
+        def unload(self):
+            pass
+
+    processor = ChainedPhase0Preprocessor.__new__(ChainedPhase0Preprocessor)
+    processor._ear_vae = Stage(0.9)
+    processor._deepfilter = Stage(0.8)
+    processor._apollo = SimpleNamespace(
+        process=lambda audio, sr, material: ApolloResult(audio=audio, applied=False, material="mp3_low"),
+        unload=lambda: None,
+    )
+    processor._ear_vae_failed = False
+    processor._apollo_failed_materials = set()
+    processor._dfn_failed_materials = set()
+    processor._cache_dir = str(tmp_path)
+    monkeypatch.setattr(
+        "backend.core.plugin_lifecycle_manager.get_plugin_lifecycle_manager",
+        lambda: SimpleNamespace(set_active=lambda *a: None, touch=lambda *a: None),
+    )
+    original = _music_mock(SR * 3)
+    observations = []
+
+    def observe(stage, before, after, sr):
+        observations.append((stage, before.copy(), after.copy(), sr))
+
+    if case != "miss":
+        processor.process(original.copy(), SR, "mp3_low")
+    if case == "tail":
+        original[-SR:] *= 0.5
+    sample_rate = 44100 if case == "rate" else SR
+    chain = ["vinyl", "mp3_low"] if case == "chain" else None
+    result = processor.process(
+        original.copy(),
+        sample_rate,
+        "mp3_low",
+        transfer_chain=chain,
+        stage_observer=observe,
+    )
+    np.testing.assert_array_equal(result.audio, (original * np.float32(0.9)) * np.float32(0.8))
+    assert all(entry[3] == sample_rate for entry in observations)
+    if case == "hit":
+        assert [entry[0] for entry in observations] == ["phase0/cache_output"]
+        assert result.metadata["hearing_scope"] == "cached_output_only"
+        assert result.metadata["model_render_binding"] == "unverified_cache"
+        np.testing.assert_array_equal(observations[0][1], original)
+        np.testing.assert_array_equal(observations[0][2], result.audio)
+    else:
+        assert [entry[0] for entry in observations] == ["phase0/ear_vae", "phase0/apollo", "phase0/deepfilternet"]
+        np.testing.assert_array_equal(observations[0][1], original)
+        np.testing.assert_array_equal(observations[0][2], original * np.float32(0.9))
+        np.testing.assert_array_equal(observations[1][1], observations[1][2])
+        np.testing.assert_array_equal(observations[2][1], observations[1][2])
+        np.testing.assert_array_equal(observations[2][2], result.audio)

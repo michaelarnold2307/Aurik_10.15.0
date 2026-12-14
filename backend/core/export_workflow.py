@@ -162,6 +162,8 @@ class ExportMetadata:
     audibility_evidence_status: str = "not_provided"
     # §2.46b / §2.49 Fidelity-Guard telemetry — populated from RestorationResult.metadata
     fidelity_guards: dict | None = None
+    phase_hearing: list[dict] | None = None
+    perceptual_council_evidence: dict | None = None
 
 
 SUPPORTED_FORMATS = {
@@ -289,6 +291,11 @@ def export_audio(
         if isinstance(_audibility_report, dict)
         else "not_provided"
     )
+    if quality_gate is not None:
+        if "phase_hearing" in quality_gate:
+            metadata.phase_hearing = quality_gate["phase_hearing"]
+        if "perceptual_council_evidence" in quality_gate:
+            metadata.perceptual_council_evidence = quality_gate["perceptual_council_evidence"]
 
     try:
         audio = np.asarray(audio, dtype=np.float32)
@@ -300,6 +307,10 @@ def export_audio(
         from backend.core.audio_exporter import AudioExporter as _AE
 
         write_metadata = {"aurik_version": metadata.aurik_version}
+        for name in ("phase_hearing", "perceptual_council_evidence"):
+            evidence = getattr(metadata, name)
+            if evidence is not None:
+                write_metadata[name] = json.dumps(evidence, ensure_ascii=False, allow_nan=False)
         if quality_gate is not None:
             write_metadata.update(
                 {

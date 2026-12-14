@@ -105,6 +105,66 @@ Ein Release-Kandidat gilt als extern validiert, wenn alle Punkte erfuellt sind:
 - Ohne externen Studienreport: keine Schwellwertverschaerfung oder -lockerung in `.github/specs/01` und `.github/specs/07`
 - Jede Aenderung muss auf einen Studienreport verweisen (Dateipfad + Datum + Commit)
 
+### Technische Bindung von Praeferenzpaaren (Integrationskandidat 2026-12-13)
+
+Der [Hoersitzungs-Player](../../scripts/hoersitzung.py) ist ein
+verblindetes Paarverfahren, **kein MUSHRA-Ersatz**. Der gemeinsame
+[Belegvalidator](../../scripts/perzeptive_schranke.py) akzeptiert dessen
+`aurik.hoerbeleg/1` nur mit neu berechneter Plan-, Audio- und Rohdatenbindung:
+
+- Oeffentlicher und versiegelter Plan muessen zueinander passen. Cache-,
+  Quell- und Kalibrierungsaudio werden geprueft; vor Wiedergabe wird der
+  Dateihash erneut kontrolliert.
+- PCM-Hashes enthalten Abtastrate und Form. Kopien derselben physischen
+  Paare unter anderen Namen sind keine unabhaengigen Beobachtungen.
+- Antworten binden Plan und Audio. Gueltigkeit verlangt Antworten auf alle
+  geplanten Versuche, einschliesslich der Kontrollen.
+- Zaehler, Richtung und Vorzeichentest werden aus den Rohantworten neu
+  berechnet; `signifikant=true` allein ist kein Beleg. Simulationen,
+  widerspruechliche Felder und unvollstaendige Sitzungen werden abgewiesen.
+- Die Gegenprobe braucht disjunkte Titelkennungen und PCM-Inhalte.
+  Titelkennungen sind deklarierte Zuordnungen, kein unabhaengiger Nachweis,
+  dass zwei Ausschnitte wirklich aus verschiedenen Ursprungstiteln stammen.
+
+Altbelege ohne diese Bindung werden nicht nachtraeglich freigegeben. Hashes
+belegen Konsistenz der vorhandenen Dateien, nicht die Identitaet realer
+Teilnehmer oder die Authentizitaet eines komplett neu geschriebenen Datensatzes.
+Das Paarverfahren liefert auch keine rueckwirkende Bindung an Modellgewichte,
+Code-/Konfigurationsstand und Renderpfad.
+
+Fuer **neue** Komponentenpaare verwenden
+[Generator](../../scripts/erstelle_hoerproben.py) und
+[Rendervertrag](../../scripts/beleg_identity.py) deshalb
+`aurik.hearing_render/1`: jeder Render laeuft in einem frischen CPU-Prozess,
+Downloads sind gesperrt, Zufallsgeneratoren werden vor dem Rendererimport
+initialisiert. Codeinhalt, deklarierte Modelle samt ONNX-Begleitdateien,
+Parameter, Laufzeit, Quelle und resultierendes PCM sind gebunden.
+Renderer aus einem anderen Checkout und waehrend des Renderns geaenderte
+Dateien werden abgewiesen. Erst vollstaendige Renderverzeichnisse werden
+publiziert; gesperrte, atomare Manifestupdates erhalten parallele Bloecke.
+
+Plan, versiegelte Zuordnung, Rohantworten und Hoerbeleg transportieren diese
+Bindung. Die fuenf Komponenten-Gates fuer Witness, Cantus, M9, BigVGAN-D3
+und Declip verlangen **zusaetzlich einen PCM-exakten Neurender** aus ihrem
+eigenen vertrauenswuerdigen Aufrufvertrag, nicht aus im Beleg deklariertem
+ausfuehrbarem Code. Ein Cantus-Ersatzpfad/Rollback ist kein angewandtes
+Cantus-Modell; BigVGAN-D3 wird am Produktions-Melpfad abgenommen, nicht
+wahlweise am Trainings-Melpfad.
+
+Grenzen: `full_source_file_mono_component` belegt nur die vollstaendige
+Quelldatei dieses Komponentenrenders, nicht automatisch einen ungekürzten
+Originaltitel, Stereo, die Aurik-Gesamtkette oder ein Hoerpanel.
+Dynamische Zusatzmodelle sind nicht vollstaendig inventarisiert.
+Der globale Aktivierungsweg in [flag_freigabe.py](../../scripts/flag_freigabe.py)
+verlangt diesen neuen Vertrag noch nicht; bestehende Legacygeneratoren
+sind nicht nachtraeglich gebunden. Keine globale Modellfreigabe daraus
+ableiten.
+
+Der Paar-Vorzeichentest mit mindestens sechs eindeutigen Paaren ersetzt weder
+die Hoerer-Stichprobe noch den Mehrfachtest-/Effektstaerkenplan aus §6.
+Neue Sitzungen mit unveraenderten, bereits hoerabgelehnten Reparaturkernen
+sind kein Ersatz fuer die Ursachenbehebung (D-K3-154).
+
 ## 10. Vorbereitung 2026-09 — konkreter Studienplan (P1-4)
 
 > Ergänzung vom 2026-09-14; ersetzt nicht §2–§9, sondern konkretisiert den Einstieg.

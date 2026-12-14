@@ -165,3 +165,100 @@ def test_dither_seed_depends_on_content() -> None:
     b[1234] += 1e-3
     assert _deterministic_dither_seed(a) != _deterministic_dither_seed(b)
     assert _deterministic_dither_seed(a) == _deterministic_dither_seed(a.copy())
+
+
+@pytest.mark.parametrize("bit_depth", [16, 24])
+@pytest.mark.parametrize("failure", [ImportError, RuntimeError])
+def test_dither_failure_still_exports_deterministic_tpdf(bit_depth, failure, monkeypatch, tmp_path, caplog):
+    import soundfile as sf
+
+    import backend.core.dsp.powr_dither as dither
+    from backend.core.audio_exporter import AudioExporter
+
+    def fail_dither(*args, **kwargs):
+        raise failure("Dither-Kern nicht verfügbar")
+
+    monkeypatch.setattr(dither, "apply_powr_dither", fail_dither)
+    audio = np.zeros((8192, 2), dtype=np.float32)
+    original = audio.copy()
+    exporter = AudioExporter()
+    paths = [exporter.export(audio, 48000, tmp_path / f"fallback_{i}.flac", bit_depth=bit_depth) for i in range(2)]
+    decoded, sr = sf.read(paths[0])
+    assert decoded.shape == audio.shape and sr == 48000
+    lsb = 2.0 ** (1 - bit_depth)
+    assert 0.4 < float(np.std(decoded)) / lsb < 0.6
+    assert not np.array_equal(decoded[:, 0], decoded[:, 1])
+    assert paths[0].read_bytes() == paths[1].read_bytes()
+    np.testing.assert_array_equal(audio, original)
+    assert "TPDF-Ersatzpfad" in caplog.text
+
+
+def test_opus_export_uses_native_codec_when_available(tmp_path, monkeypatch):
+    import soundfile as sf
+
+    import backend.core.dsp.powr_dither as dither
+    from backend.core.audio_exporter import AudioExporter
+
+    if "OPUS" not in sf.available_subtypes("OGG"):
+        pytest.skip("libsndfile ohne Opus-Encoder")
+
+    def unexpected_dither(*args, **kwargs):
+        pytest.fail("Der verlustbehaftete Opus-Pfad darf keinen PCM-Dither erhalten")
+
+    monkeypatch.setattr(dither, "apply_powr_dither", unexpected_dither)
+    path = tmp_path / "native.opus"
+    assert AudioExporter().export(_fade_stereo(4800), 48000, path) == path
+    info = sf.info(path)
+    assert info.format == "OGG" and info.subtype == "OPUS"
+    assert info.frames == 4800 and info.channels == 2
+
+
+@pytest.mark.parametrize("bit_depth", [16, 24, 32])
+@pytest.mark.parametrize("failure", [ValueError, RuntimeError])
+def test_opus_fallback_dithers_actual_pcm16_once(bit_depth, failure, monkeypatch, tmp_path, caplog):
+    import soundfile as sf
+
+    import backend.core.cd_noise_profile as cd_profile
+    import backend.core.dsp.powr_dither as dither
+    from backend.core.audio_exporter import AudioExporter
+
+    real_write = sf.write
+    real_dither = dither.apply_powr_dither
+    calls = []
+    cd_calls = []
+
+    def track_cd_profile(audio, sample_rate, *, bit_depth):
+        cd_calls.append((bit_depth, audio.copy()))
+        return audio + np.float32(1e-5)
+
+    def reject_opus(file, data, samplerate, *, format, subtype):
+        if subtype == "OPUS":
+            raise failure("Opus-Encoder nicht verfügbar")
+        return real_write(file, data, samplerate, format=format, subtype=subtype)
+
+    def track_dither(audio, sample_rate, bit_depth=16, *, seed=None):
+        calls.append(bit_depth)
+        return real_dither(audio, sample_rate, bit_depth=bit_depth, seed=seed)
+
+    monkeypatch.setattr(sf, "write", reject_opus)
+    monkeypatch.setattr(dither, "apply_powr_dither", track_dither)
+    monkeypatch.setattr(cd_profile, "inject_cd_noise_profile", track_cd_profile)
+    path = AudioExporter().export(_fade_stereo(4096), 48000, tmp_path / "fallback.opus", bit_depth=bit_depth)
+    assert path.suffix == ".flac"
+    assert calls == [16], "Der tatsächliche PCM-Ersatzpfad braucht genau einen passenden Dither"
+    assert cd_calls[-1][0] == 16
+    np.testing.assert_array_equal(cd_calls[0][1], cd_calls[-1][1])
+    info = sf.info(path)
+    assert info.subtype == "PCM_16" and info.frames == 4096 and info.channels == 2
+    assert "Opus-Encoder nicht verfügbar" in caplog.text
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("bit_depth", [8, 20, 64])
+def test_invalid_pcm_depth_does_not_silently_export_pcm16(bit_depth, tmp_path):
+    from backend.core.audio_exporter import AudioExporter
+
+    path = tmp_path / "invalid.wav"
+    with pytest.raises(ValueError, match="bit_depth"):
+        AudioExporter().export(_fade_stereo(4096), 48000, path, bit_depth=bit_depth)
+    assert not path.exists()

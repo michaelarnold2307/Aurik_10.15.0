@@ -290,8 +290,14 @@ def test_bridge_quality_colors_match_ui_palette():
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-def test_bridge_model_zoo_summary_shape():
+def test_bridge_model_zoo_summary_shape(tmp_path, monkeypatch):
     from backend.api.bridge import get_model_zoo_summary
+    from backend.core import model_zoo_registry
+
+    model = tmp_path / "models/apollo/apollo_core.onnx"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"catalogue-only")
+    monkeypatch.setattr(model_zoo_registry, "_PROJECT", tmp_path)
 
     entries = get_model_zoo_summary()
     assert isinstance(entries, list)
@@ -301,6 +307,9 @@ def test_bridge_model_zoo_summary_shape():
     by_name = {entry["name"]: entry for entry in entries}
     assert by_name["cantus"]["status"] == "training"
     assert by_name["symphonia"]["status"] == "pending_training"
+    assert by_name["apollo"]["purpose"] == "repair"
+    assert by_name["apollo"]["artifact_count"] == "1"
+    assert by_name["apollo"]["status"] == "registered"
 
 
 def test_bridge_sota_chain_status_keys():

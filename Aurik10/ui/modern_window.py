@@ -4001,6 +4001,10 @@ class BatchProcessingThread(QThread):
                             else ""
                         ),
                         "defect_residual_audibility": _eq_payload.get("defect_residual_audibility"),
+                        "phase_hearing": json.dumps(_eq_payload.get("phase_hearing"), allow_nan=False),
+                        "perceptual_council_evidence": json.dumps(
+                            _eq_payload.get("perceptual_council_evidence"), allow_nan=False
+                        ),
                         "audibility_evidence_status": str(
                             _eq_payload.get("audibility_evidence_status", "not_provided")
                         ),

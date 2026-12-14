@@ -169,3 +169,39 @@ class TestVibratoDepthEdgeCases:
         stereo = np.stack([_make_vibrato_sine(), _make_vibrato_sine(carrier_hz=880.0)], axis=0)
         result = check_vibrato_depth_preservation(stereo, stereo.copy(), SR)
         assert isinstance(result.ok, bool)
+
+
+def test_unmeasured_vibrato_cannot_earn_supremacy_score(monkeypatch):
+    from backend.core import vocal_supremacy_gate as gate
+    from backend.core.dsp.vibrato_guard import VibratoDepthResult
+
+    monkeypatch.setattr(gate, "check_formant_shift_db", lambda *a, **kw: (False, 0.0))
+    monkeypatch.setattr(gate, "check_hnr_delta", lambda *a: {"over_cleaned": False})
+    monkeypatch.setattr(gate, "check_vibrato_depth_preservation", lambda *a: VibratoDepthResult(0.0, 0.0, 0.0, True))
+    for name in ("_measure_breath_naturalness", "_measure_sibilance_preservation", "_measure_warmth_preservation"):
+        monkeypatch.setattr(gate, name, lambda *a: True)
+    audio = _make_sine(440.0)
+    decision = gate.VocalSupremacyGate().evaluate(audio, audio.copy(), SR)
+    assert decision.vibrato_ok is None
+    assert decision.composite_score is None
+    assert decision.rollback is False
+
+
+def test_measured_vibrato_loss_still_vetoes_supremacy(monkeypatch):
+    from backend.core import vocal_supremacy_gate as gate
+    from backend.core.dsp.vibrato_guard import VibratoDepthResult
+
+    monkeypatch.setattr(gate, "check_formant_shift_db", lambda *a, **kw: (False, 0.0))
+    monkeypatch.setattr(gate, "check_hnr_delta", lambda *a: {"over_cleaned": False})
+    monkeypatch.setattr(
+        gate,
+        "check_vibrato_depth_preservation",
+        lambda *a: VibratoDepthResult(10.0, 5.0, 50.0, False, measurement_status="measured"),
+    )
+    for name in ("_measure_breath_naturalness", "_measure_sibilance_preservation", "_measure_warmth_preservation"):
+        monkeypatch.setattr(gate, name, lambda *a: True)
+    audio = _make_sine(440.0)
+    decision = gate.VocalSupremacyGate().evaluate(audio, audio.copy(), SR)
+    assert decision.vibrato_ok is False
+    assert decision.composite_score is not None
+    assert decision.rollback is True

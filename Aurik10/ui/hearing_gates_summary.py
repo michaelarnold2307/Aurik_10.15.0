@@ -7,6 +7,7 @@ Konsumierte Keys (aus unified_restorer_v3.py):
   * metadata["einladungs_gate_passed"/"_corrected"/"_sharpness_jump"/…]
   * metadata["wohlklang_ordnung"] = {status, violated_goals, detail, violations}
   * metadata["vocal_drive_*"] (vocal_drive_telemetry-Felder)
+  * metadata["phase_hearing"] (lokale Kandidaten, keine Gesamtketten-Abnahme)
 """
 
 from __future__ import annotations
@@ -39,6 +40,27 @@ def _num(v: Any, default: float = 0.0) -> float:
         return default
 
 
+def _phase_findings(meta: dict) -> tuple[list[str], bool]:
+    reports = meta.get("phase_hearing")
+    if not isinstance(reports, list) or not reports:
+        return [], True
+    violations = []
+    unproven = False
+    for report in reports:
+        retained = report.get("retained") if isinstance(report, dict) else None
+        if not isinstance(retained, dict):
+            unproven = True
+            continue
+        unproven |= retained.get("evidence_complete") is not True
+        unproven |= retained.get("calibration_status") != "validated"
+        names = retained.get("violated_invariants")
+        if not isinstance(names, list):
+            unproven = True
+            continue
+        violations.extend(f"{report.get('phase_id', '?')}: {name}" for name in names)
+    return sorted(set(violations)), unproven
+
+
 def hearing_gate_status(meta: dict) -> str:
     """green | yellow | red — Ampel über alle Hör-Gates."""
     ag = _ag(meta)
@@ -50,6 +72,7 @@ def hearing_gate_status(meta: dict) -> str:
         return "red"
     if meta.get("vocal_drive_hard_revert") is True:
         return "red"
+    phase_violations, phase_unproven = _phase_findings(meta)
     # gelb: korrigiert, maskiert oder Nachbehandlung gequeued
     if (
         meta.get("einladungs_gate_corrected") is True
@@ -58,6 +81,12 @@ def hearing_gate_status(meta: dict) -> str:
         or meta.get("vocal_drive_blend", 1.0) < 1.0
         or bool(_inv(meta).get("fluctuation_regression"))
         or bool(_inv(meta).get("loudness_jump_regression"))
+        or phase_unproven
+        # Lokale Kandidaten können von nachgelagerten Gates verworfen worden sein.
+        or bool(phase_violations)
+        or ag.get("gate_passed") is not True
+        or _wo(meta).get("status") != "PASS"
+        or (meta.get("einladungs_gate_passed") is not True and _inv(meta).get("passed") is not True)
     ):
         return "yellow"
     return "green"
@@ -72,12 +101,17 @@ def hearing_gates_line(meta: dict) -> str:
 def hearing_gates_details(meta: dict) -> list[str]:
     """Detailzeilen für den Ergebnis-Banner."""
     out: list[str] = []
+    if not meta:
+        return [t("hearing.no_metadata")]
     ag = _ag(meta)
     wo = _wo(meta)
     if ag:
-        out.append(
-            t("hearing.audibility_passed") if ag.get("gate_passed") is not False else t("hearing.audibility_residual")
-        )
+        if ag.get("gate_passed") is True:
+            out.append(t("hearing.audibility_passed"))
+        elif ag.get("gate_passed") is False:
+            out.append(t("hearing.audibility_residual"))
+        else:
+            out.append(t("hearing.audibility_unproven"))
         if _num(ag.get("n_audible_unmasked")) > 0:
             out.append(t("hearing.audible_n", n=int(_num(ag.get("n_audible_unmasked")))))
         if ag.get("improvable_types"):
@@ -133,8 +167,15 @@ def hearing_gates_details(meta: dict) -> list[str]:
                         sharpness=f"{_num(inv.get('sharpness_jump_max')):.2f}",
                     )
                 )
-            else:
+            elif inv.get("passed") is True:
                 out.append(t("hearing.invite_ok"))
+            else:
+                out.append(t("hearing.invite_unproven"))
+    phase_violations, phase_unproven = _phase_findings(meta)
+    if phase_violations:
+        out.append(t("hearing.phase_violations", names=", ".join(phase_violations[:6])))
+    if phase_unproven:
+        out.append(t("hearing.phase_unproven"))
     return out or [t("hearing.no_metadata")]
 
 

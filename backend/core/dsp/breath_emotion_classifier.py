@@ -23,6 +23,8 @@ from enum import Enum
 
 import numpy as np
 
+from backend.core.audio_layout import mono_mix
+
 logger = logging.getLogger(__name__)
 
 
@@ -106,6 +108,7 @@ def classify_breath_emotions(
     sr: int,
     *,
     lookahead_s: float = 0.20,
+    raise_on_error: bool = False,
 ) -> list[BreathSegment]:
     """Erkennt und klassifiziert Atemgeräusche nach emotionalem Gehalt.
 
@@ -113,28 +116,37 @@ def classify_breath_emotions(
         audio:        Input Audio (mono oder stereo channels-first), float32.
         sr:           Sample-Rate (Hz).
         lookahead_s:  Vorausschau-Fenster für Energie-Anstieg-Erkennung [s].
+        raise_on_error: Messfehler an Beleg-Prüfer weiterreichen, nicht als leere Detektion ausgeben.
 
     Returns:
         Liste von BreathSegment — niemals None (Non-blocking, kann leer sein).
     """
     try:
+        if sr <= 0:
+            raise ValueError("Atemkandidaten-Messung benötigt eine positive Abtastrate")
         audio = np.asarray(audio, dtype=np.float32)
+        if audio.ndim not in (1, 2):
+            raise ValueError("Atemkandidaten-Messung benötigt Mono- oder Stereo-Audio")
+        if not np.isfinite(audio).all():
+            if raise_on_error:
+                raise ValueError("Atemkandidaten-Messung benötigt endliches Audio")
+            logger.warning("Atemkandidaten-Messung: nichtendliche Eingabewerte werden bereinigt")
         audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
-        mono = audio.mean(axis=0) if audio.ndim == 2 else audio
+        mono = mono_mix(audio)
 
         n_samples = len(mono)
         if n_samples < sr * 0.3:
             return []
 
         # Frame-Analyse
-        frame_len = int(sr * 0.025)  # 25 ms
-        hop = frame_len // 2
+        frame_len = max(1, int(sr * 0.025))  # 25 ms
+        hop = max(1, frame_len // 2)
 
         rms_list: list[float] = []
         flatness_list: list[float] = []
         centroid_list: list[float] = []
 
-        for i in range(0, n_samples - frame_len, hop):
+        for i in range(0, n_samples - frame_len + 1, hop):
             frame = mono[i : i + frame_len]
             rms_val = float(np.sqrt(np.mean(frame**2)))
             rms_list.append(rms_val)
@@ -205,7 +217,9 @@ def classify_breath_emotions(
         return segments
 
     except Exception as exc:
-        logger.debug("BreathEmotionClassifier nicht blockierend Fehlschlag: %s", exc)
+        logger.warning("BreathEmotionClassifier Messung fehlgeschlagen: %s", exc)
+        if raise_on_error:
+            raise
         return []
 
 

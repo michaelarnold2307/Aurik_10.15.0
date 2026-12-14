@@ -1045,10 +1045,19 @@ class TestPreventFirstQuietEdges:
         # §v10.303 Phase-0 (Apollo/DFN) ist reales ML — im Mock-Test
         # wie die Phasen selbst stubben (die Phasen sind ebenfalls gemockt).
         class _P0Noop:
-            def process(self, audio, sample_rate, material_type):
+            def process(self, audio, sample_rate, material_type, *, stage_observer=None):
                 return types.SimpleNamespace(applied=False, audio=audio, metadata={})
 
-        with patch("plugins.apollo_phase0_integration.ChainedPhase0Preprocessor", return_value=_P0Noop()):
+        retained = []
+
+        def observe(stage, before, after, sample_rate, *, path):
+            retained.append((stage, after.copy()))
+
+        with (
+            patch("plugins.apollo_phase0_integration.ChainedPhase0Preprocessor", return_value=_P0Noop()),
+            patch.object(restorer, "_observe_audio_stage", side_effect=observe),
+            patch("backend.core.unified_restorer_v3.as_completed", side_effect=lambda futures: reversed(list(futures))),
+        ):
             out, executed, _sk, _def = restorer._execute_pipeline(
                 audio=audio_in,
                 sample_rate=SR,
@@ -1059,6 +1068,9 @@ class TestPreventFirstQuietEdges:
                 original_audio_reference=audio_in.copy(),
                 quiet_edge_profile=quiet_profile,
             )
+        assert {"phase_99_gain_a", "phase_99_gain_b"} <= {stage for stage, _ in retained}
+        assert retained[-1][0] == "pipeline/final_output"
+        np.testing.assert_array_equal(retained[-1][1], out)
 
         ref_edge_peak = float(np.percentile(np.abs(audio_in[:SR]), 99.9))
         out_intro_peak = float(np.percentile(np.abs(out[:SR]), 99.9))

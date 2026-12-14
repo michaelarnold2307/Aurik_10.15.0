@@ -221,7 +221,11 @@ def main(argv: list[str] | None = None) -> int:
     nie_schlechter_input = all(z["sdr_aspade_db"] >= z["sdr_input_db"] - 1e-3 for z in zeilen)
     harmonik_ok = all(z["harmonik_aspade"] <= z["harmonik_input"] + 1e-6 for z in zeilen)
     objektiv = bool(nie_schlechter_pchip and nie_schlechter_input and harmonik_ok)
-    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(Path(args.hoerbeleg) if args.hoerbeleg else None, KANAL)
+    from scripts.erstelle_hoerproben import hearing_render_spec
+
+    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(
+        Path(args.hoerbeleg) if args.hoerbeleg else None, KANAL, render_spec=hearing_render_spec(KANAL)
+    )
     volltitel_bestanden, volltitel_status = pruefe_volltitel(
         Path(args.volltitel_paare) if args.volltitel_paare else None,
         lambda audio, sr: _declip_lauf(audio, sr, aspade_an=True),

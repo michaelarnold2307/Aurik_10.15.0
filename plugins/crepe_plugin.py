@@ -3,14 +3,14 @@ CREPE Plugin — Direkte ONNX-Inferenz (kein Docker)
 ===================================================
 
 Pitch-Detection mit CREPE (Convolutional Representation for Pitch Estimation)
-via lokal gebündeltem ONNX-Modell (models/crepe/crepe/model-full.onnx, 89 MB).
+via lokal gebündeltem ONNX-Modell (models/crepe/crepe.onnx, 89 MB).
 
 Kein Docker, kein Netzwerk — vollständig out-of-the-box nutzbar.
 
 Modell-Spezifikation:
     Input:  ("input",      [N, 1024]) float32  @ 16 000 Hz, Fenster zentriert
     Output: ("classifier", [N,  360]) float32  Salience-Werte über 360 Pitch-Bins
-    Pitch-Bins: f_i = 10.0 · 2^(i · 20/1200) · 32.703195 Hz  für i = 0..359
+    Pitch-Bins: f_i = 10 · 2^((1997.3794084376191 + 20·i)/1200) Hz, i = 0..359
 
 Referenz:
     Kim et al. (2018) — "CREPE: A Convolutional Representation for Pitch Estimation"
@@ -35,8 +35,14 @@ import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+from backend.core.audio_layout import mono_mix
+
+if TYPE_CHECKING:
+    import onnxruntime as ort
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +59,8 @@ _CREPE_ONNX_PATH = _PROJECT_ROOT / "models" / "crepe" / "crepe.onnx"
 _CREPE_SR: int = 16_000
 _FRAME_LENGTH: int = 1024
 _HOP_SAMPLES: int = 160  # 10 ms @ 16 kHz
+_FRAME_STD_FLOOR: float = 1e-8
+_LOCAL_AVERAGE_RADIUS: int = 4
 
 # 360 Pitch-Bins (CREPE offizielle Formel, Kim et al. 2018):
 #   cents_i = i * 20.0 + 1997.3794084376191  (20 Cent pro Bin, Offset = ~C1)
@@ -113,9 +121,9 @@ class CrepePlugin:
         1. Resample Audio auf 16 000 Hz (CREPE-Trainings-SR)
         2. Frame-Extraktion: Hop = 10 ms = 160 Samples; Länge = 1024 Samples
            Padding: halbe Fensterlänge vorne/hinten (zentrierte Frames)
-        3. Normalisierung: Mean-Subtraction + Amplitude-Normierung pro Frame
+        3. Normalisierung: Mean-Subtraction + Standardabweichung pro Frame
         4. ONNX-Batch-Inferenz → Salience-Matrix (N × 360)
-        5. F0 = Σ(f_i · s_i) / Σ(s_i) — gewichteter Durchschnitt der Pitch-Bins
+        5. Salience-gewichtete Cents im lokalen Maximum ±4 Bins → F0
         6. Voicing-Wahrscheinlichkeit = max(salience_i) pro Frame
         7. Zeitstempel: t_i = (i · 160) / 16 000 Sekunden
 
@@ -123,7 +131,7 @@ class CrepePlugin:
     """
 
     def __init__(self) -> None:
-        self._session: object | None = None
+        self._session: ort.InferenceSession | None = None
         self._model_used: str = "dsp_pyin"
         self._result_cache: dict[str, CrepeResult] = {}  # SHA256-Cache (§3.8)
         self._cache_lock: threading.Lock = threading.Lock()
@@ -199,7 +207,6 @@ class CrepePlugin:
             # Ein Dummy-Run mit kleinem Batch eliminiert den 13s→6s Kaltstart-Nachteil.
             try:
                 _dummy = np.zeros((1, _FRAME_LENGTH), dtype=np.float32)
-                assert isinstance(self._session, ort.InferenceSession)
                 self._session.run(["classifier"], {"input": _dummy})
                 logger.debug("CREPE ONNX warmup inference abgeschlossen")
             except Exception as _exc:
@@ -243,8 +250,7 @@ class CrepePlugin:
         Raises:
             Kein Raise — Fallback auf leer bei totalem Fehler.
         """
-        if audio.ndim > 1:
-            audio = np.mean(audio, axis=-1)
+        audio = mono_mix(audio)
         audio = np.nan_to_num(np.asarray(audio, dtype=np.float32))
 
         # SHA256-Cache (§3.8): Identische Audio-Eingaben werden nicht erneut berechnet
@@ -264,7 +270,7 @@ class CrepePlugin:
             try:
                 self._load_model()
             except Exception as _reload_exc:
-                logger.debug("CREPE-Reload fehlgeschlagen (Fallback-Kette bleibt): %s", _reload_exc)
+                logger.debug("CREPE-Neuladen fehlgeschlagen (Ersatzkette bleibt): %s", _reload_exc)
 
         result = self._analyze_onnx(audio, sr) if self._session is not None else self._analyze_pyin(audio, sr)
         with self._cache_lock:
@@ -286,10 +292,10 @@ class CrepePlugin:
         except Exception:
             logger.warning("crepe_plugin.py::_analyze_onnx Ersatzpfad", exc_info=True)
         try:
-            import onnxruntime as ort
             import scipy.signal as sps
 
-            assert isinstance(self._session, ort.InferenceSession)
+            # Der GPU-Guard kapselt den Konstruktor als Funktion, nicht als Typ.
+            assert self._session is not None
 
             # 1) Resample auf 16 kHz
             if sr != _CREPE_SR:
@@ -322,9 +328,8 @@ class CrepePlugin:
 
             # 3) Normalisierung pro Frame
             frames -= np.mean(frames, axis=1, keepdims=True)
-            frame_max = np.max(np.abs(frames), axis=1, keepdims=True)
-            frame_max = np.where(frame_max < 1e-7, 1.0, frame_max)
-            frames = (frames / frame_max).astype(np.float32)
+            frame_std = np.maximum(np.std(frames, axis=1, keepdims=True), _FRAME_STD_FLOOR)
+            frames = (frames / frame_std).astype(np.float32)
 
             # 4) Chunk-Streaming: Inferenz in _CHUNK_FRAMES-großen Batches
             #    → vollständige Abdeckung aller Frames ohne Subsampling-Verlust
@@ -341,11 +346,13 @@ class CrepePlugin:
                 )  # (C, 360)
                 sal_chunk = np.nan_to_num(sal_chunk).clip(0.0, 1.0)
 
-                # 6) F0-Schätzung: gewichteter Durchschnitt der 360 Pitch-Bins
-                row_sum = sal_chunk.sum(axis=1, keepdims=True)
-                row_sum = np.where(row_sum < 1e-12, 1.0, row_sum)
-                norm = sal_chunk / row_sum
-                f0_hz_parts.append(norm.dot(_CREPE_FREQS))  # (C,)
+                # Referenzdecoder: lokale Cents, keine Mischung entfernter Nebenmaxima.
+                peak = sal_chunk.argmax(axis=1)
+                local = np.abs(np.arange(len(_CENTS_MAPPING))[None, :] - peak[:, None]) <= _LOCAL_AVERAGE_RADIUS
+                weights = np.where(local, sal_chunk, 0.0)
+                weight_sum = weights.sum(axis=1)
+                cents = (weights * _CENTS_MAPPING).sum(axis=1) / np.maximum(weight_sum, 1e-12)
+                f0_hz_parts.append(np.where(weight_sum > 1e-12, 10.0 * np.exp2(cents / 1200.0), 0.0))
                 voiced_parts.append(sal_chunk.max(axis=1).clip(0.0, 1.0))
                 sal_parts.append(sal_chunk.max(axis=1))
 

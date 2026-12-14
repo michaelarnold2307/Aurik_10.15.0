@@ -17,6 +17,7 @@ Referenz: AGENTS.md §1 (Normative Kette), .github/copilot-instructions.md §V4 
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -43,6 +44,22 @@ def _defect_audibility_evidence(meta: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(report, dict):
         report = meta.get("audibility_gate")
     return dict(report) if isinstance(report, dict) else None
+
+
+def _hearing_evidence(meta: dict[str, Any]) -> dict[str, Any]:
+    evidence: dict[str, Any] = {}
+    for name, expected_type in (("phase_hearing", list), ("perceptual_council_evidence", dict)):
+        raw = meta.get(name)
+        evidence[name] = None
+        if raw is None:
+            continue
+        try:
+            if not isinstance(raw, expected_type):
+                raise TypeError(f"{expected_type.__name__} erwartet")
+            evidence[name] = json.loads(json.dumps(raw, allow_nan=False))
+        except (TypeError, ValueError) as exc:
+            logger.warning("Hörbeleg-Metadatum %s nicht exportierbar, unbewiesen: %s", name, exc)
+    return evidence
 
 
 def _export_level_dbfs(audio: np.ndarray) -> float:
@@ -593,6 +610,7 @@ def build_export_quality_gate_payload(
             else None
         ),
         "defect_residual_audibility": audibility_report,
+        **_hearing_evidence(meta),
         "audibility_evidence_status": str((audibility_report or {}).get("evidence_state", "not_provided")),
         "thresholds_source": str(_export_gate_thresholds_source),
         "signal_signature": {
@@ -760,6 +778,7 @@ def build_export_metadata(result: object, **tag_kwargs):
         genre=tag_kwargs.get("genre") or None,
         comment=tag_kwargs.get("comment") or None,
         fidelity_guards=_guards,
+        **_hearing_evidence(meta),
     )
     return em
 

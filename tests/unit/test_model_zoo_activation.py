@@ -330,7 +330,7 @@ def test_zoo_registry_reflects_activation():
     from backend.core.model_zoo_registry import get_model
 
     sgmse = get_model("sgmse_plus")
-    assert sgmse is not None and sgmse.status == "active"
+    assert sgmse is not None and sgmse.status == "gated"
     assert "_run_denoise" in (sgmse.integration or "")
 
     mp = get_model("mp_senet")
@@ -346,7 +346,7 @@ def test_zoo_registry_lists_stem_models_with_truthful_training_status():
     """Cantus/Symphonia sind sichtbar, aber vor Evidenz nicht produktiv markiert."""
     from backend.core import model_zoo_registry
 
-    assert model_zoo_registry._PROJECT.name == "Aurik_Standalone"
+    assert (model_zoo_registry._PROJECT / "backend/core/model_zoo_registry.py").is_file()
     cantus = model_zoo_registry.get_model("cantus")
     symphonia = model_zoo_registry.get_model("symphonia")
     assert cantus is not None and cantus.status == "training"

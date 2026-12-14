@@ -449,6 +449,59 @@ def test_build_export_metadata_no_guards_yields_none():
     assert em.fidelity_guards is None
 
 
+def test_phase_hearing_evidence_survives_bridge_and_audio_export(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from backend.api.bridge import build_export_metadata, build_export_quality_gate_payload
+    from backend.core.dsp.level_1_invariants_guard import Level1Result
+
+    hearing = [
+        {
+            "phase_id": "phase_test",
+            "scope": "paired_phase_segment",
+            "retained": Level1Result(consonant_clarity=0.95).as_evidence(),
+        }
+    ]
+    council = {"evidence_status": "unproven", "holistic_score": None}
+    result = SimpleNamespace(
+        metadata={"phase_hearing": hearing, "perceptual_council_evidence": council},
+        audio=np.zeros(1024, dtype=np.float32),
+        quality_estimate=0.5,
+    )
+    payload = build_export_quality_gate_payload(result)
+    metadata = build_export_metadata(result)
+    for supplied_metadata in (metadata, None):
+        path = export_audio(
+            result.audio,
+            48000,
+            "with_metadata" if supplied_metadata else "with_payload",
+            metadata=supplied_metadata,
+            quality_gate=payload,
+            output_dir=str(tmp_path),
+        )
+        with open(os.path.splitext(path)[0] + ".json", encoding="utf-8") as stream:
+            saved = json.load(stream)
+        with open(path + ".export_metrics.json", encoding="utf-8") as stream:
+            embedded = json.load(stream)["processing_metadata"]
+        assert saved["phase_hearing"] == hearing
+        assert saved["perceptual_council_evidence"] == council
+        assert json.loads(embedded["phase_hearing"]) == hearing
+        assert json.loads(embedded["perceptual_council_evidence"]) == council
+        assert saved["phase_hearing"][0]["retained"]["singer_identity"] is None
+
+
+def test_invalid_phase_measurements_are_not_exported_as_zero(caplog):
+    from types import SimpleNamespace
+
+    from backend.api.bridge import build_export_metadata
+
+    result = SimpleNamespace(metadata={"phase_hearing": [{"singer_identity": float("nan")}]})
+    metadata = build_export_metadata(result)
+    assert metadata.phase_hearing is None
+    assert "unbewiesen" in caplog.text
+
+
 def test_build_export_metadata_sanitizes_nan():
     """build_export_metadata must sanitize NaN/Inf values in guard dicts."""
     from types import SimpleNamespace

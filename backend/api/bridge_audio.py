@@ -251,6 +251,8 @@ def prepare_export_audio(audio: np.ndarray, sample_rate: int, *, bit_depth: int 
     """
     import hashlib
 
+    if bit_depth not in (16, 24, 32):
+        raise ValueError(f"PCM-Export: bit_depth muss 16, 24 oder 32 sein, nicht {bit_depth}")
     audio = np.asarray(np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0), dtype=np.float64)
     audio = np.clip(audio, -1.0, 1.0)
     # §G4 (GEBOTE.md): Jeder Export MUSS das CD-charakteristische Rauschprofil enthalten.

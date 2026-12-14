@@ -47,6 +47,7 @@ import traceback
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from functools import partial, wraps
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Optional, cast
 
@@ -59,7 +60,7 @@ _uv3_logging.getLogger(__name__).info(
     "(30 fixes: + rs-Display-Konsistenz 63.5, transport_bump-Normalisierung B3, "
     "VQI-Fenster, OLA-Edge-Guard, Groove-Onset-Verlust-Guard, ...)"
 )
-from backend.core.defect_scanner import DefectScanner, DefectScoreView, DefectType, MaterialType
+from backend.core.defect_scanner import DefectScanner, DefectScore, DefectScoreView, DefectType, MaterialType
 from backend.core.musical_goals.adaptive_goal_resolver import (
     resolve_adaptive_goal_thresholds as _resolve_adaptive_goal_thresholds_fn,
 )
@@ -1992,6 +1993,7 @@ class UnifiedRestorerV3:
         self._closed_loop_last_strength: float = 1.0
         # §0/§2.46 HF-Hallucination-Guard: per-phase metadata (initialized in _execute_pipeline reset).
         self._phase_metadata_accumulator: dict[str, Any] = {}
+        self._phase_hearing_events: list[dict[str, Any]] = []
         # D3: Per-Kontributor-Beiträge für die konstruktive Ordnungs-Reparatur
         # (§G188 (GEBOTE.md)) — Reset pro Pipeline-Lauf (§V8 (copilot-instructions.md)).
         self._d3_beitraege: dict[str, np.ndarray] = {}
@@ -8137,6 +8139,7 @@ class UnifiedRestorerV3:
                 return None
             try:
                 phase_instance = meta["class"]()
+                self._attach_phase_hearing_observer(phase_instance, phase_id)
                 self._phase_cache[phase_id] = phase_instance
                 return phase_instance  # type: ignore[return-value, no-any-return]
             except Exception as exc:
@@ -8186,7 +8189,16 @@ class UnifiedRestorerV3:
         """
         # §v10.450: Chunked-Streaming — KEINE Ausnahmen. Audio > 120s
         # wird IMMER gechunked. RAM O(1), Modelle bleiben geladen.
-        # §v10.451: audio.shape[0] (nicht shape[-1] = Kanäle bei Stereo)
+        # Der Chunk-Pfad erhält samples-first; der Dispatch zählt die Zeitachse.
+        # §G1/§V8 (copilot-instructions.md): Neue Songs erben keine Analyse des Vorgängers.
+        _song_continuation = bool(kwargs.pop("_song_continuation", False))
+        if not _song_continuation and not getattr(self, "_in_chunked", False):
+            self._active_defekt_hint = None
+            self._crackle_severity_denker = 0.0
+            self._restoration_context = {}
+            self._panns_singing = 0.0
+            self._wohlklang_strength_multiplier = 1.0
+            self._phase_hearing_events = []
         # §v10.452: _in_chunked Guard gegen Rekursion
         # §v10.14 Wohlklang-Garantie: Reset nur beim Top-Level-Aufruf (multiplier==1.0).
         if abs(float(getattr(self, "_wohlklang_strength_multiplier", 1.0)) - 1.0) < 0.01:
@@ -8199,6 +8211,10 @@ class UnifiedRestorerV3:
         # §P1-10 (2026-09-08): _resolved_sent_keys pro restore()-Aufruf zurücksetzen —
         # sonst werden behobene Defekttypen nur im ersten Song/Chunk an die GUI
         # gesendet und die Chip-Rückwärtszählung bleibt in Folgeläufen stumm.
+        self._resolved_defects_accumulator: dict[str, float] = {}
+        self._resolved_defect_counts_acc: dict[str, int] = {}
+        self._phase_deltas = {}
+        self._defect_result_scores: dict[DefectType, DefectScore] = {}
         self._resolved_sent_keys: set[str] = set()
         # §GUI-T6: Live-Goal-Snapshot pro Song zurücksetzen (kein Stale-Leck).
         self._live_goal_scores: dict[str, float] = {}
@@ -8214,7 +8230,16 @@ class UnifiedRestorerV3:
         # §v10.x Additive Schritt-Zählung pro Song zurücksetzen.
         self._step_no = 0
         self._step_total = 0
-        _n_total = audio.shape[0]
+        from backend.core.audio_layout import (
+            is_channels_first,
+            is_samples_first,
+            sample_axis,
+            to_channels_first,
+            to_samples_first,
+        )
+
+        _n_total = audio.shape[sample_axis(audio)]
+        _input_samples_first = is_samples_first(audio)
 
         # §F-Kollaps: env-gegateter Eingangs-Dump (research-only,
         # nur mit AURIK_STUFEN_DUMP=1 aktiv) — zeigt, ob das Audio
@@ -8285,7 +8310,10 @@ class UnifiedRestorerV3:
             _n_total, sample_rate, in_chunked=bool(getattr(self, "_in_chunked", False)), whole_song=_whole_song
         ):
             logger.info("🎵 Chunked-Streaming: %.1fs Audio → RAM O(1)", _n_total / sample_rate)
-            return self._restore_chunked(audio, sample_rate, progress_callback, **kwargs)
+            _chunked_result = self._restore_chunked(to_samples_first(audio), sample_rate, progress_callback, **kwargs)
+            if is_channels_first(audio):
+                _chunked_result.audio = to_channels_first(_chunked_result.audio)
+            return _chunked_result
 
         # §OOM-Guard-Fix (2026-09-07): Buffer-Größe VOR der ersten Transformation
         # erfassen — _lay_norm_cf()/astype() normalisieren die Array-Klasse und
@@ -8688,16 +8716,19 @@ class UnifiedRestorerV3:
         # restored. HPSS, STFT and ML metrics produce garbage on such tiny buffers and
         # trigger misleading warnings (PQS-MOS, 8×RT violations, Musical Goals).
         # Return a no-op pass-through result immediately to avoid polluting the log.
-        _MIN_MEANINGFUL_SAMPLES = 4800  # 100 ms @ 48 kHz
-        _audio_size_check = audio.size
+        _MIN_MEANINGFUL_SAMPLES = round(0.1 * sample_rate)
+        _audio_size_check = _n_total
         if _audio_size_check < _MIN_MEANINGFUL_SAMPLES:
             logger.debug(
                 "wiederherstellen(): Signal zu kurz (%d Samples < %d) — Pass-Through ohne Verarbeitung.",
                 _audio_size_check,
                 _MIN_MEANINGFUL_SAMPLES,
             )
+            _short_audio = np.clip(np.nan_to_num(audio.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
+            if _input_samples_first:
+                _short_audio = to_samples_first(_short_audio)
             return RestorationResult(
-                audio=np.clip(np.nan_to_num(audio.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0),
+                audio=_short_audio,
                 config=self.config,
                 material_type=MaterialType.UNKNOWN,
                 defect_scores={},
@@ -13995,6 +14026,7 @@ class UnifiedRestorerV3:
                     sample_rate=sample_rate,
                     panns_singing=_slr_panns,
                     restoration_context=self._restoration_context,
+                    stage_observer=partial(self._observe_audio_stage, path="stem_restoration"),
                 )
                 if _slr_result is not None:
                     _slr_metadata = {
@@ -23710,6 +23742,7 @@ class UnifiedRestorerV3:
                 "song_context_map": getattr(self, "_song_context_map_meta", None),
                 # §G8 (copilot-instructions.md): bisher nur geschriebene Entscheidungs-Diagnosen, report-only.
                 "phase_decision_diagnostics": self._phase_decision_diagnostics_meta(),
+                "phase_hearing": self._phase_hearing_snapshot(),
                 # Perzeptuelle Scores für GUI
                 "mushra_score": float(_dnh_mushra),
                 "do_no_harm_hpi_score": float(_dnh_hpi),
@@ -24879,6 +24912,7 @@ class UnifiedRestorerV3:
             )
             # §2.53b: Denker-Plan bleibt über den Wohlklang-Re-Run hinweg Source of Truth.
             _retry_kwargs = dict(kwargs)
+            _retry_kwargs["_song_continuation"] = True
             if _precomputed_phase_plan:
                 _retry_kwargs["precomputed_phase_plan"] = list(_precomputed_phase_plan)
 
@@ -34627,6 +34661,124 @@ class UnifiedRestorerV3:
         except Exception:
             logger.debug("Phasen-Heartbeat-Log fehlgeschlagen", exc_info=True)
 
+    def _attach_phase_hearing_observer(self, phase: Any, phase_id: str) -> None:
+        """Erfasst auch PMGG-/Retry-/Kanal-/Parallel-Aufrufe der privaten Phaseninstanz."""
+        process = phase.process
+
+        @wraps(process)
+        def observed_process(audio: np.ndarray, *args: Any, **kwargs: Any) -> Any:
+            before = np.array(audio, copy=True)
+            result = process(audio, *args, **kwargs)
+            sr = int(kwargs.get("sample_rate", kwargs.get("sr", args[0] if args else 48000)))
+            self._observe_audio_stage(
+                phase_id,
+                before,
+                result.audio if hasattr(result, "audio") else result,
+                sr,
+                path="registered_phase_process",
+            )
+            return result
+
+        phase.process = observed_process
+
+    def _observe_audio_stage(
+        self, stage_id: str, before: np.ndarray, after: np.ndarray, sample_rate: int, *, path: str
+    ) -> None:
+        """Reine Beobachtung eines benannten Signalpfads, kein nachträglicher Eingriff."""
+        from backend.core.dsp.level_1_invariants_guard import observe_level_1_stage
+
+        report = observe_level_1_stage(stage_id, before, after, sample_rate, path=path)
+        if not hasattr(self, "_phase_hearing_events"):
+            self._phase_hearing_events = []
+        self._phase_hearing_events.append(report)
+
+    def _phase_hearing_snapshot(self) -> list[dict[str, Any]]:
+        """Kanonische Belegreihenfolge statt nichtdeterministischer Thread-Abschlussfolge."""
+        import json
+
+        return sorted(
+            getattr(self, "_phase_hearing_events", []),
+            key=lambda report: json.dumps(report, sort_keys=True, allow_nan=False),
+        )
+
+    def _apply_phase_hearing_guard(
+        self,
+        phase_id: str,
+        audio: np.ndarray,
+        result: Any,
+        sample_rate: int,
+        *,
+        report_only: bool = False,
+        observation_path: str = "profiled_phase",
+    ) -> None:
+        """Prüft den Guard-Kandidaten oder beobachtet den letzten Phasenausgang ohne Eingriff."""
+        from backend.core.dsp.level_1_invariants_guard import (
+            Level1Result,
+            build_phase_hearing_report,
+            check_level_1_invariants,
+        )
+
+        candidate = Level1Result()
+        retained = candidate
+        applied_blend_factor = 1.0
+        error = None
+        try:
+            # Songweite VQI-/Atem-Werte sind keine Messung dieses Phasenpaares (Hörordnung §3).
+            candidate = check_level_1_invariants(audio, result.audio, sample_rate)
+            retained = candidate
+            if not report_only and candidate.blend_factor < 1.0:
+                result.audio = np.clip(
+                    (candidate.blend_factor * result.audio + (1.0 - candidate.blend_factor) * audio).astype(np.float32),
+                    -1.0,
+                    1.0,
+                )
+                applied_blend_factor = candidate.blend_factor
+                retained = check_level_1_invariants(audio, result.audio, sample_rate)
+                logger.info(
+                    "Ebene-1 %s: blend=%.3f; Kandidat=%s; verbleibend=%s",
+                    phase_id,
+                    candidate.blend_factor,
+                    candidate.violated_invariants,
+                    retained.violated_invariants,
+                )
+            elif report_only and retained.violated_invariants:
+                logger.warning(
+                    "Ebene-1 %s: lokale Schlussmessung mit Befunden %s, Gesamtketten-Abnahme offen",
+                    phase_id,
+                    retained.violated_invariants,
+                )
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as exc:
+            error = str(exc)
+            retained = Level1Result()
+            logger.warning("Ebene-1 %s unbewiesen: %s", phase_id, exc)
+
+        report = build_phase_hearing_report(
+            phase_id,
+            candidate,
+            retained,
+            path=observation_path,
+            report_only=report_only,
+            applied_blend_factor=applied_blend_factor,
+            error=error,
+        )
+        if not hasattr(self, "_phase_hearing_events"):
+            self._phase_hearing_events = []
+        self._phase_hearing_events.append(report)
+        if hasattr(result, "metadata") and isinstance(result.metadata, dict):
+            result.metadata["level_1_evidence"] = report
+            for name in (
+                "singer_identity",
+                "consonant_clarity",
+                "vibrato_rate_error_hz",
+                "vibrato_depth_preservation",
+                "emotional_arc_correlation",
+                "breath_change_percent",
+            ):
+                result.metadata[f"level_1_{name}"] = getattr(retained, name)
+            result.metadata["level_1_violated"] = list(retained.violated_invariants)
+        else:
+            logger.warning("Ebene-1 %s: Phasenergebnis ohne Metadaten, Beleg nur im Laufbericht", phase_id)
+
     def _profiled_phase_call(self, phase, audio: np.ndarray, **kwargs):  # pyright: ignore[reportGeneralTypeIssues]
         """Führt eine Phase mit Zeit- und (optional) Speicherprofiling aus.
 
@@ -35510,7 +35662,7 @@ class UnifiedRestorerV3:
                 # Phase-Wrapper: isolierter Aufruf, gibt nur np.ndarray zurück
                 def _probe_phase_wrapper(seg: np.ndarray, **kw: Any) -> np.ndarray:
                     try:
-                        _r = phase.process(seg, **kw)
+                        _r = phase.process(seg.copy(), **kw)
                         if hasattr(_r, "audio") and isinstance(_r.audio, np.ndarray):
                             return _safe_asarray(_r.audio, dtype=np.float32)  # type: ignore[no-any-return]
                         if isinstance(_r, np.ndarray):
@@ -35949,7 +36101,7 @@ class UnifiedRestorerV3:
                     (getattr(self, "_restoration_context", None) or {}).get("pim_intensity_map"),
                 )
 
-                result = phase.process(audio, **kwargs)
+                result = phase.process(audio.copy(), **kwargs)
 
                 if _perf_tracker is not None:
                     _perf_tracker.end_phase(
@@ -36545,9 +36697,10 @@ class UnifiedRestorerV3:
 
                     _sr_vdg = int(kwargs.get("sample_rate", 48000) or 48000)
                     _vdg_result = _check_vibrato_depth(audio, result.audio, _sr_vdg)
-                    _vdg_reduction = float(getattr(_vdg_result, "depth_reduction_pct", 0.0) or 0.0)
-                    _vdg_preservation = float(np.clip(1.0 - (_vdg_reduction / 20.0), 0.0, 1.0))
-                    if _vdg_reduction > 10.0:
+                    _vdg_measured = _vdg_result.measurement_status == "measured"
+                    _vdg_reduction = float(_vdg_result.depth_reduction_pct) if _vdg_measured else None
+                    _vdg_candidate_reduction = _vdg_reduction
+                    if _vdg_reduction is not None and _vdg_reduction > 10.0:
                         # Globale Safety-Blend-Reduktion als konservativer Fallback,
                         # falls keine frame-genaue Vibrato-Mask für die Phase vorliegt.
                         _vdg_wet = 0.50
@@ -36562,15 +36715,27 @@ class UnifiedRestorerV3:
                             _vdg_reduction,
                             _vdg_wet,
                         )
-                    if hasattr(result, "metadata") and isinstance(result.metadata, dict):
-                        result.metadata["vibrato_depth_reduction_pct"] = round(_vdg_reduction, 3)
-                        result.metadata["vibrato_depth_preservation"] = round(_vdg_preservation, 4)
-                    _update_vocal_quality_metrics(
-                        vibrato_depth_preservation=_vdg_preservation,
-                        vibrato_depth_preserved=_vdg_preservation,
+                        _vdg_result = _check_vibrato_depth(audio, result.audio, _sr_vdg)
+                        _vdg_reduction = (
+                            float(_vdg_result.depth_reduction_pct)
+                            if _vdg_result.measurement_status == "measured"
+                            else None
+                        )
+                    _vdg_preservation = (
+                        float(np.clip(1.0 - _vdg_reduction / 100.0, 0.0, 1.0)) if _vdg_reduction is not None else None
                     )
+                    if hasattr(result, "metadata") and isinstance(result.metadata, dict):
+                        result.metadata["vibrato_depth_candidate_reduction_pct"] = _vdg_candidate_reduction
+                        result.metadata["vibrato_depth_measurement_status"] = _vdg_result.measurement_status
+                        result.metadata["vibrato_depth_reduction_pct"] = _vdg_reduction
+                        result.metadata["vibrato_depth_preservation"] = _vdg_preservation
+                    if _vdg_preservation is not None:
+                        _update_vocal_quality_metrics(
+                            vibrato_depth_preservation=_vdg_preservation,
+                            vibrato_depth_preserved=_vdg_preservation,
+                        )
             except Exception as _vdg_exc:
-                logger.debug("§0p VibratoDepthGuard nicht blockierend: %s", _vdg_exc)
+                logger.warning("§0p VibratoDepthGuard unbewiesen: %s", _vdg_exc)
 
         # §0p [RELEASE_MUST] Formant-Integrität-Wächter — F1–F4 ±2 dB Rollback.
         # Nur für Vokal-schwere Phasen, nur wenn panns_singing ≥ 0.25 (§0p Invariante).
@@ -37302,58 +37467,7 @@ class UnifiedRestorerV3:
             except Exception as _ho_retreat_exc:
                 logger.debug("§SCK-R/§WBG-R Eskalation nicht blockierend: %s", _ho_retreat_exc)
 
-            # §Ebene-1 Invarianten-Guard (Hörordnung §3): Fünf unverhandelbare Hör-Invarianten
-            # werden nach jeder Phase geprüft. Verletzt eine Phase eine dieser Invarianten,
-            # wird die Phase geblendet — nicht erst am Pipeline-Ende „wiederhergestellt".
-            # 1. Stimm-Identität (≥ 0.92)  2. Konsonanten-Klarheit (≥ 0.85)
-            # 3. Vibrato-Erhalt (Rate-Fehler ≤ 0.3 Hz, Tiefe ≥ 0.85)
-            # 4. Dynamikbogen (Arc-Corr ≥ 0.70)  5. Atem-Zeitstruktur (≤ 10 % Änderung)
-            try:
-                from backend.core.dsp.level_1_invariants_guard import check_level_1_invariants as _l1_check
-
-                # Kontext für Level-1 Guard zusammenstellen
-                _l1_ctx = {}
-                if isinstance(getattr(self, "_restoration_context", None), dict):
-                    rctx = self._restoration_context
-                    _l1_ctx["vqi_result"] = rctx.get("vqi_result") or {}
-                    _l1_ctx["breath_zones"] = rctx.get("breath_zones") or []
-                    _l1_ctx["vibrato_info"] = rctx.get("vibrato_info")
-
-                _l1_result = _l1_check(audio, result.audio, _sr_guards, context=_l1_ctx)
-
-                if _l1_result.blend_factor < 1.0:
-                    # Invariante verletzt → Phase geblendet
-                    result.audio = np.clip(
-                        (_l1_result.blend_factor * result.audio + (1.0 - _l1_result.blend_factor) * audio).astype(
-                            np.float32
-                        ),
-                        -1.0,
-                        1.0,
-                    )
-                    logger.info(
-                        "§Ebene-1 Invarianten verletzt (%s): blend=%.2f — %s",
-                        _pid_guards,
-                        _l1_result.blend_factor,
-                        ", ".join(_l1_result.violated_invariants),
-                    )
-
-                # Metadaten für Diagnose speichern
-                if hasattr(result, "metadata") and isinstance(result.metadata, dict):
-                    result.metadata["level_1_singer_identity"] = round(_l1_result.singer_identity, 4)
-                    result.metadata["level_1_consonant_clarity"] = round(_l1_result.consonant_clarity, 4)
-                    result.metadata["level_1_vibrato_rate_error_hz"] = round(_l1_result.vibrato_rate_error_hz, 3)
-                    result.metadata["level_1_vibrato_depth_preservation"] = round(
-                        _l1_result.vibrato_depth_preservation, 4
-                    )
-                    result.metadata["level_1_emotional_arc_correlation"] = round(
-                        _l1_result.emotional_arc_correlation, 4
-                    )
-                    result.metadata["level_1_breath_change_percent"] = round(_l1_result.breath_change_percent, 4)
-                    if _l1_result.violated_invariants:
-                        result.metadata["level_1_violated"] = list(_l1_result.violated_invariants)
-
-            except Exception as _l1_exc:
-                logger.debug("§Ebene-1 Invarianten-Guard nicht blockierend: %s", _l1_exc)
+            self._apply_phase_hearing_guard(_pid_guards, audio, result, _sr_guards)
 
             # §Ebene-0 Vocal-Overdrive-Guard (backend/core/dsp/vocal_overdrive_guard.py):
             # harte Inkrementell-Invariante — keine Phase darf dem Gesang nichtlinearen
@@ -38211,7 +38325,7 @@ class UnifiedRestorerV3:
                             _re_kwargs = dict(kwargs)
                             _re_kwargs["strength"] = _reduced_strength
                             try:
-                                _re_result = phase.process(audio, **_re_kwargs)
+                                _re_result = phase.process(audio.copy(), **_re_kwargs)
                                 _re_post = getattr(
                                     _re_result, "audio", _re_result if isinstance(_re_result, np.ndarray) else None
                                 )
@@ -38593,6 +38707,10 @@ class UnifiedRestorerV3:
         except Exception as _recal_exc:
             logger.debug("§G82 Rekalibrierungs-Kontext-Aktualisierung nicht blockierend: %s", _recal_exc)
 
+        # Nach PID-/Budget-Updates nur beobachten, sonst beziehen sie sich auf anderes Audio.
+        self._apply_phase_hearing_guard(
+            str(getattr(phase_metadata, "phase_id", "unknown")), audio, result, sample_rate, report_only=True
+        )
         return result
 
     # ------------------------------------------------------------------
@@ -38946,6 +39064,7 @@ class UnifiedRestorerV3:
                 current_audio,
                 sample_rate,
                 material_type,
+                stage_observer=partial(self._observe_audio_stage, path="phase0"),
             )
             if _p0_result.applied:
                 current_audio = _p0_result.audio
@@ -39371,10 +39490,10 @@ class UnifiedRestorerV3:
         }
         # §v10.18: resolved_defects accumulator — Phasen melden behobene Defekte
         # (z.B. Phase 07 meldet CLIPPING=0.0 → Phase 23 sieht reduzierte Severity)
-        self._resolved_defects_accumulator: dict[str, float] = {}
+        self._resolved_defects_accumulator = {}
         # §v10.802 GUI-Sync: Echte Behebungs-Zählungen (DefectType → Instanzen)
         # für den Echtzeit-Defektzähler der GUI.
-        self._resolved_defect_counts_acc: dict[str, int] = {}
+        self._resolved_defect_counts_acc = {}
         # §v10.707: DefectResult-Scores für defektgetriebenen Phase-Skip speichern
         self._defect_result_scores = getattr(defect_result, "scores", {}) or {}
         # §v10.709: Qualitäts-Degradationszähler zurücksetzen
@@ -41617,6 +41736,13 @@ class UnifiedRestorerV3:
                         _collect_guard_payload(phase_obj, phase_id, result)
                         if result.success:
                             results[phase_id] = result.audio
+                            self._observe_audio_stage(
+                                phase_id,
+                                current_audio,
+                                result.audio,
+                                sample_rate,
+                                path="parallel_phase_candidate",
+                            )
                             _record_oom_probe(
                                 "phase_ok_parallel",
                                 phase_id,
@@ -41677,8 +41803,11 @@ class UnifiedRestorerV3:
                     if self.performance_guard:
                         self.performance_guard.end_phase(phase_id, phase_start)
             if results:
-                audios = [results[pid] for pid in executed if pid in results]
+                _selected_order = {pid: index for index, pid in enumerate(selected_phases)}
+                executed.sort(key=lambda pid: _selected_order.get(pid, -1))
+                audios = [results[pid] for pid in selected_phases if pid in results]
                 if audios:
+                    _parallel_before = current_audio.copy()
                     _merged = np.mean(audios, axis=0)
                     # §3.1 NaN-Guard: revert to pre-merge audio if NaN produced
                     if np.any(np.isnan(_merged)):
@@ -41705,6 +41834,13 @@ class UnifiedRestorerV3:
                                 material_key=_mat_key,
                                 max_edge_boost_db=0.5,
                             )
+                        self._observe_audio_stage(
+                            "pipeline/parallel_merge",
+                            _parallel_before,
+                            current_audio,
+                            sample_rate,
+                            path="parallel_merge_retained",
+                        )
                         # §Live-Waveform: Emit audio after parallel merge
                         if audio_update_callback is not None:
                             try:
@@ -44900,6 +45036,14 @@ class UnifiedRestorerV3:
                     _record_oom_probe(
                         "phase_exception", phase_id, error=f"{type(e).__name__}:{e}", traceback=traceback.format_exc()
                     )
+                finally:
+                    self._observe_audio_stage(
+                        phase_id,
+                        _pre_phase_audio_2_61,
+                        current_audio,
+                        sample_rate,
+                        path="phase_pipeline_retained",
+                    )
                 if self.performance_guard:
                     self.performance_guard.end_phase(phase_id, phase_start)
                 # §Wall-Time-Budget: Non-exempt Phasen-Laufzeit kumulieren.
@@ -46795,6 +46939,7 @@ class UnifiedRestorerV3:
             # Nicht blockierend; Fail-closed auf V1 (kein Freeze).
             logger.warning("Clean-Region-Freeze fehlgeschlagen (kein Freeze): %s", _fz_exc)
 
+        self._observe_audio_stage("pipeline/final_output", audio, current_audio, sample_rate, path="pipeline_retained")
         return current_audio, executed, skipped, deferred
 
     @staticmethod
@@ -47031,6 +47176,7 @@ class UnifiedRestorerV3:
 
         _meta_options = {
             "optimization": "closed_loop",
+            "phase_hearing": self._phase_hearing_snapshot(),
             "initial_score": opt_result.initial_score,
             "final_score": opt_result.final_score,
             "iterations": opt_result.iterations,
@@ -50026,6 +50172,7 @@ class UnifiedRestorerV3:
 
             # §v10.458: Felder aus erstem Chunk für GUI propagieren
             _meta = dict(getattr(_first_result, "metadata", {}) or {})
+            _meta["phase_hearing"] = self._phase_hearing_snapshot()
             _meta["memory_cleanup"] = _cleanup_report
             _meta["chunked_streaming"] = True
             _meta["chunks_total"] = len(chunks)

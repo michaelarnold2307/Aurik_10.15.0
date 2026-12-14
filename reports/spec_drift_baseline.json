@@ -18,7 +18,7 @@
   "scripts/compliance_check.py": "efe57ada79418b2c60154383b5bd1c57a37e65a9600b516bbd36690e6ed77866",
   "scripts/check_musical_goals.py": "2a2665955188401c25d457cd5e1a40255c28d92b8a2f510ebf1a3e1689b3241b",
   ".github/ID_REGISTRY.md": "1570d62da1d7935333195514be275571ec8ce50f253d16bb6964b5bbbefb5e33",
-  ".github/FILE_REGISTRY.md": "d0bd84ca49681cf3e8a642f15b7850f22663e977cc3c2bdf2f3d79947615b64e",
+  ".github/FILE_REGISTRY.md": "a59a83023da85452909b3b6079536a290f7fc1da96416d3c6c865c210ebaf14e",
   ".github/GEBOTE_INTEGRATION_MATRIX.md": "bfa4f6a0bf5364b4f4a40128a32d310f60bad83ab1217a89f8b4a70de8f91f11",
   ".github/specs/00_SPEC_INDEX.md": "c8c404f34ca556673b9718dfb567eb9c7d580763ee580b591957085e0fb5c534",
   "scripts/gen_integration_matrix.py": "629740944935b08e3079d70dde8c86ee193ca33ea8161ea5eef6809241bb5dd3",

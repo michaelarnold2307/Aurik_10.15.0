@@ -20,10 +20,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from scripts.beleg_identity import HearingRenderSpec
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -35,6 +41,186 @@ SR = 48000
 N_FFT = 2048
 HOP = 256
 N_MELS = 128
+
+
+def hearing_render_spec(
+    channel: str,
+    candidate: Path | None = None,
+    baseline: Path | None = None,
+    *,
+    seed: int = 42,
+) -> HearingRenderSpec:
+    """Gemeinsamer Rendervertrag für Erzeuger und die fünf Annahme-Gates."""
+    from scripts.beleg_identity import HearingRenderSpec
+
+    models: dict[str, Path]
+    parameters: dict[str, Any] = {}
+    rate = SR
+    if channel == "cantus":
+        from scripts.verify_cantus_gate import MATERIAL, RESTORABILITY
+
+        if candidate is None:
+            raise ValueError("Cantus-Render benötigt den konkreten Kandidatenpfad")
+        models = {"candidate": candidate}
+        parameters = {"material": MATERIAL, "restorability_score": RESTORABILITY}
+        renderer = "_render_cantus"
+    elif channel == "m9":
+        if candidate is None:
+            raise ValueError("M9-Render benötigt den konkreten Kandidatenpfad")
+        models = {"candidate": candidate}
+        renderer = "_render_m9"
+    elif channel == "bigvgan_d3":
+        if candidate is None or baseline is None:
+            raise ValueError("BigVGAN-Render benötigt Basis- und Kandidatencheckpoint")
+        models = {"candidate": candidate, "baseline": baseline}
+        parameters = {"mel_mode": "prod", "stage": "hr_v1_additive"}
+        renderer = "_render_bigvgan"
+    elif channel == "declip":
+        from backend.core.dsp.musik_declip_kopf import MODELL_PFAD
+        from plugins.aspade_declipper_plugin import DEFAULT_MODEL_SUBPATH
+        from plugins.cqtdiff_plus_plugin import CQTdiffPlusPlugin
+
+        models = {
+            "music_declip": MODELL_PFAD,
+            "aspade": ROOT / DEFAULT_MODEL_SUBPATH,
+            "cqtdiff": CQTdiffPlusPlugin.MODELS_DIR,
+        }
+        parameters = {"stage": "phase_07", "baseline_flag": False, "candidate_flag": True}
+        renderer = "_render_declip"
+    else:
+        import importlib
+
+        from scripts.verify_witness_kopf_gate import PRODUKTIONS_SEMANTIK
+
+        if channel not in PRODUKTIONS_SEMANTIK:
+            raise ValueError(f"Kein gebundener Hör-Render für Kanal {channel!r}")
+        module = importlib.import_module(f"backend.core.dsp.{PRODUKTIONS_SEMANTIK[channel][0]}")
+        models = {"candidate": candidate or Path(module._KOPF_CKPT), "witness": Path(module._WITNESS_CKPT)}
+        parameters = {"class": channel}
+        renderer = "_render_witness"
+        rate = 44100
+    return HearingRenderSpec(
+        channel,
+        f"scripts.erstelle_hoerproben:{renderer}",
+        {name: path.resolve() for name, path in models.items()},
+        parameters,
+        sample_rate=rate,
+        seed=seed,
+    )
+
+
+def _render_cantus(
+    audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray]:
+    from plugins.cantus_plugin import CantusPlugin
+
+    plugin = CantusPlugin(model_path=models["candidate"])
+    result = plugin.enhance(audio, sr, **parameters)
+    if not result.applied or result.model_used != "cantus":
+        raise ValueError(f"Cantus-Kandidat nicht angewandt: {result.model_used}, {result.metadata}")
+    return CantusPlugin._dsp_fallback(audio, sr), np.asarray(result.audio, dtype=np.float32)
+
+
+def _render_m9(
+    audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray]:
+    from backend.core.dsp.tf_gridnet_denoiser import TFGridNetDenoiser
+
+    model = TFGridNetDenoiser(model_path=models["candidate"])
+    result = model.denoise(audio, sr)
+    if result is None:
+        raise ValueError("M9-Kandidat nicht angewandt")
+    return audio, np.asarray(result, dtype=np.float32)
+
+
+def _render_bigvgan(
+    audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray]:
+    from scripts.verify_bigvgan_d3_gate import Kandidat, _volltitel_lauf
+
+    baseline = Kandidat("baseline", models["baseline"], parameters["mel_mode"])
+    candidate = Kandidat("candidate", models["candidate"], parameters["mel_mode"])
+    before = _volltitel_lauf(audio.copy(), sr, baseline)
+    after = _volltitel_lauf(audio.copy(), sr, candidate)
+    if not baseline.statistik.calls or not candidate.statistik.calls:
+        raise ValueError("BigVGAN nicht in beiden Renderarmen ausgeführt")
+    return before, after
+
+
+def _render_declip(
+    audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray]:
+    from scripts.erstelle_aspade_hoerpaare import _declip_lauf
+
+    return (
+        _declip_lauf(audio.copy(), sr, aspade_an=parameters["baseline_flag"]),
+        _declip_lauf(audio.copy(), sr, aspade_an=parameters["candidate_flag"]),
+    )
+
+
+def _render_witness(
+    audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray]:
+    from scripts.verify_witness_kopf_gate import _lade_produktions_semantik
+
+    _, function, status = _lade_produktions_semantik(parameters["class"], models["candidate"], models["witness"])
+    if function is None:
+        raise ValueError(f"Witness-Render nicht produktionsparitätisch: {status}")
+    result = function(audio.copy(), sr)
+    if result is None:
+        raise ValueError("Witness-Kopf nicht angewandt; kein neues Hörpaar")
+    return audio, np.asarray(result, dtype=np.float32)
+
+
+def erzeuge_gebundene_proben(
+    channel: str,
+    sources: list[Path],
+    output: Path,
+    *,
+    candidate: Path | None = None,
+    baseline: Path | None = None,
+    counterprobe: bool = False,
+    seed: int = 42,
+) -> Path:
+    """Vollständige Quelldateien, neue Interpreter, keine Wiederetikettierung alter WAVs."""
+    from filelock import FileLock
+
+    from scripts.beleg_identity import hearing_render_identity, write_hearing_render
+
+    if not sources:
+        raise ValueError("Ein Hörblock benötigt Quelldateien")
+    spec = hearing_render_spec(channel, candidate, baseline, seed=seed)
+    identity = hearing_render_identity(spec)
+    manifest_path = output / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"sets": {}}
+    block = channel + ("_gegenprobe" if counterprobe else "")
+    if block in manifest["sets"]:
+        raise FileExistsError(f"Hörblock {block} existiert bereits; neues Ausgabe-Verzeichnis verwenden")
+    pairs = []
+    for number, source in enumerate(sources, start=1):
+        pair = write_hearing_render(spec, source, output / block / f"paar_{number:03d}")
+        receipt = json.loads(Path(pair["render_beleg"]).read_text(encoding="utf-8"))
+        if receipt["target"] != identity:
+            raise ValueError("Modell-/Codeidentität zwischen Hörpaaren verändert; kein gemeinsamer Hörblock")
+        pairs.append({"stamm": source.stem, **pair})
+    entry = {
+        "entscheidung": f"{channel}: gebundener Komponentenvergleich, keine Gesamtketten-/Panelfreigabe",
+        "proben": pairs,
+    }
+    with FileLock(str(output / ".manifest.lock"), timeout=30):
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"sets": {}}
+        if block in manifest["sets"]:
+            raise FileExistsError(f"Hörblock {block} wurde zwischenzeitlich veröffentlicht")
+        manifest["sets"][block] = entry
+        with tempfile.TemporaryDirectory(prefix=".hearing-manifest-", dir=output) as temporary:
+            pending = Path(temporary) / "manifest.json"
+            with pending.open("w", encoding="utf-8") as stream:
+                json.dump(manifest, stream, indent=2, ensure_ascii=False, allow_nan=False)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(pending, manifest_path)
+    return manifest_path
 
 
 def _audio_dateien(verzeichnis: Path) -> list[Path]:
@@ -192,13 +378,41 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="10-s-Hörproben für B3/C4 erzeugen (CPU, ohne GPU-Wartezeit)")
     ap.add_argument("--verzeichnis", default=str(Path.home() / "Musik"), help="Musik-Ordner (Default ~/Musik)")
     ap.add_argument("--ausgang", default=str(ROOT / "study_stimuli" / "hoerproben"))
-    ap.add_argument("--anzahl", type=int, default=3)
+    ap.add_argument("--anzahl", type=int, default=None)
     ap.add_argument("--sekunden", type=float, default=10.0)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--nur", default="c4_vocos,m5_rekonstruktion", help="Komma-getrennt: c4_vocos, m5_rekonstruktion")
+    ap.add_argument("--gebunden", help="Kanal: cantus, m9, bigvgan_d3, declip oder registrierte Witness-Klasse")
+    ap.add_argument("--modell", type=Path, help="Konkreter Kandidatencheckpoint für gebundene Render")
+    ap.add_argument("--basis", type=Path, help="Basischeckpoint des BigVGAN-Vergleichs")
+    ap.add_argument(
+        "--gegenprobe", action="store_true", help="Eigenen Gegenprobenblock aus fremden Quelldateien erzeugen"
+    )
+    ap.add_argument("--dateien", type=Path, nargs="+", help="Explizite vollständige Quelldateien")
     args = ap.parse_args(argv)
 
     ausgang = Path(args.ausgang)
+    if args.gebunden:
+        from scripts.hoersitzung import n_fuer_signifikanz
+
+        count = args.anzahl if args.anzahl is not None else n_fuer_signifikanz()
+        sources = args.dateien or _audio_dateien(Path(args.verzeichnis))
+        if count < n_fuer_signifikanz() or len(sources) < count:
+            ap.error("Gebundener Hörblock benötigt mindestens sechs verschiedene Quelldateien")
+        rng = np.random.default_rng(args.seed)
+        selected = [sources[i] for i in rng.permutation(len(sources))[:count]]
+        bound_manifest = erzeuge_gebundene_proben(
+            args.gebunden,
+            selected,
+            ausgang,
+            candidate=args.modell,
+            baseline=args.basis,
+            counterprobe=args.gegenprobe,
+            seed=args.seed,
+        )
+        print(f"Gebundener Hörblock: {bound_manifest}")
+        return 0
+    args.anzahl = args.anzahl if args.anzahl is not None else 3
     # Bestehendes Manifest mergen — ein Set-Neulauf darf die anderen nicht löschen.
     manifest_path = ausgang / "manifest.json"
     manifest: dict = {"schema": "aurik.hoerproben/1", "sekunden": args.sekunden, "seed": args.seed, "sets": {}}

@@ -292,6 +292,8 @@ def _export_audio_frontend_parity(
             else ""
         ),
         "defect_residual_audibility": eq_payload.get("defect_residual_audibility"),
+        "phase_hearing": json.dumps(eq_payload.get("phase_hearing"), allow_nan=False),
+        "perceptual_council_evidence": json.dumps(eq_payload.get("perceptual_council_evidence"), allow_nan=False),
         "audibility_evidence_status": str(eq_payload.get("audibility_evidence_status", "not_provided")),
         "quality_gate_thresholds_source": str(eq_payload.get("thresholds_source", "")),
         "quality_gate_worldclass_score": str(float(_wcs_payload.get("wcs", 0.0) or 0.0)),

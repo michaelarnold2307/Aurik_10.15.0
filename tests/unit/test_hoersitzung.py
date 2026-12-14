@@ -280,7 +280,7 @@ def test_oeffentlicher_plan_verraet_nichts(proben: Path, tmp_path: Path) -> None
     ):
         assert verboten not in text, verboten
     plan, _ = _lade(ziel)
-    assert all(set(v) == {"nr", "id", "datei", "dauer_s", "runde"} for v in plan["versuche"])
+    assert all(set(v) == {"nr", "id", "datei", "dauer_s", "runde", "sha256_audio"} for v in plan["versuche"])
 
 
 def test_position_ist_je_block_exakt_ausgewogen(proben: Path, tmp_path: Path) -> None:
@@ -582,6 +582,344 @@ def test_manipulierter_plan_wird_bei_der_auswertung_abgelehnt(proben: Path, tmp_
     (ziel / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
     with pytest.raises(ValueError, match="plan_sha256"):
         hs.auswerten(ziel)
+
+
+def test_geaenderte_zuordnung_trotz_gleichem_hash_wird_abgelehnt(proben: Path, tmp_path: Path) -> None:
+    ziel = tmp_path / "s"
+    _plan(proben, ziel)
+    _hoere(ziel, "test")
+    _, key = _lade(ziel)
+    eintrag = next(e for e in key["versuche"].values() if e["art"] == "paar")
+    eintrag["erstes"] = "bestand" if eintrag["erstes"] == "kandidat" else "kandidat"
+    (ziel / "versiegelt" / "schluessel.json").write_text(json.dumps(key), encoding="utf-8")
+    with pytest.raises(ValueError, match="plan_sha256"):
+        hs.auswerten(ziel)
+
+
+def test_abgespieltes_audio_ist_an_die_auswertung_gebunden(proben: Path, tmp_path: Path) -> None:
+    ziel = tmp_path / "s"
+    _plan(proben, ziel)
+    _hoere(ziel, "test")
+    plan, _ = _lade(ziel)
+    pfad = ziel / plan["versuche"][0]["datei"]
+    _wav(pfad, _ton(999))
+    with pytest.raises(ValueError, match="Audio"):
+        hs.auswerten(ziel)
+
+
+def test_antwort_einer_anderen_sitzung_wird_abgelehnt(proben: Path, tmp_path: Path) -> None:
+    ziel = tmp_path / "s"
+    _plan(proben, ziel)
+    _hoere(ziel, "test")
+    pfad = ziel / "antworten" / "test.jsonl"
+    zeilen = [json.loads(z) for z in pfad.read_text(encoding="utf-8").splitlines()]
+    zeilen[0]["sitzung_id"] = "fremde_sitzung"
+    pfad.write_text("\n".join(json.dumps(z) for z in zeilen) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Antwort"):
+        hs.auswerten(ziel)
+
+
+def test_kopierte_audiopaare_sind_keine_unabhaengigen_belege(proben: Path, tmp_path: Path) -> None:
+    for i in range(1, 6):
+        for seite in ("A", "B"):
+            quelle = proben / "c4_vocos" / f"s0__{seite}.wav"
+            (proben / "c4_vocos" / f"s{i}__{seite}.wav").write_bytes(quelle.read_bytes())
+    r = _plan(proben, tmp_path / "s")
+    assert "c4_vocos" not in r["bloecke"]
+    assert any("doppelt" in e["grund"] for e in r["ausgeschlossen"])
+
+
+def test_deklarierte_signifikanz_ohne_rohurteile_ist_kein_beleg(tmp_path: Path) -> None:
+    from scripts.perzeptive_schranke import pruefe_hoerbeleg
+
+    daten = {
+        "schema": "aurik.hoerbeleg/1",
+        "kanal": "clicks",
+        "n": 6,
+        "kandidat": 4,
+        "bestand": 2,
+        "signifikant": True,
+        "richtung": "kandidat",
+    }
+    daten["gegenprobe"] = dict(daten)
+    pfad = tmp_path / "behauptung.json"
+    pfad.write_text(json.dumps(daten), encoding="utf-8")
+    assert not pruefe_hoerbeleg(pfad, "clicks")[0]
+
+
+@pytest.mark.parametrize(
+    "fall", ["gueltig", "stimmen", "rohantwort", "simuliert", "gleicher_titel", "modellbindung_fehlt"]
+)
+def test_hoerbeleg_vom_player_bis_zum_annahme_gate(tmp_path: Path, fall: str) -> None:
+    from scripts.beleg_identity import HearingRenderSpec
+    from scripts.perzeptive_schranke import pruefe_hoerbeleg
+
+    ziel = tmp_path / "s"
+    bloecke = []
+    for j, block in enumerate(("witness_clicks", "witness_clicks_gegenprobe")):
+        paare = []
+        for i in range(6):
+            titel = f"Titel-{i}" if fall == "gleicher_titel" else f"Titel-{j}-{i}"
+            bestand = _wav(tmp_path / block / f"{i}_a.wav", _ton(10 + 20 * j + i, klick=True))
+            kandidat = _wav(tmp_path / block / f"{i}_b.wav", _ton(10 + 20 * j + i))
+            paare.append(hs.Paar(block, f"p{i}", titel, bestand, kandidat))
+        bloecke.append(hs.Block(block, block, None, paare))
+    _plan(tmp_path, ziel, bloecke=bloecke, simuliert=fall == "simuliert")
+    _hoere(ziel, "test")
+    hs.auswerten(ziel)
+    beleg = ziel / "ergebnis" / "hoerbeleg_clicks.json"
+    if fall == "stimmen":
+        daten = json.loads(beleg.read_text(encoding="utf-8"))
+        daten["kandidat"], daten["bestand"] = 5, 1
+        beleg.write_text(json.dumps(daten), encoding="utf-8")
+    elif fall == "rohantwort":
+        _, key = _lade(ziel)
+        vid = next(k for k, e in key["versuche"].items() if e["art"] == "paar")
+        pfad = ziel / "antworten" / "test.jsonl"
+        zeilen = [json.loads(z) for z in pfad.read_text(encoding="utf-8").splitlines()]
+        antwort = next(z for z in zeilen if z["id"] == vid)
+        antwort["antwort"] = "2" if antwort["antwort"] == "1" else "1"
+        pfad.write_text("\n".join(json.dumps(z) for z in zeilen) + "\n", encoding="utf-8")
+    spec = HearingRenderSpec("clicks", "unavailable:unused", {}, {}) if fall == "modellbindung_fehlt" else None
+    ok, status = pruefe_hoerbeleg(beleg, "clicks", render_spec=spec)
+    assert ok is (fall == "gueltig"), status
+    if ok:
+        assert "keine Modell- oder Panelfreigabe" in status
+
+
+_SYNTHETIC_MODEL_CACHE: float | None = None
+
+
+def _synthetic_render(audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict):
+    """Nur Test-Signalpfad: der Prozesscache darf kein altes Modell tragen."""
+    global _SYNTHETIC_MODEL_CACHE
+    if _SYNTHETIC_MODEL_CACHE is None:
+        _SYNTHETIC_MODEL_CACHE = float(models["candidate"].read_text(encoding="utf-8"))
+    if parameters.get("rewrite_model"):
+        models["candidate"].write_text(str(_SYNTHETIC_MODEL_CACHE), encoding="utf-8")
+    out = audio.copy()
+    out[:: parameters["step"]] *= _SYNTHETIC_MODEL_CACHE
+    if parameters.get("randomize"):
+        import torch
+
+        out += 0.001 * torch.randn(len(out)).numpy()
+    return audio, out
+
+
+def _synthetic_render_spec(tmp_path: Path):
+    import inspect
+    import subprocess
+
+    from scripts.beleg_identity import HearingRenderSpec
+
+    root = tmp_path / "code"
+    (root / "backend").mkdir(parents=True)
+    (root / "backend" / "component.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (root / "_aurik_test_render.py").write_text(
+        "from pathlib import Path\nimport numpy as np\n_SYNTHETIC_MODEL_CACHE = None\n"
+        + inspect.getsource(_synthetic_render),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, capture_output=True)
+    model = tmp_path / "model.weights"
+    model.write_text("0.25", encoding="utf-8")
+    return HearingRenderSpec(
+        "clicks",
+        "_aurik_test_render:_synthetic_render",
+        {"candidate": model},
+        {"step": 4000},
+        sample_rate=SR,
+        root=root,
+    )
+
+
+@pytest.mark.parametrize("change", ["weights", "code", "parameters", "renderer", "audio", "forged_audio"])
+def test_renderbindung_erkennt_drift_und_nachtraegliche_etiketten(tmp_path: Path, change: str) -> None:
+    from dataclasses import replace
+
+    from scripts.beleg_identity import check_hearing_render, pcm_sha256, stable_file_sha256, write_hearing_render
+
+    spec = _synthetic_render_spec(tmp_path)
+    source = _wav(tmp_path / "source.wav", _ton(10, klick=True))
+    pair = write_hearing_render(spec, source, tmp_path / "render")
+    evidence = json.loads(Path(pair["render_beleg"]).read_text(encoding="utf-8"))
+    before, after = Path(pair["a"]), Path(pair["b"])
+    if change == "weights":
+        spec.models["candidate"].write_text("0.5", encoding="utf-8")
+    elif change == "code":
+        (spec.root / "backend" / "component.py").write_text("VALUE = 2\n", encoding="utf-8")
+    elif change == "parameters":
+        spec = replace(spec, parameters={"step": 2000})
+    elif change == "renderer":
+        spec = replace(spec, renderer="_aurik_test_render:_anderer_renderpfad")
+    else:
+        changed = _ton(15)
+        sf.write(after, changed, SR, subtype="FLOAT")
+        if change == "forged_audio":
+            evidence["sha256_kandidat"] = stable_file_sha256(after)
+            evidence["pcm_sha256_kandidat"] = pcm_sha256(changed, SR)
+    with pytest.raises(ValueError, match="weicht|verändert|nicht exakt"):
+        check_hearing_render(evidence, before, after, spec)
+
+
+def test_render_laedt_neue_gewichte_ohne_alten_prozesscache(tmp_path: Path) -> None:
+    from scripts.beleg_identity import check_hearing_render, write_hearing_render
+
+    spec = _synthetic_render_spec(tmp_path)
+    source = _wav(tmp_path / "source.wav", _ton(10, klick=True))
+    first = write_hearing_render(spec, source, tmp_path / "first")
+    spec.models["candidate"].write_text("0.5", encoding="utf-8")
+    second = write_hearing_render(spec, source, tmp_path / "second")
+    a, _ = sf.read(first["b"])
+    b, _ = sf.read(second["b"])
+    np.testing.assert_allclose(b[::4000], 2.0 * a[::4000], rtol=0, atol=0)
+    evidence = json.loads(Path(second["render_beleg"]).read_text(encoding="utf-8"))
+    check_hearing_render(evidence, Path(second["a"]), Path(second["b"]), spec)
+    with pytest.raises(FileExistsError):
+        write_hearing_render(spec, source, tmp_path / "second")
+
+
+def test_render_verwirft_modellwechsel_waehrend_der_ausfuehrung(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from scripts.beleg_identity import write_hearing_render
+
+    spec = replace(_synthetic_render_spec(tmp_path), parameters={"step": 4000, "rewrite_model": True})
+    source = _wav(tmp_path / "source.wav", _ton(10, klick=True))
+    with pytest.raises(ValueError, match="während des Renderns"):
+        write_hearing_render(spec, source, tmp_path / "render")
+    assert not (tmp_path / "render").exists()
+
+
+def test_render_seed_covers_lazy_torch_import(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from scripts.beleg_identity import run_hearing_render
+
+    spec = replace(_synthetic_render_spec(tmp_path), parameters={"step": 4000, "randomize": True})
+    source = _wav(tmp_path / "source.wav", _ton(10, klick=True))
+    _, first, _ = run_hearing_render(spec, source)
+    _, second, _ = run_hearing_render(spec, source)
+    np.testing.assert_array_equal(first, second)
+
+
+def test_render_rejects_an_import_from_another_checkout(tmp_path: Path, monkeypatch) -> None:
+    import sys
+    from types import ModuleType
+
+    from scripts.beleg_identity import _hearing_render_worker
+
+    spec = _synthetic_render_spec(tmp_path)
+    foreign_module = ModuleType("_aurik_test_render")
+    foreign_module.__file__ = __file__
+    monkeypatch.setitem(sys.modules, "_aurik_test_render", foreign_module)
+    source = _wav(tmp_path / "source.wav", _ton(10, klick=True))
+    with pytest.raises(ValueError, match="Codeverzeichnis"):
+        _hearing_render_worker(spec, source)
+
+
+def test_parallel_hearing_blocks_do_not_lose_manifest_entries(tmp_path: Path, monkeypatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    from threading import Barrier
+
+    from scripts import erstelle_hoerproben as generator
+    from scripts.beleg_identity import hearing_render_identity
+
+    spec = _synthetic_render_spec(tmp_path)
+    rendezvous = Barrier(2)
+    monkeypatch.setattr(generator, "hearing_render_spec", lambda channel, *a, **kw: replace(spec, channel=channel))
+
+    def write_pair(render_spec, source, directory):
+        directory.mkdir(parents=True)
+        receipt = directory / "render.json"
+        receipt.write_text(json.dumps({"target": hearing_render_identity(render_spec)}), encoding="utf-8")
+        rendezvous.wait(timeout=10)
+        return {"render_beleg": str(receipt), "a": "test-a.wav", "b": "test-b.wav"}
+
+    monkeypatch.setattr("scripts.beleg_identity.write_hearing_render", write_pair)
+    output = tmp_path / "blocks"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(generator.erzeuge_gebundene_proben, name, [tmp_path / "source.wav"], output)
+            for name in ("clicks", "crackle")
+        ]
+        for future in futures:
+            future.result(timeout=30)
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert set(manifest["sets"]) == {"clicks", "crackle"}
+
+
+def test_onnx_begleitgewichte_gehoeren_zur_renderidentitaet(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    import onnx
+    from onnx import helper, numpy_helper
+
+    from scripts.beleg_identity import hearing_render_identity
+
+    spec = _synthetic_render_spec(tmp_path)
+    path = tmp_path / "external.onnx"
+    tensor = numpy_helper.from_array(np.array([1.0, 2.0], dtype=np.float32), name="weight")
+    model = helper.make_model(helper.make_graph([], "external", [], [], initializer=[tensor]))
+    onnx.save_model(
+        model, path, save_as_external_data=True, all_tensors_to_one_file=True, location="weights.bin", size_threshold=0
+    )
+    spec = replace(spec, models={"candidate": path})
+    before = hearing_render_identity(spec)
+    (tmp_path / "weights.bin").write_bytes(np.array([1.0, 3.0], dtype=np.float32).tobytes())
+    after = hearing_render_identity(spec)
+    assert before["models"]["candidate"]["model"] == after["models"]["candidate"]["model"]
+    assert before["models"]["candidate"]["external:weights.bin"] != after["models"]["candidate"]["external:weights.bin"]
+    (tmp_path / "weights.bin").unlink()
+    with pytest.raises(FileNotFoundError):
+        hearing_render_identity(spec)
+
+
+@pytest.mark.integration
+@pytest.mark.timeout(300)  # 12 Paare + 12 Neurender, jeweils ein frischer Torch-Prozess.
+def test_modellgebundener_render_vom_player_bis_zum_neurender_gate(tmp_path: Path) -> None:
+    from scripts.beleg_identity import write_hearing_render
+    from scripts.perzeptive_schranke import pruefe_hoerbeleg
+
+    spec = _synthetic_render_spec(tmp_path)
+    blocks = []
+    for j, block in enumerate(("witness_clicks", "witness_clicks_gegenprobe")):
+        pairs = []
+        for i in range(6):
+            source = _wav(tmp_path / block / f"source_{i}.wav", _ton(10 + 20 * j + i, klick=True))
+            pair = write_hearing_render(spec, source, tmp_path / block / f"pair_{i}")
+            pairs.append(
+                hs.Paar(block, f"p{i}", f"Titel-{j}-{i}", Path(pair["a"]), Path(pair["b"]), Path(pair["render_beleg"]))
+            )
+        blocks.append(hs.Block(block, block, None, pairs))
+    target = tmp_path / "session"
+    _plan(tmp_path, target, bloecke=blocks)
+    _hoere(target, "test")
+    hs.auswerten(target)
+    ok, status = pruefe_hoerbeleg(target / "ergebnis" / "hoerbeleg_clicks.json", "clicks", render_spec=spec)
+    assert ok, status
+    assert "exakter Neurender bestanden" in status
+
+
+def test_unbeantwortete_kontrollen_ergeben_keinen_gueltigkeitsbeleg():
+    key = {"versuche": {"a": {"art": "anker", "erstes": "original"}, "i": {"art": "identisch"}}}
+    answers = {"a": {"antwort": "1"}}
+    result = hs._hoerer_validitaet(key, answers, hs.ANKER_MIN_RICHTIG)
+    assert result["anker_quote"] == 1.0
+    assert not result["gueltig"]
+    assert result["fehlende_versuche"] == ["i"]
+    answers["i"] = {"antwort": "="}
+    assert hs._hoerer_validitaet(key, answers, hs.ANKER_MIN_RICHTIG)["gueltig"]
+
+
+def test_identische_kontrollarme_bleiben_nach_dither_identisch(tmp_path: Path) -> None:
+    x = _ton(17)[:, None]
+    pfad = tmp_path / "kontrolle.wav"
+    hs._schreibe_wav(pfad, x, x, SR)
+    pcm, _ = sf.read(pfad, dtype="float64", always_2d=True)
+    np.testing.assert_array_equal(pcm[: len(x)], pcm[-len(x) :])
+    assert abs(float(np.mean(pcm[: len(x)] - x)) / 2**-23) < 0.1
 
 
 def test_bericht_nennt_zurueckgestellte_bloecke_mit_naechstem_schritt(proben: Path, tmp_path: Path) -> None:

@@ -35,10 +35,11 @@ if str(_ROOT) not in sys.path:
 
 import torch
 
-from scripts.train_witness_detektor import WitnessCRNN, lade_witness, witness_rms_tensor
+# aurik.hoerbeleg/1 samt Pflicht-gegenprobe (D-K3-161): genau ein Prüfer.
+from scripts.perzeptive_schranke import pruefe_hoerbeleg as _pruefe_hoerbeleg
+from scripts.train_witness_detektor import lade_witness
 from scripts.train_witness_kopf import (
     FENSTER,
-    MANIFEST,
     NW_TOL,
     RMS_ZIEL,
     WitnessKopf,
@@ -114,51 +115,6 @@ def _lade_produktions_semantik(
     return modul_name, modul_fn, "verifiziert"
 
 
-def _pruefe_hoerbeleg(beleg: Path | None, kanal: str, min_n: int = 6) -> tuple[bool, str]:
-    """Perzeptive Schranke der Annahme (Schema ``aurik.hoerbeleg/1``, D-K3-155).
-
-    Eigenständige, text-identische Kopie der Prüflogik aus
-    ``scripts/perzeptive_schranke.py::pruefe_hoerbeleg`` (EINE Quelle,
-    §G9 (copilot-instructions.md); der Normativ-Pin
-    ``tests/normative/test_perzeptive_schranke_norm.py`` sichert die Parität):
-    Kanal-Match, n ≥ 6, signifikant, Richtung Kandidat und Pflicht-Gegenprobe
-    (Materialunabhängigkeit, D-K3-161). Fail-closed (§V6 (copilot-instructions.md)).
-    """
-    if beleg is None:
-        return False, "fehlt — Annahme erfordert Blind-Paar-Hörbefund (§4)"
-    if not beleg.is_file():
-        return False, f"nicht lesbar: {beleg}"
-    try:
-        daten = json.loads(beleg.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
-        return False, f"Beleg ungueltig: {exc}"
-    if not isinstance(daten, dict):
-        return False, "Beleg kein Objekt (aurik.hoerbeleg/1)"
-    if daten.get("kanal") != kanal:
-        return False, f"Kanal {daten.get('kanal')!r} != {kanal!r}"
-    n = daten.get("n")
-    if not isinstance(n, int) or n < min_n:
-        return False, f"nicht entscheidungsreif (n={n!r}, < {min_n})"
-    if daten.get("signifikant") is not True:
-        return False, "nicht signifikant"
-    if daten.get("richtung") != "kandidat":
-        return False, f"Richtung {daten.get('richtung')!r} != 'kandidat'"
-    gegenprobe = daten.get("gegenprobe")
-    if not isinstance(gegenprobe, dict):
-        return (
-            False,
-            "Gegenprobe fehlt — Materialunabhängigkeit ist Annahme-Kriterium (Zielformel-Vertrag 2026-12-08, D-K3-161)",
-        )
-    gp_n = gegenprobe.get("n")
-    if not isinstance(gp_n, int) or gp_n < min_n:
-        return False, f"Gegenprobe nicht entscheidungsreif (n={gp_n!r}, < {min_n})"
-    if gegenprobe.get("signifikant") is not True:
-        return False, "Gegenprobe nicht signifikant"
-    if gegenprobe.get("richtung") != "kandidat":
-        return False, f"Gegenprobe Richtung {gegenprobe.get('richtung')!r} != 'kandidat'"
-    return True, f"bestanden: n={n}, kandidat/bestand={daten.get('kandidat')}/{daten.get('bestand')} (inkl. Gegenprobe)"
-
-
 def _belege_produktions_semantik(
     ergebnis: dict[str, Any],
     modul_name: str | None,
@@ -226,7 +182,8 @@ def _fenster(x: np.ndarray) -> np.ndarray:
     if len(x) >= FENSTER:
         start = (len(x) - FENSTER) // 2
         return x[start : start + FENSTER]
-    return np.pad(x, (0, FENSTER - len(x)))
+    padded: np.ndarray = np.pad(x, (0, FENSTER - len(x)))
+    return padded
 
 
 def messe(
@@ -419,7 +376,13 @@ def main(argv: list[str] | None = None) -> int:
             f"({semantik_status}); Rohkopf-Messung ist diagnostisch und kann das Gate nicht bestehen."
         )
     ergebnis = messe(kopf, witness, hold, modul_fn, mos_messen=args.mos)
-    perzeptiv_ok, perzeptiv_status = _pruefe_hoerbeleg(Path(args.hoerbeleg) if args.hoerbeleg else None, args.klasse)
+    from scripts.erstelle_hoerproben import hearing_render_spec
+
+    perzeptiv_ok, perzeptiv_status = _pruefe_hoerbeleg(
+        Path(args.hoerbeleg) if args.hoerbeleg else None,
+        args.klasse,
+        render_spec=hearing_render_spec(args.klasse, checkpoint, seed=args.seed),
+    )
     if not perzeptiv_ok:
         print(f"WARNUNG: perzeptive Schranke nicht bestanden ({perzeptiv_status}) — Gate kann nicht bestehen.")
     ergebnis = _belege_produktions_semantik(

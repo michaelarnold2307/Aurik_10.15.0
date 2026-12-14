@@ -83,6 +83,61 @@ def test_restore_instrumental_only_reaches_symphonia_without_vocal_split(monkeyp
     assert not np.array_equal(result.audio, audio)
 
 
+@pytest.mark.parametrize("vocal", [False, True])
+@pytest.mark.parametrize("rollback", [False, True])
+def test_stem_observer_covers_retained_stages_and_recombination(monkeypatch, vocal, rollback):
+    from backend.core.dsp.stem_level_restorer import StemLevelRestorer
+
+    restorer = StemLevelRestorer()
+    audio = _sine(duration=2.0)
+    monkeypatch.setattr(restorer, "_separate_stems", lambda x, *a: (x * 0.5, x * 0.5, "test_separator"))
+    monkeypatch.setattr(restorer, "_apply_miipher", lambda x, *a: (x, True, "test_vocal_nr"))
+    monkeypatch.setattr(restorer, "_apply_dfn", lambda x, *a: (x, True, "test_instrumental_nr"))
+    monkeypatch.setattr(restorer, "_apply_cantus", lambda x, *a: (x * 0.95, True, {}))
+    monkeypatch.setattr(restorer, "_apply_symphonia", lambda x, *a: (x * 0.95, True, {}))
+    monkeypatch.setattr(restorer, "_apply_kim_clarity", lambda orig, x, *a: (x, False, None))
+    monkeypatch.setattr(restorer, "_apply_air_presence", lambda orig, x, *a: (x, False, None))
+    monkeypatch.setattr(restorer, "_apply_kim_inst_clarity", lambda orig, x, *a: (x, False, None))
+    monkeypatch.setattr(restorer, "_hallucination_guard", lambda orig, x, *a: x)
+    monkeypatch.setattr(
+        "backend.core.musical_goals.vocal_quality_index.compute_vqi",
+        lambda *a, **kw: {"vqi": 0.5 if rollback else 0.95, "singer_identity_cosine": 0.99},
+    )
+    seen = []
+
+    def observe(stage, before, after, sr):
+        seen.append((stage, before.copy(), after.copy(), sr))
+
+    reference = restorer.restore(audio.copy(), 48000, panns_singing=0.8 if vocal else 0.1)
+    result = restorer.restore(audio.copy(), 48000, panns_singing=0.8 if vocal else 0.1, stage_observer=observe)
+    np.testing.assert_array_equal(result.audio, reference.audio)
+    assert result.success == reference.success
+    stages = {entry[0] for entry in seen}
+    expected = {
+        "stems/instrumental_dfn_guarded",
+        "stems/instrumental_symphonia_guarded",
+        "stems/instrumental_kim",
+        "stems/recombination",
+        "stems/final_output",
+    }
+    if vocal:
+        expected.update(
+            {
+                "stems/vocal_miipher_guarded",
+                "stems/vocal_cantus_guarded",
+                "stems/vocal_kim",
+                "stems/vocal_air_presence",
+            }
+        )
+    assert stages == expected
+    np.testing.assert_array_equal(seen[-1][1], audio)
+    np.testing.assert_array_equal(seen[-1][2], result.audio)
+    if vocal and rollback:
+        assert result.success is False
+        np.testing.assert_array_equal(result.audio, audio)
+        assert not np.array_equal(seen[-2][2], audio)
+
+
 # ---------------------------------------------------------------------------
 # Guard: SR assertion
 # ---------------------------------------------------------------------------

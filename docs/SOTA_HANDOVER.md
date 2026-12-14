@@ -55,6 +55,288 @@ Pre-Commit-Gate prüft die Status- und Evidenzregeln fail-closed.
 
 ## 2. Rest-Lücken (priorisiert) — WAS zu tun ist
 
+**Phasen-Ohr und Hörbelegkette — isolierter Integrationskandidat, keine Freigabe:**
+Fehlende L1-Messungen bleiben `None`; leere VQI-Dicts liefern keine erfundene
+Identität, Atemänderung oder Vibrato-Bestätigung mehr. Channels-last wird
+normalisiert, einzelne nichtendliche Werte löschen keine anderen gültigen
+Befunde. Vibrato wird über Modulationsrate/-tiefe statt mittlerer F0 verglichen.
+NSDF, zyklusadaptive Subsample-Verfeinerung und Sinusfit beheben den
+reproduzierten Tiefenbias; gepaarte Vier-Sekunden-Fenster ersetzen das
+1024-Voiced-Frame-Limit, ohne stimmlose Zeitlücken zusammenzuschieben.
+Bei FM auf 110/220/440 Hz wird der Soll-Tiefenerhalt 0,5 mit
+**0,49694 / 0,50215 / 0,49761** gemessen. Ratenfehlalarme sind ebenfalls
+regressionsgesichert; keine Hörschwelle geändert. Atem-Kandidaten sind
+pegel- und layoutstabil, aber ohne bestätigte Gesangsatem-Labels weiterhin
+**report-only**, kein kalibriertes Atem-Veto. Ungemessenes Vibrato wird auch
+im VocalSupremacyGate nicht mehr zum Erfolgswert.
+
+Der L1-Blend bleibt am bisherigen Regelpunkt vor den Delta-/PID-Updates.
+Eine zusätzliche **rein beobachtende** Schlussmessung erfasst spätere lokale
+Änderungen, ohne hinter den bereits aktualisierten Reglern erneut Audio zu
+blenden. In-place-Phasen erhalten private Audiokopien, damit sie ihre
+Vorher-Referenz nicht überschreiben. Nach dem Vibrato-Sicherheitsblend wird
+der behaltene Ausgang neu gemessen; Kandidatenwerte bleiben separat.
+`phase_hearing` unterscheidet Regelpunkt, Phasenkandidat und behaltenes Ergebnis.
+Mehrere Messpunkte sind nicht mehrere ausgeführte Phasen. Sie belegen
+`paired_phase_segment`, keine endgültige Annahme der Gesamtkette.
+Neue Songs leeren die Historie; Chunk-/Retry-Fortsetzungen behalten sie.
+PQC führt fehlende Dimensionen, Temporalwerte und Konfidenzintervalle ehrlich
+als ungemessen und löst daraus keinen Retry aus.
+
+Beobachter sind an privaten registrierten Phaseninstanzen, Phase 0,
+Stem-Restaurierung, sequentiellem Schleifenausgang, Parallelkandidaten,
+Parallelmerge und endgültigem Pipelineausgang verdrahtet. Der Parallelmerge
+folgt der Planreihenfolge, nicht der Thread-Abschlussreihenfolge.
+Der äußere Denker beobachtet Reparatur, Rekonstruktion, Exzellenz,
+Nachreparatur, Postguards, Never-worsen-Auswahl und finalen Ausgang.
+Primär-/Balanced-Retry-Belege bleiben erhalten; `phase_hearing_selection`
+kennzeichnet den tatsächlich gewählten Versuch bzw. den Eingang.
+Der Retry-Transporttest mockt die rekursive Rückgabe gezielt; er ist
+**kein vollständiger Retry-E2E-Lauf**.
+
+Phasen- und PQC-Belege erreichen Denker, Bridge, CLI/GUI und Export-Sidecars;
+der Export-Roundtrip einschließlich `None` ist getestet. PQC-Scope bleibt
+`pre_final_orchestration_guards`. Die Hörampel wird bei fehlender Messung oder
+offener Kalibrierung gelb. Lokale Befunde sind advisory, kein vorgetäuschter
+Nachweis eines finalen Hörschadens.
+
+Der Phase-0-Cache bindet nun den ganzen Eingang einschließlich Titelende,
+Shape, Abtastrate, Material, Trägerkette und Version. NPZ-Publikation ist
+atomar; ungültige Cacheinhalte werden gemeldet und neu berechnet.
+**Modellgewichte, kompletter Code und sämtliche Flags sind noch nicht
+gebunden:** Cachetreffer bleiben `cached_output_only` / `unverified_cache`.
+
+Die kanonische perzeptive Schranke berechnet Hörbelege aus gebundenen Plänen,
+PCM-Inhalten und Rohantworten neu. Duplikate, veränderte Zuordnungen,
+erfundene Signifikanz und fehlende Kontrollantworten werden abgewiesen.
+Hör-WAVs verwenden deterministischen 24-bit-Dither. Historische Belege ohne
+Rohdatenbindung sind nicht nachträglich freigegeben.
+Zusätzlich erzeugt der gebundene Generator jedes Paar in einem frischen
+CPU-Prozess: Codeinhalt, deklarierte Modelle samt ONNX-Begleitdaten,
+Parameter, Laufzeit, Quelle und endgültiges PCM tragen einen Renderbeleg.
+Die fünf Komponenten-Gates (Witness, Cantus, M9, BigVGAN-D3, Declip)
+verlangen diesen vertrauenswürdigen Aufrufvertrag und einen PCM-exakten
+Neurender. Torch wird vor einem möglichen Lazy-Import geseedet; fremde
+Renderer-Importpfade und Änderungen während des Renderns werden abgewiesen.
+Renderverzeichnisse und parallele Manifestblöcke werden atomar veröffentlicht.
+Scope bleibt `full_source_file_mono_component`, **keine Stereo-/Gesamtketten-
+oder Panelabnahme**. Dynamische Zusatzmodelle sind nicht vollständig
+inventarisiert; Teilnehmeridentität ist nicht attestiert.
+
+**Aktuelle Komponentenvalidierung:** alle 24 Kalibrierungsinvarianten erfüllt.
+Im gemeinsamen Lauf bestanden 322 Tests; der Render-E2E überschritt dort
+sein damaliges 180-s-Zeitlimit. Separat mit explizitem Heavy-Test-Opt-in und
+300-s-Limit bestanden: 1 Test, 24 frische Renderprozesse, 125,78 s Testzeit.
+CI führt diesen Vertrag deshalb ausdrücklich separat aus.
+Kritischer Ruff-/AST-Check: 64 geänderte Python-Dateien gültig.
+Mypy-Basisvergleich: 25 bestehende Fehler gegenüber 29 auf der Basis,
+**0 neu eingeführte Fehler**, kein pauschaler Mypy-Pass.
+Lokaler statischer Scan: 1878 Dateien, keine kritischen/hohen Befunde.
+Eine Minute synthetisches FM-Paar kostet allein im Vibratokern etwa
+2,06/2,08 s bei identischen Messwerten; das ist **kein Pipeline-Budgetnachweis**.
+Exakte Aufrufe, frühere Zwischenstände und Messwerte stehen im
+[Abnahmebericht](reports/current/2026-12-13_model_acceptance.json).
+Der dortige Reibungscheck gegen F1–F6 des Zahnrad-Audits hält fehlende
+Systemmessungen ausdrücklich offen; Modul-Erfolge ersetzen sie nicht.
+Die bereits auf der unveränderten Basis vorhandene `AGENTS.md`-Hash-Drift
+bleibt offen; kein blindes Rebaselining.
+
+**Weiterhin offen (D-K3-155/175/176):** unabhängige Realgesangs-/Polyphonie-
+und Gesangsatemkalibrierung; vollständige reale Pfad-/Volltitel-,
+Never-worsen-, Wiederholungs-, Song-Isolations- und Budgetabnahme;
+Modell-/Codebindung des Phase-0-Caches. Der globale Aktivierungsweg
+`flag_freigabe.py::verdikt_ok()` verlangt noch nicht den neuen Rendervertrag;
+Legacy-Hörgeneratoren sind damit ebenfalls nicht vollständig ersetzt.
+Die Komponentenverträge rechtfertigen deshalb keine globale Modellfreigabe.
+Anschließend ist die unabhängige menschliche Hörabnahme nötig. Keine neue
+Hörschwelle, keine Modellaktivierung und keine Änderung paralleler Trainings.
+Kein SOTA- oder Produktionsfreigabe-Anspruch aus den Komponententests.
+
+**Modell-/Witness-Abnahme 2026-12-13, weiterhin NICHT freigegeben:**
+Der Integrationskandidat enthält jetzt die reproduzierbaren Messdaten unter
+`docs/reports/current/2026-12-13_model_acceptance.json` (100 Bestandspositionen,
+499 Artefakte; paarweise Witness-Rohdaten in drei hashgebundenen
+`2026-12-13_model_acceptance_witness_*_pairs.jsonl`-Begleitdateien; Familien, Varianten und Archive, nicht 499 freigegebene Modelle).
+81 ONNX-Artefakte CPU-isoliert geprüft: 79 geladen, 64 mit endlichen,
+wiederholbaren Synthesefeed-Ausgaben. Die übrigen 17 sind wegen
+Numerik-/Feed-Vertrag-/Ressourcenbefunden nicht abgenommen; ein ungeeigneter
+Diagnosefeed beweist keinen defekten Produktionspfad. Nicht-ONNX-Formate
+außerhalb der 18 Witnesses sind nicht pauschal geprüft. Fingerabdrücke im
+Bericht sind nachträgliche Hashes mit Dateistandvergleich, keine vorgetäuschte
+kryptografische Vorher-/Nachher-Bindung.
+
+18 Witnesses: 476 zusätzliche MUSDB-Pseudolabel-Paare, AUC 0,5904–0,9922
+für 17 Klassen; Clipping hat dort keine Fälle. Der Clipping-Holdout-Vergleich
+hat außerdem ungleiche Dauer (238,049 s Clean / 10 s Schaden) und ist kein
+gepaarter Qualitätsbeleg. Trainings-Holdout = Epochenwahl; alte Reports
+binden kein Trainingsmanifest. Bei 60 vorhandenen, dateihash-geprüften
+Hörpaaren aus vier Titeln stimmt die diagnostische Hypothese
+„niedrigerer Defekt-Score = besserer Gesamtklang“ nur 3-mal mit dem Urteil
+überein, 57-mal nicht. Vollständige Hörproben mit 0,5-s-Fenstern/0,25-s-Hop
+ausgewertet; Fenstermittel ist keine neue Produktionsregel. Keine
+unabhängigen 60 Hörer, keine defektspezifische Hörbarkeitsskalierung.
+Dies legitimiert weder Richtungsumkehr noch neue Hörsitzungen für die
+bereits abgelehnten Reparaturkerne (D-K3-154 bleibt maßgeblich).
+
+**Konkreter Integrationsfund CREPE:** Geladenes ONNX wurde wegen
+`isinstance(session, ort.InferenceSession)` nach Installation des
+funktionsbasierten GPU-Guards trotzdem durch pYIN ersetzt. Zusätzlich
+kollabierte channels-first-Stereo auf zwei Samples; Peak-Normierung und
+globale Hz-Mittelung wichen vom CREPE-Referenzvertrag ab. Im Worktree
+korrigiert, nicht in Main aktiviert. Nachprüfung auf drei Musik- und drei
+Gesangsproben: echter ONNX-Pfad, endlich und wiederholbar. Das künstliche
+8-GiB-Adressraumlimit der Erstprobe führte nach der Factory-Korrektur zu
+Speicher-Fallbacks; 12 GiB reichen für dieselben Proben. Keine
+Produktions-Speichergrenze geändert. Tonhöhen 110/220/440 Hz:
+Medianfehler nach bloßer Factory-Korrektur +3,48/+56,37/+25,61 Cent,
+nach Referenz-Normierung/-Decoder −3,33/−0,41/+1,45 Cent.
+44 gezielte Tests bestanden, einer übersprungen; CI führt CREPE-Tests aus.
+**Systemabnahme bleibt Pflicht:** Pitch-Änderung ist nicht als
+klangneutral oder Gesamtketten-bit-identisch belegt; 10.15.1 ist nur ein
+Integrationskandidat, kein freigegebener Patch-Release.
+
+**Weitere offene Komponentenbefunde:** MP-SENet-Musik erreicht auf drei
+Gesangsstems den echten ONNX-Pfad, verschlechtert aber die ungematchte
+Sample-Rekonstruktions-SNR im 20-dB-Rauschversuch um 10,33–12,23 dB.
+Latenz-/Pegelabgleich und perzeptuelle Ursachenprüfung fehlen; weder
+Hörschaden noch Freigabe allein daraus ableiten. A-SPADE-Komponentenprobe
+erreicht das 120-s-CPU-Limit; kein No-Op-Erfolg. `nara_wpe` fehlt im
+verwendeten Interpreter; beobachtet wurde der NumPy-WPE-Ersatz.
+Paralleles Cantus-Training und Declip-Rendering, deren Modelle, Flags und
+gemeinsame Python-Umgebungen bleiben unverändert.
+
+**Export-Härtung 2026-12-13 (Integrationskandidat 10.15.1):** Separater
+Worktree/Branch `copilot/export-dither-safety-f639f93b` auf `dd8579925`;
+laufendes Cantus-Training, Declip-Hörproben und deren Manifeste unangetastet.
+Zwölf neue fehlgeschlagene Regressionen belegten: falscher Opus-Container,
+fehlender Codec-Ersatz bei `ValueError`, ungedithertes PCM nach Codec- oder
+Dither-Kern-Ausfall und stiller 16-bit-Export bei ungültiger Bittiefe.
+Ursachen im `AudioExporter` korrigiert; Bridge validiert ebenfalls die
+Bittiefe, bleibt aber bewusst vom optionalen Exporter unabhängig.
+Tests: `test_audio_exporter_musiclover.py` und
+`test_fallback_export_dither_contract.py`, beide in `ci-lite` verdrahtet.
+Gezielte Abnahme: **114 passed in 8.76s** (diese beiden Suiten plus
+`test_0c_degraded_export_contract`, `test_export_pipeline_integration`,
+`test_canonical_contract_drift_gate`, `test_aurik_cli_export_gate`,
+`test_version_checker_and_ux` und
+`test_cli_export_helper_uses_audio_exporter_and_quality_payload`).
+Der geänderte CI-Testschritt besteht auch mit seinen eigenen Runner-Optionen:
+55 passed in 7.03s. Startup-Smoke: 6 passed in 24.81s
+(eine bestehende Torch-`weight_norm`-Deprecation-Warnung).
+Ruff/Format und direkte Mypy-Prüfung der vier geänderten Produktionsdateien
+bestanden; lokaler Code-Weakness-Scanner: 0 kritische Befunde.
+Pylance akzeptierte den externen Worktree nicht als Workspace-Datei;
+Syntax stattdessen lokal per AST und durch die Testimporte geprüft.
+Kein externer Snyk-Upload und keine vollständige Release-Abnahme.
+Gegenprobe gegen die Basis: 56/56 verlustfreie Normalpfad-Dateien ohne
+benutzerdefinierte Metadaten byte-identisch, 12/12 Bridge-Arrays einschließlich
+Datentyp bit-identisch (44,1/48 kHz, Mono/Stereo, 16/24/32 bit).
+Reibungs-Check: keine Änderung an Phasenteilnahme, Stärke, Rollbacks,
+Modell-Flags oder globalem RNG; Ersatz-Dither mit lokalem Seed, Stereo und
+Länge im Roundtrip erhalten. **Offen:** Integration nach den parallelen
+Läufen, vollständige System-/Hörabnahme und der abschließende Wohlklang-Sweep.
+Komponenten-Parität ersetzt diese Nachweise nicht.
+
+**Fortsetzung 2026-12-13 — Restore-Eintrittsgrenze (gleicher Integrationskandidat):**
+Drei reproduzierte Fehler an der echten `restore()`-Grenze: alte Reparaturen
+im ersten Callback, übernommene Defekt-/Knistern-Hinweise und Analysekontexte,
+verfehltes Chunk-Dispatch bei `(C,N)`. Zusätzlich neun rote Kurzsignal-Fälle:
+`audio.size` zählte Kanäle mit, und 4800 Samples galten auch bei anderer
+nativer Abtastrate. Ursachen korrigiert, ohne DSP-Kerne/Modell-Flags zu ändern.
+Interne Wiederholungen tragen explizit `_song_continuation`; Chunks behalten
+den Song-Kontext. Neue Songs setzen auch nach einer abgebrochenen Wiederholung
+die Stärke auf den normalen Anfangszustand zurück. Der bestehende 100-ms-Guard
+und das Chunking verwenden Frames; reine Layout-Transpositionen erhalten PCM.
+**Abnahme:** 169 gezielte Export-/Restore-Vertragsprüfungen bestanden
+(13,55 s). `test_whole_song_mode` enthält die neuen modellfreien Wirkungsfälle,
+zusammen mit Chunk-End-Gate-/Paritätsverträgen als eigener CI-Schritt verdrahtet.
+Dieser CI-Schritt besteht mit seinen Runner-Optionen: 55 passed in 4.90s.
+**Grenzen:** keine Volltitel-Klangparität behauptet; der historische F4-Befund
+ist dadurch nicht vollständig geschlossen. `_execute_pipeline` setzte den
+Resolved-Accumulator bereits vor seinen Skip-Verbrauchern zurück; neu belegt
+war das Leck vor diesem Reset. Direkte Mypy-Prüfung von UV3: sieben bereits
+auf der unveränderten Basis vorhandene `no-any-return`-Befunde, keine neuen.
+Noch zu untersuchen: Checkpoint-Fehlerpfad ohne lesbare Audioquelle und
+vollständiger Rückgabe-Layout-Vertrag außerhalb der hier geprüften Grenzen.
+
+**Modellbereitschaft — Ist-Prüfung 2026-12-13, Hauptbaum unverändert:**
+Das Standardinventar meldet 24/32 kuratierte Pfade vorhanden; das
+Verzeichnis-Audit meldet 95 Verzeichnisse und 0 undokumentierte Verwaiste.
+Dies ist ausdrücklich KEIN Lade-/Inferenz-/Qualitätsnachweis:
+`model_inventory.audit_wiring()` akzeptiert sogar Kommentar-Namensreferenzen.
+Der Model-Zoo führt nur acht Einträge; Cantus steht auf `training`, Symphonia
+auf `pending_training`. SCNet/SGMSE/BigVGAN-F3 wurden in der dokumentierten
+K0-Hörrunde abgelehnt; nicht blind aktivieren. VinylNet-Retrain ist dagegen
+ein objektiv verbesserter, verdrahteter Kandidat hinter
+`use_vinylnet_retrain=False`; die Produktions-/Hörfreigabe fehlt.
+Nächster Modell-Schritt: Artefakt, tatsächlichen Loader, Default-Pfad,
+Freigabe und Belege gemeinsam je Modell prüfen. Die Zahlen 32/95/8 haben
+verschiedene Bezugsgrößen und dürfen nicht als umfassende Einsatzfreigabe
+oder als Nachweis fehlenden ungenutzten Potenzials ausgegeben werden.
+Keine Gewichte geladen, keine parallelen Trainings gestört, kein Flag-Flip.
+
+**Modell-Einbindung — Fortsetzung 2026-12-13 (gleicher isolierter Kandidat):**
+`get_models()` erfasst am Hauptbaum **100 Katalogpositionen** (95 Verzeichnisse
++ 5 Root-Artefakte), **499 erkannte Modellartefakte** und **22 ONNX-Begleitdateien**.
+Das sind ausdrücklich nicht 100 eigenständige, freigegebene neuronale Modelle:
+Familien enthalten Varianten, Backups, Quellen und nicht-neuronale Werkzeuge.
+Verzeichnis-Symlinks werden nicht verfolgt; die Zählung gilt für den tatsächlich
+geprüften Hauptbaum, nicht als Zusage für beliebige verlinkte Installationen.
+Bridge/Startup verwenden den vollständigen Katalog; unbekannte neue Familien
+bleiben `unreviewed`, fehlende aktive Einzelpfade werden `missing`.
+Cantus/Symphonia bleiben gesperrt, SGMSE wird nicht länger fälschlich als aktiv
+gemeldet, CQTdiff und der DiffWave-Gesangs-Finetune sind korrekt als
+Inpainting-Werkzeuge ausgewiesen. Die Erfassung lädt keine Gewichte und
+begründet keine Aktivierung. Der grobe Namensreferenz-Audit schließt den
+Katalog als Selbstbeleg aus; er ist weiterhin kein Callgraph-Nachweis.
+
+**Tatsächliche Nutzungslücke geschlossen:** Elf vorhandene Witness-Checkpoints
+fehlten in `WITNESS_CHECKPOINT_PFADE`: clicks, dropout_head_contact,
+dropout_oxide, dropouts, dynamic_compression_excess, hum, jitter_artifacts,
+phase_rotation, tape_head_clog, tape_splice_artifact, wow. Der gemeinsame
+Bewertungsweg erreicht sie jetzt ausschließlich report-only. Reproduktion
+deckte zusätzlich falsche Mel-Eingaben (8192/8192 Zellen abweichend) und den
+RMS-Skip-Crash `(1x192 and 193x1)` auf. Wiederverwendete Trainer-Features
+korrigieren beide Ursachen, einschließlich 1-s-Fenster, Resampling und
+nativer Flat-Top-Messung. Neue Checkpoints tragen `abs_mel`; für alte wird
+der vorhandene Trainingsbericht gelesen. Alte Q-Berichte auf der falschen
+Repräsentation sind neu zu messen, nicht nachträglich als bestanden umzudeuten.
+
+**Reale Inferenzprobe:** Alle **18** lokalen Witness-Checkpoints auf CPU
+geladen und zweimal auf demselben synthetischen Kontrollsignal ausgeführt:
+endliche Wahrscheinlichkeiten, Wiederholung identisch, Eingang und Torch-RNG
+unverändert, CUDA nicht initialisiert. Das ist nur ein Lade-/Inferenznachweis,
+kein Richtungs-/Hörnachweis; insbesondere bleibt das Holdout-Gate von
+dropout_head_contact verfehlt (AUC 0,7473). Keine Gewichtedatei verändert.
+Zusätzlich behoben: CWD-abhängige Modellauflösung, fehlendes `models/` im
+Manifest-Lookup und dauerhafter Fehl-Cache nach lokaler Bestandsprüfung.
+Zusätzliche reproduzierte Ursachen im Bewertungsweg: PCM16/PCM32 wurden
+als rohe Integer-Pegel statt dBFS weitergereicht (zwei rote Regressionen);
+ein erster Fehlversuch hielt später installierte Witness-Checkpoints durch
+den Negativ-Cache dauerhaft gesperrt (drei rote Regressionen).
+Der Bewertungsweg nutzt jetzt den kanonischen Audioimport ohne Trägeranalyse
+und ohne Resampling; sechs PCM-/Float-/Stereo-Fälle sichern Pegel und native
+Abtastrate. Nur erfolgreich geladene Witnesses werden gecacht. Torch lädt die
+Checkpoints mit `weights_only=True`; alle 18 realen Checkpoints bestehen auch
+diesen eingeschränkten Lader. Fehlende Mel-Metadaten werden auch bei vorhandenem,
+aber unvollständigem Legacy-Bericht als offener Nachweis protokolliert.
+
+**Abschlussprüfung:** Die Selektoren der drei CI-Schritte (Export, Restore,
+Modell/Witness), erweitert auf die gesamte `test_model_zoo_activation.py`,
+bestehen gemeinsam: **237 passed, 1 skipped in 18.57s**. Der Skip ist der
+optionale lokale groove_echo-Checkpoint-Beleg im isolierten Worktree; der
+separate reale CPU-Ladetest umfasst ihn. Die beiden SGMSE-Dateien wurden für
+die pfadprüfenden Tests ausschließlich lesend verlinkt, nicht aktiviert.
+Ruff/Format: alle 23 berührten Python-Dateien sauber. Lokaler
+Code-Weakness-Scan: **0 Befunde in acht** Modell-Produktions-/Inventardateien.
+Mypy mit `--follow-imports=skip` auf diesen acht Dateien: **zehn unveränderte
+`no-any-return`-Befunde** in Bridge und Trainer; der elfte Basisbefund im
+Resolver ist behoben. Keine vollständig grüne Projekt-Typprüfung behauptet.
+Vollständige Klang-/System-Abnahme und die Nachweiskette für die übrigen
+Modellfamilien bleiben offen; weitere Schritte sind modellweise Loader-,
+Default-/Fallback-, Paritäts- und gepaarte Qualitäts-/Hörprüfungen.
+Die beiden parallelen Läufe und der Hauptbaum bleiben unangetastet.
+
 **Sitzung 2026-12-12 (Haupt-Thread, aktueller Stand):** main-Sync abgeschlossen
 (Commit d73d2c3d: Branchen-Triage, Snyk-Policy + Guard-Tests, N2-CI-Paritäts-
 Hook + hook-parity-Job + nightly-Voll-Lauf, BANQUET-Reload-Lock-Fix, 7

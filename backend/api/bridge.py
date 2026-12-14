@@ -1634,7 +1634,7 @@ def get_donation_reminder_info() -> dict:
 def get_model_zoo_summary() -> list[dict[str, str]]:
     """Model-Zoo als Frontend-taugliche Dict-Liste (name, purpose, status, integration, notes)."""
     try:
-        from backend.core.model_zoo_registry import MODEL_ZOO
+        from backend.core.model_zoo_registry import get_models
 
         return [
             {
@@ -1643,11 +1643,13 @@ def get_model_zoo_summary() -> list[dict[str, str]]:
                 "status": e.status,
                 "integration": e.integration or "",
                 "notes": e.notes,
+                "path": e.path,
+                "artifact_count": str(len(e.artifacts)),
             }
-            for e in MODEL_ZOO
+            for e in get_models()
         ]
     except Exception as exc:
-        logger.debug(
+        logger.warning(
             "§V6 (copilot-instructions.md) get_model_zoo_summary fehlgeschlagen — leere Liste zurückgegeben: %s", exc
         )
         return []

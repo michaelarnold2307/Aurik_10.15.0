@@ -1823,6 +1823,90 @@ class TestAurikDenkerVollMock:
 # ─── §8.1 Spec-konforme quality_estimate-Formel in AurikDenker ───────────────
 
 
+class TestPerceptualCouncilEvidence:
+    @pytest.mark.parametrize("material", ["vinyl", "unknown"])
+    def test_missing_observations_cannot_establish_quality(self, material):
+        from backend.core.perceptual_quality_council import PerceptualQualityCouncil
+
+        result = PerceptualQualityCouncil().evaluate(material=material)
+        assert result.holistic_score is None
+        assert not result.is_acceptable
+        assert not result.is_excellent
+        assert not result.needs_retry
+        assert result.confidence_interval is None
+        assert result.evidence_status == "unproven"
+
+    def test_goal_spread_is_not_temporal_evidence_or_a_confidence_interval(self):
+        from backend.core.perceptual_quality_council import PerceptualQualityCouncil
+
+        result = PerceptualQualityCouncil().evaluate(
+            versa_mos=4.5,
+            musical_goals={"natuerlichkeit": 0.95, "waerme": 0.95, "brillanz": 0.95},
+            material="vinyl",
+        )
+        temporal = next(d for d in result.dimensions if d.name == "Temporal Consistency")
+        assert temporal.score is None
+        assert "Temporal Consistency" in result.missing_dimensions
+        assert result.confidence_interval is None
+        assert not result.is_excellent
+        assert result.recommendation not in {"retry_stronger", "retry_lighter"}
+
+    def test_nonfinite_observation_is_rejected(self):
+        from backend.core.perceptual_quality_council import PerceptualQualityCouncil
+
+        with pytest.raises(ValueError, match="endlich"):
+            PerceptualQualityCouncil().evaluate(musical_goals={"natuerlichkeit": float("nan")})
+
+
+class TestOuterHearingEvidence:
+    @pytest.mark.parametrize("status", ["accepted", "retry_balanced", "reverted"])
+    def test_actual_selected_output_and_retry_evidence_survive(self, monkeypatch, status):
+        from types import SimpleNamespace
+
+        from denker.aurik_denker import AurikDenker
+
+        observations = []
+        original_orchestrate = AurikDenker._orchestriere
+
+        def orchestrate(self, *args, **kwargs):
+            if kwargs.get("_nw_retry"):
+                return SimpleNamespace(
+                    audio=args[0] * 0.9,
+                    metadata={"phase_hearing": [{"phase_id": "uv3/probe", "retry_payload": True}]},
+                )
+            return original_orchestrate(self, *args, **kwargs)
+
+        def observe(stage, before, after, sample_rate, *, path):
+            observations.append((stage, before.copy(), after.copy()))
+            return {"phase_id": stage, "path": path, "report_only": True}
+
+        def arbitrate(original, first, *, retry_fn, **kwargs):
+            retry = retry_fn() if status != "accepted" else None
+            chosen = first if status == "accepted" else retry if status == "retry_balanced" else original
+            return SimpleNamespace(status=status, chosen_audio=chosen, note="Test-Auswahl", metadata={"status": status})
+
+        monkeypatch.setattr("backend.core.dsp.level_1_invariants_guard.observe_level_1_stage", observe)
+        monkeypatch.setattr("backend.core.dsp.autonomous_quality_arbiter.resolve_never_worsen", arbitrate)
+        monkeypatch.setattr(AurikDenker, "_orchestriere", orchestrate)
+        audio = _sine()
+        result = _run_fully_mocked(audio, rest_metadata={"phase_hearing": [{"phase_id": "uv3/probe"}]})
+        reports = result.metadata["phase_hearing"]
+        assert {
+            "denker/exzellenz",
+            "denker/adaptive_post_repair",
+            "denker/post_restore_and_output_guard",
+            "denker/never_worsen_selection",
+            "denker/final_output",
+        } <= {entry["phase_id"] for entry in reports}
+        expected = {"accepted": "primary", "retry_balanced": "retry_balanced", "reverted": "input"}[status]
+        assert result.metadata["phase_hearing_selection"]["selected_attempt"] == expected
+        attempts = {entry["attempt"] for entry in reports if entry["phase_id"] == "uv3/probe"}
+        assert attempts == ({"primary"} if status == "accepted" else {"primary", "retry_balanced"})
+        assert observations[-1][0] == "denker/final_output"
+        np.testing.assert_array_equal(observations[-1][1], audio)
+        np.testing.assert_array_equal(observations[-1][2], result.audio)
+
+
 class TestAurikDenkerQualityEstimateFormula:
     """Normative Tests: AurikDenker.quality_estimate folgt Spec §8.1.
 
@@ -1916,6 +2000,10 @@ class TestAurikDenkerQualityEstimateFormula:
         """Spec §8.1: quality_estimate = 0.40*(1-sev) + 0.60*(mos-1)/4."""
         sev, mos = 0.4, 3.5
         result = self._run_with_versa(sev, mos)
+        evidence = result.metadata["perceptual_council_evidence"]
+        assert evidence == result.stage_notes["perceptual_council_evidence"]
+        assert evidence["calibration_status"] == "vorbelegung_hoerpanel_offen"
+        assert evidence["scope"] == "pre_final_orchestration_guards"
         expected = 0.40 * (1.0 - sev) + 0.60 * (mos - 1.0) / 4.0
         assert abs(result.quality_estimate - expected) < 0.02, (
             f"quality_estimate={result.quality_estimate:.4f}, "

@@ -183,11 +183,13 @@ def _rms_pad(audio: np.ndarray) -> float:
 
 def lade_witness(wd: dict) -> WitnessCRNN:
     """Witness aus Checkpoint-Daten laden — rms_skip-/flat_top-kompatibel (eine Quelle, §V25)."""
-    return WitnessCRNN(
+    model = WitnessCRNN(
         int(wd["n_mels"]),
         rms_skip=bool(wd.get("rms_skip", False)),
         flat_top=bool(wd.get("flat_top", False)),
     )
+    model.abs_mel = bool(wd.get("abs_mel", False))
+    return model
 
 
 def witness_rms_tensor(x: torch.Tensor) -> torch.Tensor:
@@ -262,6 +264,7 @@ class WitnessCRNN(nn.Module):
     def __init__(self, n_mels: int, rms_skip: bool = False, flat_top: bool = False):
         super().__init__()
         self.n_mels = n_mels
+        self.abs_mel = False
         self.rms_skip = bool(rms_skip)
         self.flat_top = bool(flat_top)
         self.conv = nn.Sequential(
@@ -480,6 +483,7 @@ def trainiere(
             "n_mels": n_mels,
             "frames": FRAMES,
             "seed": SEED,
+            "abs_mel": bool(abs_mel),
             "rms_skip": bool(rms_skip),
             "flat_top": bool(flat_top),
         },

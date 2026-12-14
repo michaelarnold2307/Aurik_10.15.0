@@ -119,6 +119,60 @@ class TestReleaseDelivery:
 
 @pytest.mark.unit
 class TestModelPathResolver:
+    @pytest.mark.parametrize("prefix", ["models/", ""])
+    def test_project_model_is_found_outside_project_cwd(self, tmp_path, monkeypatch, prefix):
+        from backend.core import model_path_resolver as resolver
+
+        models = tmp_path / "project" / "models"
+        model = models / "apollo" / "apollo_core.onnx"
+        model.parent.mkdir(parents=True)
+        model.write_bytes(b"local-model")
+        monkeypatch.setattr(resolver, "_MODELS_DIR", models)
+        monkeypatch.chdir(tmp_path)
+        resolver.clear_resolver_cache()
+
+        assert resolver.resolve_model_path(prefix + "apollo/apollo_core.onnx", download=False) == model
+
+    def test_local_probe_does_not_poison_later_download(self, tmp_path, monkeypatch):
+        from backend.core import model_path_resolver as resolver
+
+        models = tmp_path / "models"
+        model = models / "new.onnx"
+        models.mkdir()
+        entry, _ = _entry(tmp_path, [b"downloaded"])
+        monkeypatch.setattr(resolver, "_MODELS_DIR", models)
+        monkeypatch.setattr(resolver, "_DOWNLOAD_ENABLED", True)
+        monkeypatch.chdir(tmp_path)
+        resolver.clear_resolver_cache()
+        calls = []
+
+        class Downloader:
+            def get_entry_by_path(self, path):
+                calls.append(path)
+                return entry
+
+            def load_bundled(self, entry):
+                model.write_bytes(b"downloaded")
+                return model
+
+        monkeypatch.setattr(md, "get_model_downloader", lambda: Downloader())
+        assert resolver.resolve_model_path("models/new.onnx", download=False) is None
+        assert calls == []
+        assert resolver.resolve_model_path("new.onnx") == model
+        assert calls == ["models/new.onnx"]
+
+    def test_model_installed_after_miss_is_found_without_cache_reset(self, tmp_path, monkeypatch):
+        from backend.core import model_path_resolver as resolver
+
+        monkeypatch.setattr(resolver, "_MODELS_DIR", tmp_path)
+        resolver.clear_resolver_cache()
+        assert resolver.resolve_model_path("new.onnx", download=False) is None
+        model = tmp_path / "new.onnx"
+        model.write_bytes(b"new-local-model")
+        assert resolver.resolve_model_path("new.onnx", download=False) == model
+        model.unlink()
+        assert resolver.resolve_model_path("new.onnx", download=False) is None
+
     def test_local_hit_no_download(self) -> None:
         from backend.core.model_path_resolver import clear_resolver_cache, resolve_model_path
 

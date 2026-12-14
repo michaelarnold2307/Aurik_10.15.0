@@ -103,6 +103,70 @@ def test_explicit_strength_not_overridden_by_corridor():
     assert abs(phase.last_strength - 0.99) < 1e-9
 
 
+def test_hearing_reference_survives_inplace_phase_processing(monkeypatch):
+    measured = []
+    monkeypatch.setattr(
+        UnifiedRestorerV3,
+        "_apply_phase_hearing_guard",
+        lambda self, phase_id, before, result, sr, **kwargs: measured.append(before.copy()),
+    )
+    monkeypatch.setattr(UnifiedRestorerV3, "_fast_goal_snapshot", staticmethod(lambda *a, **kw: {}))
+
+    class InplacePhase(_DummyPhase):
+        def process(self, audio, **kwargs):
+            audio *= 0.5
+            return create_phase_result(audio=audio)
+
+    restorer = UnifiedRestorerV3()
+    original = (0.05 * np.sin(2 * np.pi * 440 * np.arange(1024) / 48000)).astype(np.float32)
+    audio = original.copy()
+    restorer._profiled_phase_call(InplacePhase(), audio, sample_rate=48000, strength=1.0)
+    assert measured
+    for reference in measured:
+        np.testing.assert_array_equal(reference, original)
+    np.testing.assert_array_equal(audio, original)
+
+
+@pytest.mark.parametrize(
+    ("status", "reduction", "retained_reduction", "preservation"),
+    [("unmeasured", 0.0, 0.0, None), ("measured", 5.0, 5.0, 0.95), ("measured", 50.0, 5.0, 0.95)],
+)
+def test_vibrato_telemetry_preserves_measurement_status_and_percent_units(
+    monkeypatch, status, reduction, retained_reduction, preservation
+):
+    from backend.core.dsp.vibrato_guard import VibratoDepthResult
+
+    reductions = iter([reduction, retained_reduction])
+
+    def measure(*args):
+        measured_reduction = next(reductions)
+        return VibratoDepthResult(
+            10.0,
+            10.0 * (1.0 - measured_reduction / 100.0),
+            measured_reduction,
+            measured_reduction <= 10.0,
+            measurement_status=status,
+        )
+
+    monkeypatch.setattr(
+        "backend.core.dsp.vibrato_guard.check_vibrato_depth_preservation",
+        measure,
+    )
+    monkeypatch.setattr(UnifiedRestorerV3, "_fast_goal_snapshot", staticmethod(lambda *a, **kw: {}))
+    restorer = UnifiedRestorerV3()
+    phase = _DummyPhase()
+    audio = (0.05 * np.sin(2 * np.pi * 440 * np.arange(1024) / 48000)).astype(np.float32)
+    result = restorer._profiled_phase_call(phase, audio, sample_rate=48000, panns_singing=0.9)
+    assert result.metadata["vibrato_depth_measurement_status"] == status
+    if preservation is None:
+        assert result.metadata["vibrato_depth_preservation"] is None
+        assert result.metadata["vibrato_depth_reduction_pct"] is None
+    else:
+        assert result.metadata["vibrato_depth_preservation"] == pytest.approx(preservation)
+        assert result.metadata["vibrato_depth_reduction_pct"] == pytest.approx(retained_reduction)
+        assert result.metadata["vibrato_depth_candidate_reduction_pct"] == pytest.approx(reduction)
+
+
 def test_phase03_gets_tdp_stem_aware_nr_auto_injected():
     uv3 = UnifiedRestorerV3()
     phase = _DummyPhase("phase_03_denoise")

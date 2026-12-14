@@ -152,12 +152,13 @@ class TestVibratoMaskingJND:
 
     def test_unmasked_reduction_fails(self) -> None:
         from backend.core.dsp.vibrato_guard import check_vibrato_depth_preservation
+        from backend.core.vibrato_detector import VibratoPreservationMeasurement
 
         audio = self._audio()
         with (
             patch(
-                "backend.core.dsp.vibrato_guard._measure_vibrato_depth",
-                side_effect=[8.0, 7.0],
+                "backend.core.dsp.vibrato_guard.measure_vibrato_preservation",
+                return_value=VibratoPreservationMeasurement(depth_pre_hz=8.0, depth_post_hz=7.0),
             ),
             patch(
                 "backend.core.dsp.vibrato_guard.estimate_delta_masking_jnd_db",
@@ -171,12 +172,13 @@ class TestVibratoMaskingJND:
 
     def test_masked_reduction_passes(self) -> None:
         from backend.core.dsp.vibrato_guard import check_vibrato_depth_preservation
+        from backend.core.vibrato_detector import VibratoPreservationMeasurement
 
         audio = self._audio()
         with (
             patch(
-                "backend.core.dsp.vibrato_guard._measure_vibrato_depth",
-                side_effect=[8.0, 7.0],
+                "backend.core.dsp.vibrato_guard.measure_vibrato_preservation",
+                return_value=VibratoPreservationMeasurement(depth_pre_hz=8.0, depth_post_hz=7.0),
             ),
             patch(
                 "backend.core.dsp.vibrato_guard.estimate_delta_masking_jnd_db",
@@ -191,12 +193,13 @@ class TestVibratoMaskingJND:
 
     def test_relaxation_cap_holds(self) -> None:
         from backend.core.dsp.vibrato_guard import check_vibrato_depth_preservation
+        from backend.core.vibrato_detector import VibratoPreservationMeasurement
 
         audio = self._audio()
         with (
             patch(
-                "backend.core.dsp.vibrato_guard._measure_vibrato_depth",
-                side_effect=[8.0, 6.5],
+                "backend.core.dsp.vibrato_guard.measure_vibrato_preservation",
+                return_value=VibratoPreservationMeasurement(depth_pre_hz=8.0, depth_post_hz=6.5),
             ),
             patch(
                 "backend.core.dsp.vibrato_guard.estimate_delta_masking_jnd_db",

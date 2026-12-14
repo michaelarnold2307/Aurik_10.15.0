@@ -1,6 +1,6 @@
 # 🎵 Aurik 10 — Intelligentes Musik-Restaurierungs- und Rekonstruktionssystem
 
-**Version:** 10.15.0 | **Stand:** 2026-12-11 — SOTA-Audit und psychoakustische Messverträge nachgezogen
+**Version:** 10.15.1 | **Stand:** 2026-12-13 — Export-Fehlerpfade und PCM-Dither-Verträge abgesichert
 
 > Normativer Ist-Stand: `.github/specs/`, `.github/copilot-instructions.md`, `CHANGELOG.md`, `denker/README.md`.
 

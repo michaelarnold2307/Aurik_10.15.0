@@ -308,7 +308,11 @@ def main(argv: list[str] | None = None) -> int:
     rausch = [m for m in messungen if m.arm == "rausch"]
     never_worsen = all(_never_worsen_ok(m) for m in clean)
     vorteile = sum(1 for m in rausch if _vorteil(m))
-    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(args.hoerbeleg, KANAL)
+    from scripts.erstelle_hoerproben import hearing_render_spec
+
+    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(
+        args.hoerbeleg, KANAL, render_spec=hearing_render_spec(KANAL, modell_pfad, seed=args.seed)
+    )
     volltitel_bestanden, volltitel_status = pruefe_volltitel(
         args.volltitel_paare, lambda audio, sr: m9.denoise(audio, sr)
     )

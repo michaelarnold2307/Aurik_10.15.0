@@ -287,7 +287,7 @@ class AurikErgebnis:
     phases_executed: list[str]
     warnings: list[str] = field(default_factory=list)
     processing_note: str = ""
-    stage_notes: dict[str, str] = field(default_factory=dict)
+    stage_notes: dict[str, Any] = field(default_factory=dict)
     chain_info: dict[str, Any] | None = field(default=None)
     # ── ARE-spezifische Felder (A-2) ─────────────────────────────────────────
     confidence: float = 0.85
@@ -1262,6 +1262,13 @@ class AurikDenker:
         phases_executed: list[str] = []
         stage_notes: dict[str, Any] = {}
         aktuelles_audio = audio.copy()
+        _hearing_events: list[dict[str, Any]] = []
+
+        def _observe_stage(stage: str, before: np.ndarray, after: np.ndarray) -> None:
+            from backend.core.dsp.level_1_invariants_guard import observe_level_1_stage
+
+            _hearing_events.append(observe_level_1_stage(stage, before, after, sr, path="denker_outer"))
+
         requested_mode = self._normalize_mode_name(mode)
         effective_mode = requested_mode
         _critical_stages: frozenset[str] = frozenset({"tontraeger", "defekt", "restaurierung"})
@@ -2016,6 +2023,7 @@ class AurikDenker:
                             if isinstance(chain_info, dict)
                             else None
                         )
+                        _repair_before = _work_audio.copy()
                         rep = get_reparatur_denker().repariere(
                             _work_audio,
                             sr,
@@ -2030,6 +2038,7 @@ class AurikDenker:
                             transfer_chain=_transfer_chain,
                         )
                         _work_audio = rep.audio
+                        _observe_stage("denker/reparatur", _repair_before, _work_audio)
                         _rep_result_box.append(rep)
                         # §F-Kollaps: env-gegateter Dump nach ReparaturDenker
                         # (research-only, AURIK_STUFEN_DUMP=1) — Bisektion
@@ -2056,6 +2065,7 @@ class AurikDenker:
                             logger.debug("AURIK_STUFEN_DUMP reparaturdenker_ausgang fehlgeschlagen: %s", _ak_dump_exc)
                         # [7/10] RekonstruktionsDenker — Lücken-Erkennung & Reparatur (Preprocessing vor UV3)
                         _emit(16, "Dropout-Lücken werden rekonstruiert (Vorverarbeitung) …")
+                        _reconstruction_before = _work_audio.copy()
                         rek = get_rekonstruktions_denker().rekonstruiere(
                             _work_audio,
                             sr,
@@ -2066,6 +2076,7 @@ class AurikDenker:
                             era_decade=_repair_era_decade,
                         )
                         _work_audio = rek.audio
+                        _observe_stage("denker/rekonstruktion", _reconstruction_before, _work_audio)
                         _rek_result_box.append(rek)
                         # §F-Kollaps: env-gegateter Dump nach RekonstruktionsDenker
                         # (research-only, AURIK_STUFEN_DUMP=1) — Bisektion
@@ -2384,6 +2395,7 @@ class AurikDenker:
             _rest_metadata["restaurierdenker_stage_error"] = "RT-Budget ausgeschöpft — Restaurierung übersprungen"
 
         # ── Stufe 7: Exzellenz-Optimierung + Musical Goals ───────────────────
+        _excellence_before = aktuelles_audio.copy()
         _emit(95, "Musikalische Exzellenz wird optimiert …")
         musical_goals: dict[str, float] = dict(_rest_musical_goals)
         goals_passed: int = _rest_goals_passed
@@ -2673,6 +2685,8 @@ class AurikDenker:
             except Exception as _ve_budget:
                 logger.debug("VERSA MOS nach Grenze-Limit: %s", _ve_budget)
 
+        _observe_stage("denker/exzellenz", _excellence_before, aktuelles_audio)
+        _post_repair_before = aktuelles_audio.copy()
         # ── §APR: Adaptive Post-Repair — zielgerichtete Nachbesserung nach ExzellenzDenker ─────
         # §0a Crossfire-Modus-Invariante: §APR darf NUR in Studio 2026 laufen.
         # Restoration = Minimal-Intervention (nur Trägerverluste invertieren) — kein Bandpass-EQ-Boost.
@@ -2802,6 +2816,7 @@ class AurikDenker:
                         )
             except Exception as _apr_exc:
                 logger.debug("§APR Adaptive Post-Repair nicht blockierend: %s", _apr_exc)
+        _observe_stage("denker/adaptive_post_repair", _post_repair_before, aktuelles_audio)
 
         # ── Stufe 10: VERSA MOS — finales Qualitätsurteil (§4.4) ────────────
         _emit(97, "VERSA MOS-Qualitätsbewertung läuft …")
@@ -2885,18 +2900,14 @@ class AurikDenker:
                 f"({_exz_material}) — physikalische Grenze des Quellmaterials"
             )
 
-        # ── §v10.5 PerceptualQualityCouncil: SOTA holistische Bewertung ──
-        # Die Defekt-Schwere wird VOR dem Aufruf bestimmt. Zuvor stand hier
-        # ``_defect_sev_final = 0.0`` und die echte Severity entstand erst
-        # danach — der Rat bewertete also ein defektfreies Signal, und sein
-        # Urteil wurde anschließend von der normativen §8.1-Formel überschrieben
-        # (berechnet und verworfen).
-        # Der Rat ist Zeuge, nicht Richter (Hörordnung §1): er ersetzt die
-        # normative Schätzung nicht, sein Urteil muss aber berichtet werden (§G8 (copilot-instructions.md)).
+        # Der Rat ist Zeuge, nicht Richter (Hörordnung §1).
+        # Die Eingangsschwere der §8.1-Schätzung ist KEINE Restdefektmessung.
         _defect_sev_final: float = float(getattr(defekt, "overall_severity", 0.0)) if defekt is not None else 0.0
         _defect_sev_final = max(0.0, min(1.0, _defect_sev_final))
         _pqc_verdict = None
         try:
+            from dataclasses import asdict
+
             from backend.core.perceptual_quality_council import get_perceptual_council
 
             _pqc = get_perceptual_council()
@@ -2904,12 +2915,11 @@ class AurikDenker:
                 versa_mos=_versa_mos,
                 musical_goals=musical_goals,
                 material=_exz_material,
-                defect_severity=_defect_sev_final,
                 excellence_score=excellence_score,
                 genre_label=str(getattr(cached_genre_result, "primary_genre", "")) if cached_genre_result else "",
             )
             logger.info(
-                "PerceptualQualityCouncil: holistic=%.3f recommendation=%s method=%s (Schwere=%.3f)",
+                "PerceptualQualityCouncil: holistic=%s recommendation=%s method=%s (Eingangsschwere=%.3f)",
                 _pqc_verdict.holistic_score,
                 _pqc_verdict.recommendation,
                 _pqc_verdict.scoring_method,
@@ -2951,7 +2961,7 @@ class AurikDenker:
         # quality_estimate = 0.40*(1-defect_severity) + 0.60*(pqs_mos-1)/4
         # VERBOTEN: quality_estimate * 1.15 als fixer Bonus-Faktor
         # §G9 (copilot-instructions.md): EINE Quelle für die Schwere — sie wurde
-        # oben bestimmt und dem Rat übergeben (nicht erneut berechnen).
+        # oben bestimmt (nicht als Ausgangsmessung umdeuten).
         if _versa_mos > 0.0:
             # VERSA MOS als pqs_mos-Proxy (kalibriert, Pearson=0.74 vs PQS-Gammatone)
             _mos_norm = float(np.clip((_versa_mos - 1.0) / 4.0, 0.0, 1.0))
@@ -2968,19 +2978,24 @@ class AurikDenker:
 
         # §v10.5 PQC-Zeuge berichten (§G8 (copilot-instructions.md)):
         # Das Council-Urteil ersetzt die normative §8.1-Schätzung NICHT, darf aber
-        # nicht verschwinden. ``needs_retry`` ist der vom Rat selbst definierte
-        # Problem-Indikator — es wird keine eigene Schwelle erfunden.
+        # nicht verschwinden. Fehlende Dimensionen bleiben sichtbar unbewiesen.
         if _pqc_verdict is not None:
-            stage_notes["perceptual_council"] = (
-                f"holistic={_pqc_verdict.holistic_score:.3f} "
-                f"recommendation={_pqc_verdict.recommendation} "
-                f"method={_pqc_verdict.scoring_method} severity={_defect_sev_final:.3f}"
+            _pqc_score = (
+                f"{_pqc_verdict.holistic_score:.3f}" if _pqc_verdict.holistic_score is not None else "unbewiesen"
             )
-            if getattr(_pqc_verdict, "needs_retry", False):
-                warnings.append(
-                    f"PerceptualQualityCouncil: holistic={_pqc_verdict.holistic_score:.3f} "
-                    f"({_pqc_verdict.recommendation}: {_pqc_verdict.recommendation_reason})"
-                )
+            stage_notes["perceptual_council"] = (
+                f"holistic={_pqc_score} "
+                f"recommendation={_pqc_verdict.recommendation} "
+                f"method={_pqc_verdict.scoring_method} input_severity={_defect_sev_final:.3f}"
+            )
+            stage_notes["perceptual_council_evidence"] = {
+                **asdict(_pqc_verdict),
+                "scope": "pre_final_orchestration_guards",
+                "missing_dimensions": _pqc_verdict.missing_dimensions,
+            }
+            _rest_metadata["perceptual_council_evidence"] = stage_notes["perceptual_council_evidence"]
+            if _pqc_verdict.missing_dimensions:
+                warnings.append(f"PerceptualQualityCouncil unbewiesen: {_pqc_verdict.recommendation_reason}")
 
         # Structured degradation signaling for downstream gates and UI transparency.
         _failed_stage_details: dict[str, str] = {
@@ -3103,6 +3118,7 @@ class AurikDenker:
         _rest_metadata["improvement_opportunities"] = _improvement_opportunities
 
         # ── v10 Post-Restore: Whisper-Blending + Dynamics-Auto-Recovery ─────
+        _post_guard_before = aktuelles_audio.copy()
         if _guard is not None:
             try:
                 _guard.phase_end("orchestrierung", aktuelles_audio, sr)
@@ -3139,6 +3155,7 @@ class AurikDenker:
         aktuelles_audio = _normalize_audio_output_layout(aktuelles_audio)
         aktuelles_audio = np.nan_to_num(aktuelles_audio.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
         aktuelles_audio = np.clip(aktuelles_audio, -1.0, 1.0)
+        _observe_stage("denker/post_restore_and_output_guard", _post_guard_before, aktuelles_audio)
 
         _total_elapsed = time.perf_counter() - t_start
         logger.info(
@@ -3224,6 +3241,9 @@ class AurikDenker:
         #      (mode=balanced, reduzierter ML-Einsatz) statt sofortigem Rücksprung.
         #   3. Erst wenn auch der Retry schlechter ist → Eingabe (Never-worsen).
         # Keine externen Eingriffe; deterministisch (§G5 (GEBOTE.md)); Rekursion max. 1 Stufe.
+        _arbiter_before = aktuelles_audio.copy()
+        _retry_hearing_events: list[dict[str, Any]] = []
+        _hearing_selected_attempt = "retry_balanced" if _nw_retry else "primary"
         if not _nw_retry:
             try:
                 from backend.core.dsp.autonomous_quality_arbiter import resolve_never_worsen
@@ -3258,6 +3278,10 @@ class AurikDenker:
                         _nw_retry=True,
                     )
                     _retry_audio = _normalize_audio_output_layout(np.asarray(_retry_result.audio, dtype=np.float32))
+                    _retry_hearing_events.extend(
+                        {**report, "attempt": "retry_balanced"}
+                        for report in _retry_result.metadata.get("phase_hearing", [])
+                    )
                     return np.clip(np.nan_to_num(_retry_audio, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)  # type: ignore[no-any-return]
 
                 _lad = resolve_never_worsen(
@@ -3270,6 +3294,7 @@ class AurikDenker:
                 )
                 if _lad.status != "accepted":
                     aktuelles_audio = _lad.chosen_audio
+                    _hearing_selected_attempt = "input" if _lad.status == "reverted" else "retry_balanced"
                     if _degradation_status == PipelineHealthState.OK.value:
                         _degradation_status = {
                             "retry_balanced": "never_worsen_retry_balanced",
@@ -3280,6 +3305,25 @@ class AurikDenker:
                         _rest_metadata["never_worsen"] = _lad.metadata
             except Exception as _arb_exc:  # pylint: disable=broad-except — §V6 (copilot-instructions.md): nie still degradieren
                 logger.warning("Never-worsen-Arbiter nicht verfügbar — Ausgabe unverändert: %s", _arb_exc)
+
+        _observe_stage("denker/never_worsen_selection", _arbiter_before, aktuelles_audio)
+        _observe_stage("denker/final_output", audio, aktuelles_audio)
+        _hearing_existing = _rest_metadata.get("phase_hearing", [])
+        if not isinstance(_hearing_existing, list):
+            logger.warning("Phasen-Hörbelege ungültig — vorhandene Abdeckung bleibt unbewiesen")
+            _hearing_existing = []
+        _rest_metadata["phase_hearing"] = [
+            *(
+                {**report, "attempt": "retry_balanced" if _nw_retry else "primary"}
+                for report in [*_hearing_existing, *_hearing_events]
+            ),
+            *_retry_hearing_events,
+        ]
+        _rest_metadata["phase_hearing_selection"] = {
+            "selected_attempt": _hearing_selected_attempt,
+            "final_stage": "denker/final_output",
+            "chain_acceptance": "not_established_by_local_phase_observers",
+        }
 
         return AurikErgebnis(
             audio=aktuelles_audio,

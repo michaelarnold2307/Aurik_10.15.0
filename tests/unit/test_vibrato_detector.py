@@ -103,6 +103,63 @@ class TestVibratoDetector:
         assert 0.0 <= result.depth_hz <= 50.0, f"Tiefe={result.depth_hz} Hz sollte vernünftig sein"
         assert 0.0 <= result.confidence <= 1.0, f"Konfidenz={result.confidence} sollte in [0, 1] liegen"
 
+    @pytest.mark.parametrize(("freq", "rate"), [(110.0, 4.8), (220.0, 5.2), (440.0, 5.2)])
+    def test_sub_bin_rate_change_does_not_cross_level_1_limit(self, freq, rate):
+        from backend.core.dsp.level_1_invariants_guard import (
+            _VIBRATO_RATE_ERROR_HZ,
+            Level1InvariantsGuard,
+        )
+        from backend.core.vibrato_detector import detect_vibrato_rate
+
+        pre = _vibrato_audio(duration=6.0, freq=freq, vibrato_rate=5.0, depth_hz=20.0)
+        post = _vibrato_audio(duration=6.0, freq=freq, vibrato_rate=rate, depth_hz=20.0)
+        measured = detect_vibrato_rate(post, sr=48000)
+        assert measured.rate_hz == pytest.approx(rate, abs=0.05)
+        guard = Level1InvariantsGuard.__new__(Level1InvariantsGuard)
+        rate_error, _depth = guard._measure_vibrato_preservation(pre, post, 48000, None)
+        assert rate_error is not None
+        assert rate_error <= _VIBRATO_RATE_ERROR_HZ
+
+    @pytest.mark.parametrize(("freq", "sr"), [(110.0, 16000), (220.0, 48000), (440.0, 48000)])
+    def test_physical_depth_halving_is_not_pitch_or_rate_dependent(self, freq, sr):
+        from backend.core.dsp.level_1_invariants_guard import Level1InvariantsGuard
+
+        pre = _vibrato_audio(sr, 6.0, freq, 5.0, 20.0)
+        post = _vibrato_audio(sr, 6.0, freq, 6.0, 10.0)
+        guard = Level1InvariantsGuard.__new__(Level1InvariantsGuard)
+        rate, depth = guard._measure_vibrato_preservation(pre, post, sr, None)
+        assert rate == pytest.approx(1.0, abs=0.03)
+        assert depth == pytest.approx(0.5, abs=0.012)
+
+    def test_f0_timestamps_are_actual_frame_centers(self):
+        from backend.core.vibrato_detector import _estimate_f0_temporal
+
+        _, times = _estimate_f0_temporal(_steady_tone(), 48000, window_ms=25.0, hop_ms=10.0)
+        np.testing.assert_allclose(np.diff(times), 0.01, atol=1e-12)
+        assert times[0] == pytest.approx(0.0125)
+
+    def test_unvoiced_gaps_do_not_compress_modulation_time(self):
+        from backend.core.vibrato_detector import _estimate_f0_temporal, _estimate_vibrato_rate
+
+        audio = _vibrato_audio(duration=6.0, depth_hz=10.0)
+        f0, times = _estimate_f0_temporal(audio, 48000)
+        f0[(times > 1.0) & (times < 1.43)] = 0.0
+        f0[(times > 3.0) & (times < 3.27)] = 0.0
+        rate, depth, _ = _estimate_vibrato_rate(f0, 48000)
+        assert rate == pytest.approx(5.0, abs=0.05)
+        assert depth == pytest.approx(20.0, abs=0.6)
+
+    def test_level_1_measures_vibrato_loss_at_end_of_long_audio(self):
+        from backend.core.dsp.level_1_invariants_guard import Level1InvariantsGuard
+
+        sr = 8000
+        pre = _vibrato_audio(sr, 60.0, 220.0, 5.0, 20.0)
+        post = pre.copy()
+        post[-6 * sr :] = _vibrato_audio(sr, 6.0, 220.0, 5.0, 10.0)
+        guard = Level1InvariantsGuard.__new__(Level1InvariantsGuard)
+        _, depth = guard._measure_vibrato_preservation(pre, post, sr, None)
+        assert depth == pytest.approx(0.5, abs=0.012)
+
 
 @pytest.mark.unit
 class TestVibratoDetectorEdgeCases:

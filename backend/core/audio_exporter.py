@@ -67,6 +67,57 @@ def _deterministic_dither_seed(audio: np.ndarray) -> int:
     return int(hashlib.sha256(sampled.tobytes()).hexdigest()[:16], 16) % (2**31)
 
 
+def _apply_pcm_dither(audio: np.ndarray, sample_rate: int, *, bit_depth: int, seed: int) -> np.ndarray:
+    """Ein Dither-Schritt auf dem PCM-Raster, auch bei Ausfall des Noise-Shaping-Kerns."""
+    if bit_depth not in (16, 24):
+        raise ValueError(f"PCM-Dither: bit_depth muss 16 oder 24 sein, nicht {bit_depth}")
+    try:
+        from backend.core.dsp.powr_dither import apply_powr_dither
+
+        dithered: np.ndarray = apply_powr_dither(audio, sample_rate, bit_depth=bit_depth, seed=seed)
+        return dithered
+    except (ImportError, RuntimeError, ValueError, FloatingPointError) as exc:
+        logger.warning(
+            "§V6 (copilot-instructions.md) noise-geformter Dither fehlgeschlagen (%s) — "
+            "TPDF-Ersatzpfad für bit_depth=%d (Seed=%d)",
+            exc,
+            bit_depth,
+            seed,
+        )
+    rng = np.random.default_rng(seed)
+    noise = rng.uniform(-0.5, 0.5, audio.shape) + rng.uniform(-0.5, 0.5, audio.shape)
+    full = float(2 ** (bit_depth - 1))
+    # §V5 (copilot-instructions.md): Raster vor sf.write, sonst erzeugt floor einen −0,5-LSB-Bias.
+    return cast(
+        np.ndarray,
+        (np.rint(np.clip(np.asarray(audio, dtype=np.float64) * full + noise, -full, full - 1.0)) / full).astype(
+            np.float64 if bit_depth > 16 else np.float32
+        ),
+    )
+
+
+def _inject_export_cd_profile(audio: np.ndarray, sample_rate: int, *, bit_depth: int) -> np.ndarray:
+    """Pflicht-Rauschprofil passend zur tatsächlichen Export-Bittiefe."""
+    try:
+        from backend.core.cd_noise_profile import inject_cd_noise_profile
+
+        profiled: np.ndarray = inject_cd_noise_profile(audio, sample_rate, bit_depth=bit_depth)
+        return profiled
+    except ImportError as exc:
+        logger.warning(
+            "§G4 (copilot-instructions.md) CD-Rauschprofil-Modul nicht verfügbar (%s) — "
+            "Export läuft ohne Pflicht-Rauschprofil weiter",
+            exc,
+        )
+    except (RuntimeError, ValueError, FloatingPointError) as exc:
+        logger.warning(
+            "§G4 (copilot-instructions.md) CD-Rauschprofil-Injektion fehlgeschlagen (%s) — "
+            "Export läuft ohne Pflicht-Rauschprofil weiter",
+            exc,
+        )
+    return audio
+
+
 def _meta_bool(metadata: dict[str, str] | None, key: str, default: bool = False) -> bool:
     if not isinstance(metadata, dict):
         return default
@@ -247,6 +298,8 @@ class AudioExporter:
             raise ValueError(f"Unsupported format: {ext}. Supported: {', '.join(self.FORMATS.keys())}")
 
         format_info = self.FORMATS[ext]
+        if not format_info["lossy"] and bit_depth not in self.BIT_DEPTHS:
+            raise ValueError(f"PCM-Export: bit_depth muss 16, 24 oder 32 sein, nicht {bit_depth}")
 
         # Prepare audio
         audio = to_samples_first(audio)
@@ -414,60 +467,22 @@ class AudioExporter:
             audio_export = audio_export.astype(np.float32)
 
         # Determine subtype
-        subtype = str(format_info["subtype"] if format_info["lossy"] else self.BIT_DEPTHS.get(bit_depth, "PCM_16"))
+        subtype = str(format_info["subtype"] if format_info["lossy"] else self.BIT_DEPTHS[bit_depth])
         audio_export = np.asarray(np.nan_to_num(audio_export, nan=0.0, posinf=0.0, neginf=0.0), dtype=np.float32)
         audio_export = np.clip(audio_export, -1.0, 1.0)
 
-        # ── §G4 (GEBOTE.md) CD-Rauschprofil: Vor jedem Export psychoakustisch maskiert injizieren ──
-        try:
-            from backend.core.cd_noise_profile import inject_cd_noise_profile  # type: ignore[import]
-
-            audio_export = inject_cd_noise_profile(audio_export, sr, bit_depth=bit_depth)
-        except ImportError as _cd_imp:
-            # §G4/§V6 (copilot-instructions.md): fehlendes Pflicht-Modul ist eine Degradierung, kein stiller Skip
-            logger.warning(
-                "§G4 (copilot-instructions.md) CD-Rauschprofil-Modul nicht verfügbar (%s) — "
-                "Export läuft ohne Pflicht-Rauschprofil weiter",
-                _cd_imp,
-            )
-        except Exception as _cd_exc:
-            logger.warning(
-                "§G4 (copilot-instructions.md) CD-Rauschprofil-Injektion fehlgeschlagen (%s) — "
-                "Export läuft ohne Pflicht-Rauschprofil weiter",
-                _cd_exc,
-            )
+        # §G4 (copilot-instructions.md): Bei Codec-Wechsel vom Signal VOR dem Profil neu vorbereiten.
+        audio_before_cd_profile = audio_export
+        audio_export = _inject_export_cd_profile(audio_before_cd_profile, sr, bit_depth=bit_depth)
 
         # ── §V5 (copilot-instructions.md) Truncation-ohne-Dither-Verbot ──
         # "Bei bit_depth < 32 MUSS noise-geformter TPDF-Dither (primär) oder TPDF
         # (Fallback) angewandt werden." Genau EIN Dither-Schritt, nach der
         # CD-Rauschprofil-Injektion (§IV), mit deterministischem Seed (§G5 (GEBOTE.md)).
         if bit_depth < 32 and not format_info["lossy"]:
-            _dither_seed = _deterministic_dither_seed(audio_export)
-            try:
-                from backend.core.dsp.powr_dither import apply_powr_dither  # type: ignore[import]
-
-                audio_export = apply_powr_dither(audio_export, sr, bit_depth=bit_depth, seed=_dither_seed)
-            except ImportError:
-                # §V6 (copilot-instructions.md): Fallback mit Begründung protokollieren (kein stilles Degradieren).
-                logger.warning(
-                    "§V6 (copilot-instructions.md) noise-geformter Dither nicht verfügbar — TPDF-Ersatzpfad für bit_depth=%d (Seed=%d)",
-                    bit_depth,
-                    _dither_seed,
-                )
-                _rng = np.random.default_rng(_dither_seed)
-                noise = _rng.uniform(-0.5, 0.5, audio_export.shape) + _rng.uniform(-0.5, 0.5, audio_export.shape)
-                _full = float(2 ** (bit_depth - 1))
-                # Rundung auf das libsndfile-Raster (floor(x·2^(bit−1))) — sonst −0,5 LSB Gleichanteil
-                audio_export = (
-                    np.rint(np.clip(np.asarray(audio_export, dtype=np.float64) * _full + noise, -_full, _full - 1.0))
-                    / _full
-                ).astype(np.float64 if bit_depth > 16 else np.float32)
-            except Exception as _dith_exc:
-                logger.warning(
-                    "§V6 (copilot-instructions.md) Dither übersprungen (bit_depth=%d, %s) — ungeditherte Quantisierung möglich",
-                    bit_depth,
-                    _dith_exc,
-                )
+            audio_export = _apply_pcm_dither(
+                audio_export, sr, bit_depth=bit_depth, seed=_deterministic_dither_seed(audio_export)
+            )
 
         def _atomic_write_audio(path: Path, data: np.ndarray, *, format_name: str, subtype_name: str) -> None:
             tmp_path = path.with_name(path.name + ".tmp")
@@ -496,13 +511,17 @@ class AudioExporter:
 
                 # Note: soundfile may not support Opus on all systems
                 try:
-                    _atomic_write_audio(output_path, audio_export, format_name="OPUS", subtype_name=subtype)
-                except RuntimeError as e:
+                    _atomic_write_audio(output_path, audio_export, format_name="OGG", subtype_name=subtype)
+                except (RuntimeError, ValueError) as e:
                     logger.warning(
-                        "Opus Ausgabe fehlgeschlagen (%s). Falling back to FLAC. Install libopusenc for Opus support.",
+                        "Opus-Ausgabe fehlgeschlagen (%s) — FLAC-Ersatzpfad mit 16-bit-Dither.",
                         e,
                     )
-                    # Fallback to FLAC
+                    # §V5 (copilot-instructions.md): Erst der Codec-Wechsel macht das Ziel zu Integer-PCM.
+                    audio_export = _inject_export_cd_profile(audio_before_cd_profile, sr, bit_depth=16)
+                    audio_export = _apply_pcm_dither(
+                        audio_export, sr, bit_depth=16, seed=_deterministic_dither_seed(audio_export)
+                    )
                     fallback_path = output_path.with_suffix(".flac")
                     _atomic_write_audio(fallback_path, audio_export, format_name="FLAC", subtype_name="PCM_16")
                     output_path = fallback_path

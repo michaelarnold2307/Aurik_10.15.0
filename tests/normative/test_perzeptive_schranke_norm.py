@@ -105,7 +105,7 @@ def test_doc_consistency_hook_pin() -> None:
 # ── Verhaltens-Pins der Schranke (fail-closed) ──────────────────────────────
 
 
-def test_pruefe_hoerbeleg_akzeptiert_gueltigen_beleg(tmp_path: pathlib.Path) -> None:
+def test_pruefe_hoerbeleg_lehnt_ungebundene_altbelege_ab(tmp_path: pathlib.Path) -> None:
     from scripts.perzeptive_schranke import pruefe_hoerbeleg
 
     beleg = tmp_path / "hb.json"
@@ -124,7 +124,8 @@ def test_pruefe_hoerbeleg_akzeptiert_gueltigen_beleg(tmp_path: pathlib.Path) -> 
         encoding="utf-8",
     )
     ok, status = pruefe_hoerbeleg(beleg, "d3")
-    assert ok and status.startswith("bestanden")
+    assert not ok
+    assert "Gültigkeitsbeleg" in status
 
 
 def test_pruefe_hoerbeleg_fail_closed(tmp_path: pathlib.Path) -> None:

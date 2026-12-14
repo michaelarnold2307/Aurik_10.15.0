@@ -65,7 +65,6 @@ import json
 import logging
 import random
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -562,8 +561,14 @@ def main(argv: list[str] | None = None) -> int:
         "f3_prod": _gate_urteil(ergebnis["tracks"], "f3_prod"),
         "f3_trainmel": _gate_urteil(ergebnis["tracks"], "f3_trainmel"),
     }
-    objektiv_gesamt = bool(ergebnis["gate"]["f3_prod"]["bestanden"] or ergebnis["gate"]["f3_trainmel"]["bestanden"])
-    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(Path(args.hoerbeleg) if args.hoerbeleg else None, KANAL)
+    objektiv_gesamt = bool(ergebnis["gate"]["f3_prod"]["bestanden"])
+    from scripts.erstelle_hoerproben import hearing_render_spec
+
+    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(
+        Path(args.hoerbeleg) if args.hoerbeleg else None,
+        KANAL,
+        render_spec=hearing_render_spec(KANAL, f3_pfad, basis_pfad, seed=args.seed),
+    )
     volltitel_bestanden, volltitel_status = pruefe_volltitel(
         Path(args.volltitel_paare) if args.volltitel_paare else None,
         lambda audio, sr: _volltitel_lauf(audio, sr, f3_prod),

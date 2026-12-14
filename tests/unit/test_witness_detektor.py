@@ -117,6 +117,75 @@ def test_inferenz_fail_closed_zu_kurz() -> None:
     assert wd.witness_schaden_kanal(np.zeros(64, dtype=np.float32), 44100, "groove_echo") == 0.0
 
 
+@pytest.mark.parametrize(
+    "abs_mel,rms_skip,legacy,sr",
+    [
+        (False, False, False, 44100),
+        (True, False, True, 44100),
+        (True, True, False, 48000),
+        pytest.param(None, False, True, 44100, id="legacy-report-without-representation"),
+    ],
+)
+def test_runtime_uses_checkpoint_feature_contract(tmp_path, monkeypatch, caplog, abs_mel, rms_skip, legacy, sr):
+    import librosa
+    import torch
+
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = tw.WitnessCRNN(128, rms_skip=rms_skip).eval()
+    checkpoint = tmp_path / "models/witness_groove_echo/witness.pt"
+    checkpoint.parent.mkdir(parents=True)
+    data = {"state_dict": model.state_dict(), "n_mels": 128, "rms_skip": rms_skip}
+    if legacy:
+        report = {"abs_mel": abs_mel} if abs_mel is not None else {}
+        checkpoint.with_name("report.json").write_text(json.dumps(report), encoding="utf-8")
+    else:
+        data["abs_mel"] = abs_mel
+    torch.save(data, checkpoint)
+    monkeypatch.setattr(wd, "_ROOT", tmp_path)
+    monkeypatch.setattr(wd, "_cache", {})
+    rng = torch.get_rng_state().clone()
+    loaded = wd._lade_model("groove_echo")
+    assert torch.equal(rng, torch.get_rng_state())
+    if abs_mel is None:
+        assert "Repräsentationsnachweis offen" in caplog.text
+    seen = []
+
+    def capture(module, args, kwargs):
+        seen.append((args[0].numpy().copy(), kwargs))
+
+    loaded.register_forward_pre_hook(capture, with_kwargs=True)
+    audio = (0.02 * np.sin(2 * np.pi * 440 * np.arange(8000) / sr)).astype(np.float32)
+    original = audio.copy()
+    result = wd.witness_schaden_kanal(audio, sr, "groove_echo")
+    aligned = librosa.resample(audio, orig_sr=sr, target_sr=44100).astype(np.float32)
+    expected = tw._mel_fest_abs_normiert(aligned, 44100) if abs_mel else tw._mel_fest(audio, sr)
+    np.testing.assert_array_equal(seen[0][0][0, 0], expected)
+    if rms_skip:
+        assert seen[0][1]["rms_global"].item() == pytest.approx(tw._rms_pad(aligned), abs=1e-5)
+    assert 0.0 <= result <= 1.0
+    assert result == wd.witness_schaden_kanal(audio, sr, "groove_echo")
+    np.testing.assert_array_equal(audio, original)
+
+
+@pytest.mark.parametrize("klasse", ["hum", "dropouts", "tape_splice_artifact"])
+def test_newly_registered_witness_reaches_shared_loader(tmp_path, monkeypatch, klasse):
+    import torch
+
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = tw.WitnessCRNN(128)
+    checkpoint = tmp_path / f"models/witness_{klasse}/witness.pt"
+    checkpoint.parent.mkdir(parents=True)
+    monkeypatch.setattr(wd, "_ROOT", tmp_path)
+    monkeypatch.setattr(wd, "_cache", {})
+    assert not wd.witness_kanal_verfuegbar(klasse)
+    assert wd._lade_model(klasse) is None
+    torch.save({"state_dict": model.state_dict(), "n_mels": 128, "abs_mel": False}, checkpoint)
+    assert wd.witness_kanal_verfuegbar(klasse)
+    assert 0.0 < wd.witness_schaden_kanal(np.zeros(4096, dtype=np.float32), 44100, klasse) < 1.0
+
+
 def test_quelltext_pin_kein_flag_kein_cuda() -> None:
     """Der Witness fasst weder Flags an noch initialisiert er CUDA."""
     quelltext = Path(wd.__file__).read_text(encoding="utf-8")
@@ -333,6 +402,8 @@ def test_init_von_laedt_verwandten_witness(monkeypatch: pytest.MonkeyPatch, tmp_
     )
     report = tw.trainiere("dropout_head_contact", init_von="dropouts", abs_mel=True, rms_skip=True)
     assert report["init_von"] == "dropouts"
+    saved = torch.load(tmp_path / "witness_dropout_head_contact/witness.pt", map_location="cpu", weights_only=True)
+    assert saved["abs_mel"] is True
 
 
 def test_init_von_rms_skip_mismatch_fail_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

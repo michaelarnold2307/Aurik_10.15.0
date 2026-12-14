@@ -473,6 +473,7 @@ def audit_wiring() -> dict[str, str]:
     Ehrlichkeit zur Methode: geprüft wird die **Namensreferenz** im
     Produktionscode (untere Schranke — ein Kommentar-Treffer zählt). Das Gate
     findet damit vollständig unbekannte Artefakte, NICHT falsch verdrahtete.
+    Der reine Model-Zoo-Katalog ist kein Konsument und wird ausgeschlossen.
     """
     models_dir = _ROOT / "models"
     if not models_dir.is_dir():
@@ -484,7 +485,7 @@ def audit_wiring() -> dict[str, str]:
         if not base.is_dir():
             continue
         for src in base.rglob("*.py"):
-            if "_vendor" in src.parts:
+            if "_vendor" in src.parts or src == _ROOT / "backend/core/model_zoo_registry.py":
                 continue
             consumers.append(src.read_text(encoding="utf-8", errors="ignore"))
     blob = "\n".join(consumers)

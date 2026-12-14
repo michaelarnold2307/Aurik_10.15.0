@@ -7,6 +7,65 @@ import numpy as np
 import pytest
 
 
+def test_crepe_uses_guarded_session_factory(monkeypatch, tmp_path):
+    import onnxruntime as ort
+
+    from backend.core import gpu_model_registry, ml_memory_budget, plugin_lifecycle_manager
+    from plugins import crepe_plugin as cp
+
+    batches = []
+
+    class Session:
+        def run(self, outputs, feeds):
+            frames = feeds["input"]
+            batches.append(frames.copy())
+            salience = np.zeros((len(frames), 360), dtype=np.float32)
+            salience[:, 150] = 0.9
+            salience[:, 300] = 0.08
+            return [salience]
+
+    path = tmp_path / "crepe.onnx"
+    path.touch()
+    monkeypatch.setattr(cp, "_CREPE_ONNX_PATH", path)
+    monkeypatch.setattr(cp, "_PITCH_GPU_ENABLED", False)
+    monkeypatch.setattr(ort, "InferenceSession", lambda *args, **kwargs: Session())
+    monkeypatch.setattr(ml_memory_budget, "try_allocate", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gpu_model_registry, "get_onnx_providers", lambda path: ["CPUExecutionProvider"])
+    monkeypatch.setattr(plugin_lifecycle_manager, "register_plugin", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        plugin_lifecycle_manager,
+        "get_plugin_lifecycle_manager",
+        lambda: types.SimpleNamespace(set_active=lambda *args: None),
+    )
+    plugin = cp.CrepePlugin()
+    result = plugin.analyze(np.sin(np.arange(1600) * 0.1).astype(np.float32), 16000)
+    assert result.model_used == "crepe_onnx"
+    assert [b.shape for b in batches] == [(1, 1024), (10, 1024)]
+    np.testing.assert_allclose(batches[-1].std(axis=1), 1.0, atol=1e-6)
+    np.testing.assert_allclose(result.f0_hz, 10.0 * 2 ** (cp._CENTS_MAPPING[150] / 1200), rtol=1e-6)
+    assert result.f0_hz.shape == (10,)
+    assert np.all(np.isfinite(result.f0_hz))
+
+
+@pytest.mark.parametrize("channels_first", [True, False])
+def test_crepe_preserves_sample_axis_for_stereo(monkeypatch, tmp_path, channels_first):
+    from plugins import crepe_plugin as cp
+
+    monkeypatch.setattr(cp, "_CREPE_ONNX_PATH", tmp_path / "missing.onnx")
+    monkeypatch.setattr(cp.CrepePlugin, "_load_model", lambda self: None)
+    plugin = cp.CrepePlugin()
+    seen = []
+
+    def capture(audio, sr):
+        seen.append(audio.copy())
+        return types.SimpleNamespace(model_used="test")
+
+    monkeypatch.setattr(plugin, "_analyze_pyin", capture)
+    stereo = np.stack((np.linspace(-0.5, 0.5, 1600), np.linspace(0.2, 0.8, 1600))).astype(np.float32)
+    plugin.analyze(stereo if channels_first else stereo.T, 16000)
+    np.testing.assert_array_equal(seen[0], stereo.mean(axis=0))
+
+
 @pytest.mark.unit
 def test_crepe_falls_back_to_yin_when_pyin_fails(monkeypatch):
     from plugins.crepe_plugin import CrepePlugin

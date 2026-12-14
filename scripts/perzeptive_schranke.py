@@ -19,14 +19,14 @@ Die Gegenprobe ist **Pflicht** (Zielformel-Verdrahtungs-Vertrag 2026-12-08,
 Punkt 5, D-K3-161): Materialunabhängigkeit (fremder Song) ist
 Annahme-Kriterium — ein Beleg ohne Gegenprobe kann nicht bestehen.
 
-Zusätzliche Felder (Provenienz, z. B. ``hoerer``, ``sitzung_id``) sind
-erlaubt und werden nicht geprüft.
+Ein Beleg muss außerdem seine Sitzungs-Rohdaten binden: Plan, versiegelte
+Zuordnung, Quell- und Wiedergabe-Audios sowie Antwortprotokolle. Die Statistik
+wird daraus neu berechnet. Alte, allein deklarative Belege bleiben unbewiesen.
+Das belegt diese Hörpaare, nicht automatisch Modellgewichte oder ein Hörpanel.
 
 EIN Ort (Layout-EINE-Quelle, §G9 (copilot-instructions.md)): alle
 Annahme-Gates (Declip, BigVGAN-D3, Cantus, M9) rufen ``pruefe_hoerbeleg``.
-Der Witness-Kopf trägt eine eigenständige, durch den Normativ-Pin
-``tests/normative/test_perzeptive_schranke_norm.py`` gesicherte Kopie —
-die Prüflogik ist text-identisch (n ≥ 6, signifikant, Richtung Kandidat).
+Auch der Witness-Kopf importiert diese Funktion, keine Kopie der Prüflogik.
 """
 
 from __future__ import annotations
@@ -35,8 +35,12 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from scripts.beleg_identity import HearingRenderSpec
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +95,13 @@ def mos_volltitel_median(welle: np.ndarray, sr: int = 48000) -> float | None:
     return float(np.median(werte)) if werte else None
 
 
-def pruefe_hoerbeleg(beleg: Path | None, kanal: str, min_n: int = MIN_PAARE) -> tuple[bool, str]:
+def pruefe_hoerbeleg(
+    beleg: Path | None,
+    kanal: str,
+    min_n: int = MIN_PAARE,
+    *,
+    render_spec: HearingRenderSpec | None = None,
+) -> tuple[bool, str]:
     """Perzeptive Schranke der Annahme (Zielformel-Verdrahtungs-Vertrag 2026-12-08).
 
     Liefert ``(bestanden, status)``: ein gültiger ``aurik.hoerbeleg/1``-Beleg
@@ -99,6 +109,8 @@ def pruefe_hoerbeleg(beleg: Path | None, kanal: str, min_n: int = MIN_PAARE) -> 
     sonst ein falsches Tupel mit sprechendem Grund (fail-closed,
     §V6 (copilot-instructions.md)).
     """
+    if type(min_n) is not int or min_n < MIN_PAARE:
+        raise ValueError(f"min_n darf den Mindestumfang {MIN_PAARE} nicht unterschreiten")
     if beleg is None:
         return False, "fehlt — Annahme erfordert Blind-Paar-Hörbefund (§4)"
     if not beleg.is_file():
@@ -112,7 +124,7 @@ def pruefe_hoerbeleg(beleg: Path | None, kanal: str, min_n: int = MIN_PAARE) -> 
     if daten.get("kanal") != kanal:
         return False, f"Kanal {daten.get('kanal')!r} != {kanal!r}"
     n = daten.get("n")
-    if not isinstance(n, int) or n < min_n:
+    if type(n) is not int or n < min_n:
         return False, f"nicht entscheidungsreif (n={n!r}, < {min_n})"
     if daten.get("signifikant") is not True:
         return False, "nicht signifikant"
@@ -125,13 +137,85 @@ def pruefe_hoerbeleg(beleg: Path | None, kanal: str, min_n: int = MIN_PAARE) -> 
             "Gegenprobe fehlt — Materialunabhängigkeit ist Annahme-Kriterium (Zielformel-Vertrag 2026-12-08, D-K3-161)",
         )
     gp_n = gegenprobe.get("n")
-    if not isinstance(gp_n, int) or gp_n < min_n:
+    if type(gp_n) is not int or gp_n < min_n:
         return False, f"Gegenprobe nicht entscheidungsreif (n={gp_n!r}, < {min_n})"
     if gegenprobe.get("signifikant") is not True:
         return False, "Gegenprobe nicht signifikant"
     if gegenprobe.get("richtung") != "kandidat":
         return False, f"Gegenprobe Richtung {gegenprobe.get('richtung')!r} != 'kandidat'"
-    return True, f"bestanden: n={n}, kandidat/bestand={daten.get('kandidat')}/{daten.get('bestand')} (inkl. Gegenprobe)"
+    from scripts.hoersitzung import ALPHA, berechne_auswertung, hoerbeleg_fuer_block, vorzeichentest_p
+
+    for name, arm in (("Hauptprobe", daten), ("Gegenprobe", gegenprobe)):
+        k, b = arm.get("kandidat"), arm.get("bestand")
+        if type(k) is not int or type(b) is not int or min(k, b) < 0 or k + b != arm["n"]:
+            return False, f"{name}: widersprüchliche Stimmenzahlen"
+        if k <= b or vorzeichentest_p(k, arm["n"]) >= ALPHA:
+            return False, f"{name}: Signifikanz/Richtung nicht durch Stimmen belegt"
+        if arm.get("simuliert") is not False or arm.get("gueltig") is not True or arm.get("vollstaendig") is not True:
+            return False, f"{name}: simuliert, ungültig, unvollständig oder ohne Gültigkeitsbeleg"
+    if daten.get("schema") != HOERBELEG_SCHEMA or daten.get("quelle_sitzung") != "..":
+        return False, "Schema oder Bindung an Sitzungs-Rohdaten fehlt"
+    try:
+        _, _, _, verdikte = berechne_auswertung((beleg.parent / "..").resolve())
+        block = daten.get("block")
+        if not isinstance(block, str) or block not in verdikte:
+            return False, "Hörblock fehlt in den Sitzungs-Rohdaten"
+        erwartet = hoerbeleg_fuer_block(block, verdikte)
+        for key, value in erwartet.items():
+            if daten.get(key) != value:
+                return False, f"Beleg widerspricht neu berechneter Rohdaten-Auswertung: {key}"
+        if erwartet["kanal"] != kanal:
+            return False, "Sitzungsblock gehört nicht zum angefragten Kanal"
+        haupt_paare = daten["paar_belege"].values()
+        gegen_paare = gegenprobe["paar_belege"].values()
+        titel = {p["titel"] for p in haupt_paare}
+        gp_titel = {p["titel"] for p in gegen_paare}
+        if not titel or not gp_titel or not all(isinstance(t, str) and t.strip() for t in titel | gp_titel):
+            return False, "Materialnachweis fehlt: Titelkennungen sind leer"
+        if titel & gp_titel:
+            return False, "Gegenprobe nicht materialunabhängig: gleiche Titel"
+        pcm = {p[k] for p in haupt_paare for k in ("pcm_sha256_bestand", "pcm_sha256_kandidat")}
+        gp_pcm = {p[k] for p in gegen_paare for k in ("pcm_sha256_bestand", "pcm_sha256_kandidat")}
+        if pcm & gp_pcm:
+            return False, "Gegenprobe nicht materialunabhängig: identisches Audio"
+        if render_spec is not None:
+            from scripts.beleg_identity import check_hearing_render
+            from scripts.hoersitzung import ROOT, _pfad
+
+            if render_spec.channel != kanal:
+                return False, "Renderziel gehört nicht zum angefragten Kanal"
+            source_sets: list[set[str]] = []
+            for arm in (haupt_paare, gegen_paare):
+                source_ids: set[str] = set()
+                for pair in arm:
+                    evidence = pair.get("render_evidence")
+                    if not isinstance(evidence, dict):
+                        return False, "Modell-/Renderbindung fehlt; Alt-WAVs sind keine Modellfreigabe"
+                    check_hearing_render(
+                        evidence,
+                        _pfad(pair["bestand_path"], ROOT),
+                        _pfad(pair["kandidat_path"], ROOT),
+                        render_spec,
+                    )
+                    source_id = evidence["source"]["pcm_sha256"]
+                    if source_id in source_ids:
+                        return False, "Mehrere Render derselben Quelle sind keine unabhängigen Hörpaare"
+                    source_ids.add(source_id)
+                source_sets.append(source_ids)
+            if source_sets[0] & source_sets[1]:
+                return False, "Gegenprobe nicht materialunabhängig: dieselbe Renderquelle"
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Hörbeleg-Rohdaten nicht nachprüfbar: %s", exc)
+        return False, f"Hörbeleg-Rohdaten nicht nachprüfbar: {exc}"
+    scope = (
+        "Modell-/Code-/Parameterbindung und exakter Neurender bestanden; keine Gesamtketten- oder Panelfreigabe"
+        if render_spec is not None
+        else "keine Modell- oder Panelfreigabe"
+    )
+    return True, (
+        f"bestanden für gebundene Hörpaare: n={n}, kandidat/bestand={daten['kandidat']}/{daten['bestand']} "
+        f"(inkl. Gegenprobe; {scope})"
+    )
 
 
 def pruefe_volltitel(

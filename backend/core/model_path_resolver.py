@@ -8,7 +8,7 @@ der Resolver None — der Aufrufer nutzt seinen DSP-Fallback
 (§V6 (copilot-instructions.md): Logging mit Begründung).
 
 - Kill-Switch: AURIK_MODEL_DOWNLOAD=0 (kein Netzwerk, reine lokale Prüfung).
-- Thread-safe (Lock + Cache), deterministisch, kein Datei-I/O außer exists().
+- Thread-safe Pfad-Cache; lokale Existenzpruefung ohne Laden der Modellgewichte.
 """
 
 from __future__ import annotations
@@ -30,40 +30,49 @@ _DOWNLOAD_ENABLED = os.environ.get("AURIK_MODEL_DOWNLOAD", "1").strip().lower() 
 }
 
 _lock = threading.Lock()
-_cache: dict[str, Path | None] = {}
+_cache: dict[str, Path] = {}
 
 
-def _set_cache(key: str, value: Path | None) -> None:
+def _set_cache(key: str, value: Path) -> None:
     with _lock:
         _cache[key] = value
 
 
-def _get_cache(key: str) -> Path | object | None:
+def _get_cache(key: str) -> Path | None:
     with _lock:
-        return _cache.get(key, "MISS")
+        return _cache.get(key)
 
 
 def resolve_model_path(rel_path: str | Path, *, download: bool = True) -> Path | None:
     """Löst einen Modellpfad lokal auf und lädt fehlende Dateien bei Bedarf nach.
 
     Args:
-        rel_path: Pfad relativ zum Projekt-Root (z. B. "models/apollo/apollo_core.onnx").
+        rel_path: Absoluter Pfad oder relativ zum Projekt-/models-Verzeichnis.
         download: False = reine lokale Prüfung (kein Netzwerk).
 
     Returns:
-        Existierender, SHA-verifizierter Pfad oder None (DSP-Fallback nötig).
+        Lokaler Pfad oder None (DSP-Fallback nötig). Downloads prüft der
+        Downloader gegen das Manifest; lokale Dateien werden nicht gehasht.
     """
-    rel = str(rel_path).replace("\\", "/")
-    cached = _get_cache(rel)
-    if cached != "MISS":
-        return cached  # type: ignore[return-value]
-
-    local = _MODELS_DIR / rel
+    requested = Path(str(rel_path).replace("\\", "/"))
+    if requested.is_absolute():
+        local = requested
+        rel = requested.as_posix()
+        if requested.is_relative_to(_MODELS_DIR):
+            rel = (Path("models") / requested.relative_to(_MODELS_DIR)).as_posix()
+    else:
+        relative = Path(*requested.parts[1:]) if requested.parts[:1] == ("models",) else requested
+        local = _MODELS_DIR / relative
+        rel = (Path("models") / relative).as_posix()
+    cache_key = str(local.absolute())
     if not local.is_file():
-        local = Path(rel)  # Relativer CWD-Fallback (z. B. Tests)
+        local = requested  # Expliziter CWD-Ersatzpfad (z. B. Tests).
     if local.is_file():
-        _set_cache(rel, local)
-        return local
+        return local.absolute()
+
+    cached = _get_cache(cache_key)
+    if cached is not None and cached.is_file():
+        return cached
 
     if not download or not _DOWNLOAD_ENABLED:
         logger.warning(
@@ -71,7 +80,6 @@ def resolve_model_path(rel_path: str | Path, *, download: bool = True) -> Path |
             rel,
             "deaktiviert (AURIK_MODEL_DOWNLOAD=0)" if not _DOWNLOAD_ENABLED else "übersprungen",
         )
-        _set_cache(rel, None)
         return None
 
     try:
@@ -84,19 +92,19 @@ def resolve_model_path(rel_path: str | Path, *, download: bool = True) -> Path |
                 "§V6 (copilot-instructions.md): Modell %s fehlt und hat keinen Manifest-Eintrag — DSP-Ersatzpfad",
                 rel,
             )
-            _set_cache(rel, None)
             return None
         resolved = _dl.load_bundled(_entry)
-        if resolved is not None and resolved.is_file():
-            _set_cache(rel, resolved)
+        if isinstance(resolved, Path) and resolved.is_file():
+            _set_cache(cache_key, resolved)
             return resolved
+        if resolved is not None:
+            logger.warning("Modell %s: Downloader lieferte keinen vorhandenen Dateipfad — DSP-Ersatzpfad", rel)
     except Exception as exc:
         logger.warning(
             "§V6 (copilot-instructions.md): On-Demand-Auflösung für %s fehlgeschlagen — DSP-Ersatzpfad: %s",
             rel,
             exc,
         )
-    _set_cache(rel, None)
     return None
 
 

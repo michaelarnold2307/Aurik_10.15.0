@@ -57,7 +57,6 @@ Volltitel-Messung nicht.
 from __future__ import annotations
 
 import argparse
-import gc
 import hashlib
 import json
 import logging
@@ -234,6 +233,8 @@ class CantusMessung:
 def _enhance_mit(plugin: Any, audio: np.ndarray) -> np.ndarray:
     """Produktions-Semantik: `enhance(material, restorability)` — echter Schritt inkl. Guards."""
     result = plugin.enhance(audio, SR, MATERIAL, restorability_score=RESTORABILITY)
+    if not result.applied or result.model_used != "cantus":
+        raise ValueError(f"Cantus-Kandidat nicht angewandt: {result.model_used}, {result.metadata}")
     return np.asarray(result.audio, dtype=np.float32)
 
 
@@ -248,12 +249,8 @@ def _messe_clean(track: Path, kandidat_plugin: Any) -> CantusMessung:
 
     from plugins.cantus_plugin import CantusPlugin
 
-    # Basis-Instanz: kanonischer Pfad ⇒ Wiener-DSP-Fallback (kein ML, kein RAM-Budget-Fresser).
-    basis_plugin = CantusPlugin()
-    basis_out = _enhance_mit(basis_plugin, basis_in)
-    basis_applied = bool(getattr(basis_plugin, "_fallback_active", False))
-    del basis_plugin
-    gc.collect()
+    basis_out = CantusPlugin._dsp_fallback(basis_in, SR)
+    basis_applied = not np.array_equal(basis_out, basis_in)
 
     kandidat_out = _enhance_mit(kandidat_plugin, basis_in)
 
@@ -284,11 +281,8 @@ def _messe_degradiert(pfad: Path, kandidat_plugin: Any) -> CantusMessung:
 
     from plugins.cantus_plugin import CantusPlugin
 
-    basis_plugin = CantusPlugin()
-    basis_out = _enhance_mit(basis_plugin, eingang)
-    basis_applied = bool(getattr(basis_plugin, "_fallback_active", False))
-    del basis_plugin
-    gc.collect()
+    basis_out = CantusPlugin._dsp_fallback(eingang, SR)
+    basis_applied = not np.array_equal(basis_out, eingang)
 
     kandidat_out = _enhance_mit(kandidat_plugin, eingang)
 
@@ -389,7 +383,11 @@ def main(argv: list[str] | None = None) -> int:
     degradiert = [m for m in messungen if m.arm == "degradiert"]
     never_worsen = all(_never_worsen_ok(m) for m in clean)
     vorteile = sum(1 for m in degradiert if _vorteil(m))
-    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(args.hoerbeleg, KANAL)
+    from scripts.erstelle_hoerproben import hearing_render_spec
+
+    perzeptiv_bestanden, perzeptiv_status = pruefe_hoerbeleg(
+        args.hoerbeleg, KANAL, render_spec=hearing_render_spec(KANAL, modell_pfad, seed=args.seed)
+    )
     volltitel_bestanden, volltitel_status = pruefe_volltitel(
         args.volltitel_paare, lambda audio, sr: _enhance_mit(kandidat_plugin, audio)
     )

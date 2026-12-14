@@ -63,7 +63,6 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1021,6 +1020,7 @@ def write_markdown(report: dict[str, Any], md_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """CLI-Einstieg."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Artefakt-Probe für models/ (§III.13)")
     parser.add_argument("--models-dir", type=Path, default=MODELS_DIR)
     parser.add_argument("--out", type=Path, default=DEFAULT_JSON)

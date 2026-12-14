@@ -65,6 +65,41 @@ class TestPrepareExportAudio:
         out = prepare_export_audio(np.zeros(48000, dtype=np.float32), 48000, bit_depth=24)
         assert float(np.max(np.abs(out))) <= 32 * float(2**-23)
 
+    @pytest.mark.parametrize("bit_depth", [16, 24])
+    def test_runtime_failure_keeps_tpdf_and_pcm_roundtrip(self, bit_depth, monkeypatch, caplog, tmp_path):
+        import soundfile as sf
+
+        import backend.core.dsp.powr_dither as dither
+
+        def fail_dither(*args, **kwargs):
+            raise RuntimeError("Dither-Kern nicht verfügbar")
+
+        monkeypatch.setattr(dither, "apply_powr_dither", fail_dither)
+        audio = np.zeros((8192, 2), dtype=np.float32)
+        out = prepare_export_audio(audio, 48000, bit_depth=bit_depth)
+        lsb = 2.0 ** (1 - bit_depth)
+        assert 0.4 < float(np.std(out)) / lsb < 0.6
+        np.testing.assert_array_equal(out, prepare_export_audio(audio, 48000, bit_depth=bit_depth))
+        path = tmp_path / "bridge.wav"
+        sf.write(path, out, 48000, subtype=f"PCM_{bit_depth}")
+        decoded, _ = sf.read(path)
+        np.testing.assert_array_equal(decoded, out)
+        assert "TPDF-Ersatzpfad" in caplog.text
+
+    @pytest.mark.parametrize("bit_depth", [8, 20, 64])
+    def test_invalid_pcm_depth_is_rejected(self, bit_depth):
+        with pytest.raises(ValueError, match="bit_depth"):
+            prepare_export_audio(_sine(1024), 48000, bit_depth=bit_depth)
+
+    def test_fallback_preparation_does_not_require_audio_exporter(self, monkeypatch):
+        import sys
+
+        monkeypatch.setitem(sys.modules, "backend.core.audio_exporter", None)
+        audio = _sine(1024)
+        out = prepare_export_audio(audio, 48000, bit_depth=24)
+        assert out.shape == audio.shape and np.isfinite(out).all()
+        np.testing.assert_array_equal(out * 2**23, np.rint(out * 2**23))
+
 
 class TestFallbackCallSitesPinned:
     """Statische Pins: die drei Fallback-Schreiber gehen über die Bridge-Funktion."""

@@ -3,5 +3,5 @@
 Import this everywhere instead of hardcoding version strings.
 """
 
-__version__ = "10.15.0"
+__version__ = "10.15.1"
 AURIK_VERSION = __version__

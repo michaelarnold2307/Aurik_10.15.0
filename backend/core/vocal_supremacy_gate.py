@@ -52,22 +52,22 @@ class VocalSupremacyDecision:
         strength_scalar: Multiplikator für Phasenstärke [0, 1].
         formant_ok: Formant-Integrität (±2 dB JND-Toleranz).
         hnr_ok: HNR-Delta ≤ +3 dB (keine Over-Cleaning).
-        vibrato_ok: Vibrato-Tiefe-Reduktion ≤ 10 %.
+        vibrato_ok: Vibrato-Tiefe-Reduktion ≤ 10 %, None ohne Messung.
         breath_ok: Atem-Natürlichkeit erhalten.
         sibilance_ok: Sibilanz-Erhalt (S/H-Bereich 4–8 kHz).
         warmth_ok: Stimmwärme (Bark 3–6, 300–2500 Hz) erhalten.
-        composite_score: Gesamtscore [0, 1] — alle Kriterien gewichtet.
+        composite_score: Gesamtscore [0, 1], None bei ungemessenem Vibrato.
     """
 
     rollback: bool
     strength_scalar: float
     formant_ok: bool
     hnr_ok: bool
-    vibrato_ok: bool
+    vibrato_ok: bool | None
     breath_ok: bool
     sibilance_ok: bool
     warmth_ok: bool
-    composite_score: float
+    composite_score: float | None
 
 
 # ── Gewichtung der 6 Dimensionen (psychoakustisch kalibriert) ────────────
@@ -321,7 +321,9 @@ class VocalSupremacyGate:
 
             # ── 3. Vibrato-Tiefe-Erhalt (≤ 10% Reduktion) ───────────────
             vibrato_result: VibratoDepthResult = check_vibrato_depth_preservation(pre, post, sr)
-            vibrato_ok = vibrato_result.ok
+            vibrato_ok = vibrato_result.ok if vibrato_result.measurement_status == "measured" else None
+            if vibrato_ok is None:
+                logger.info("Vokal-Supremacy: Vibrato ungemessen, Gesamtscore bleibt unbewiesen")
 
             # ── 4. Atem-Natürlichkeit ────────────────────────────────────
             breath_ok = _measure_breath_naturalness(pre, post, sr)
@@ -347,7 +349,7 @@ class VocalSupremacyGate:
 
             if vibrato_ok:
                 score += _WEIGHT_VIBRATO
-            else:
+            elif vibrato_ok is False:
                 reduction = vibrato_result.depth_reduction_pct
                 score += _WEIGHT_VIBRATO * max(0.0, 1.0 - reduction / 20.0)
 
@@ -358,10 +360,12 @@ class VocalSupremacyGate:
             if warmth_ok:
                 score += _WEIGHT_WARMTH
 
-            composite = float(np.clip(score, 0.0, 1.0))
+            composite = float(np.clip(score, 0.0, 1.0)) if vibrato_ok is not None else None
 
             # ── Rollback-Entscheidung ───────────────────────────────────
-            rollback = formant_rollback or not hnr_ok or not vibrato_ok or composite < 0.6
+            rollback = (
+                formant_rollback or not hnr_ok or vibrato_ok is False or (composite is not None and composite < 0.6)
+            )
 
             # §G188 (GEBOTE.md): Wohlklang-Gates dürfen Korrekturen annehmen oder
             # zurückrollen, aber keine feste Teilkorrektur als Zwischenlösung wählen.
@@ -381,11 +385,17 @@ class VocalSupremacyGate:
 
             if rollback:
                 logger.info(
-                    "§0p Vokal-Supremacy-Gate: ROLLBACK empfohlen — Wert=%.3f, formant=%s, hnr=%s, vibrato=%s",
-                    composite,
+                    "§0p Vokal-Supremacy-Gate: ROLLBACK empfohlen — Wert=%s, formant=%s, hnr=%s, vibrato=%s",
+                    f"{composite:.3f}" if composite is not None else "unbewiesen",
                     "OK" if formant_ok else f"FAIL ({max_shift_db:.1f} dB)",
                     "OK" if hnr_ok else f"FAIL (Δ{float(cast(float, hnr_diag.get('delta_hnr', 0.0))):.1f} dB)",
-                    "OK" if vibrato_ok else f"FAIL ({vibrato_result.depth_reduction_pct:.1f}%)",
+                    (
+                        "unbewiesen"
+                        if vibrato_ok is None
+                        else "OK"
+                        if vibrato_ok
+                        else f"FAIL ({vibrato_result.depth_reduction_pct:.1f}%)"
+                    ),
                 )
 
             return decision

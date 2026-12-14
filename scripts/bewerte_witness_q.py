@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import random
 import sys
 from datetime import date
@@ -37,6 +38,8 @@ from backend.core.dsp.witness_detektor import (
     witness_schaden_kanal,
 )
 
+logger = logging.getLogger(__name__)
+
 MANIFEST = _ROOT / "data" / "klassen_paare" / "manifest.jsonl"
 REPORT_DIR = _ROOT / "docs" / "reports" / "current"
 SCHEMA = "aurik.witness_q/1"
@@ -44,19 +47,19 @@ STICHPROBE = 300
 KONTRAST_MIN = 0.05
 
 
-def _lade(pfad: str) -> np.ndarray | None:
-    from scipy.io import wavfile
+def _lade(pfad: str) -> tuple[np.ndarray, int] | None:
+    from backend.file_import import load_audio_file
 
-    p = Path(pfad)
-    if not p.is_file():
+    result = load_audio_file(pfad, mono=True, do_carrier_analysis=False)
+    if result is None or result.get("error"):
+        reason = result.get("error") if result is not None else "Kein Lade-Ergebnis"
+        logger.warning("Witness-Q: Audio %s nicht lesbar: %s", pfad, reason)
         return None
-    roh = wavfile.read(p)
-    if not isinstance(roh, tuple) or len(roh) != 2:
+    audio, sr = result.get("audio"), result.get("sr")
+    if not isinstance(audio, np.ndarray) or not isinstance(sr, int) or sr <= 0:
+        logger.warning("Witness-Q: Audio %s ohne gueltige Samples oder Abtastrate.", pfad)
         return None
-    sr = int(roh[0])
-    d = roh[1]
-    x = np.asarray(d, np.float32)
-    return x.mean(axis=1) if x.ndim == 2 else x, sr
+    return audio, sr
 
 
 def buche(klasse: str, eintraege: list[dict[str, Any]], rng: random.Random) -> dict[str, Any]:

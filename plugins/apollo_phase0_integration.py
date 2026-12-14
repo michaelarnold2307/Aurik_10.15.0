@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -831,9 +832,9 @@ class ChainedPhase0Preprocessor:
     """Verketteter Phase-0 Pre-Processor mit korrekter Reihenfolge.
 
     Reihenfolge (Carrier-Chain-Inversion §2.46):
-      1. Apollo           — Codec-Decompression (nur für lossy-codec)
-      2. DeepFilterNet v3 — Noise-Floor-Stabilisierung (alle Materialien, Atmungserhalt)
-      3. Resemble Enhance — Enhancement/Denoising (alle Materialien)
+      1. EAR_VAE          — Neuraler Clean-Pass
+      2. Apollo           — Codec-Decompression (nur für lossy-codec)
+      3. DeepFilterNet v3 — Noise-Floor-Stabilisierung, Atmungserhalt
 
     Jede Stufe hat eigenen Hallucination-Guard + Quality-Guard.
     Bei Degradation in einer Stufe: Rollback dieser Stufe, nächste läuft trotzdem.
@@ -859,7 +860,7 @@ class ChainedPhase0Preprocessor:
     def should_apply(material: Any) -> bool:
         """Chained Pre-Processor gilt für alle Materialien.
 
-        Apollo läuft nur bei lossy-codec, Resemble läuft immer.
+        Apollo läuft nur bei lossy-codec; die anderen Stufen prüfen ihre eigenen Gates.
         """
         return True
 
@@ -869,6 +870,8 @@ class ChainedPhase0Preprocessor:
         sr: int = 48000,
         material: Any = "unknown",
         transfer_chain: list[str] | None = None,
+        *,
+        stage_observer: Callable[[str, np.ndarray, np.ndarray, int], None] | None = None,
     ) -> ApolloResult:
         """Führt die verkettete Phase-0 Pipeline aus.
 
@@ -880,34 +883,55 @@ class ChainedPhase0Preprocessor:
         # ── §v10.303.18 Cache-Check ──
         import json as _json
         import os as _os
+        import tempfile as _tempfile
+        from zipfile import BadZipFile
 
-        _cache_key = hashlib.sha256(_current[: min(len(_current), 96000)].tobytes()).hexdigest()
-        _cache_file = _os.path.join(self._cache_dir, f"{_mat}_{_cache_key[:16]}.npz")
+        from backend.core.version import AURIK_VERSION
+
+        _source_context = {
+            "schema": "aurik.phase0_source_context/2",
+            "version": AURIK_VERSION,
+            "sample_rate": sr,
+            "shape": list(_current.shape),
+            "material": _mat,
+            "transfer_chain": transfer_chain or [],
+        }
+        _source_hash = hashlib.sha256(_json.dumps(_source_context, sort_keys=True, allow_nan=False).encode("utf-8"))
+        _source_hash.update(memoryview(np.ascontiguousarray(_current)).cast("B"))
+        _cache_key = _source_hash.hexdigest()
+        _cache_file = _os.path.join(self._cache_dir, f"source-v2_{_cache_key}.npz")
         if _os.path.exists(_cache_file):
             try:
-                _cached = np.load(_cache_file, allow_pickle=True)
-                _cached_audio = _cached["audio"]
-                _cached_stages_str = (
-                    str(_cached.get("stage_info", ["apollo,deepfilternet"])[0])
-                    if "stage_info" in _cached
-                    else "apollo,deepfilternet"
-                )
+                with np.load(_cache_file, allow_pickle=False) as _cached:
+                    _cached_audio = _cached["audio"]
+                    _cached_stages_str = str(_cached["stage_info"][0])
                 _cached_stages = [
                     {"stage": s.strip(), "applied": True} for s in _cached_stages_str.split(",") if s.strip()
                 ]
-                if len(_cached_audio) == len(_current):
+                if (
+                    _cached_audio.shape != _current.shape
+                    or not np.all(np.isfinite(_cached_audio))
+                    or not _cached_stages
+                ):
+                    raise ValueError("Phase-0-Cache verletzt Form-, Endlichkeits- oder Stufenvertrag")
+                else:
                     logger.info("§v10.303.18 Verarbeitungsschritt-0 Zwischenspeicher HIT: %s", _cache_key[:16])
+                    _cached_audio = _cached_audio.astype(np.float32)
+                    if stage_observer is not None:
+                        stage_observer("phase0/cache_output", _current.copy(), _cached_audio, sr)
                     return ApolloResult(
-                        audio=_cached_audio.astype(np.float32),
+                        audio=_cached_audio,
                         applied=True,
                         material=_mat,
                         metadata={
                             "stages": _cached_stages,
                             "chain": "ear_vae→apollo→deepfilternet",
                             "cached": True,
+                            "hearing_scope": "cached_output_only",
+                            "model_render_binding": "unverified_cache",
                         },
                     )
-            except Exception:
+            except (OSError, ValueError, KeyError, EOFError, BadZipFile):
                 logger.warning(
                     "Verarbeitungsschritt-0: Zwischenspeicher beschädigt oder unlesbar — wird neu berechnet",
                     exc_info=True,
@@ -918,6 +942,7 @@ class ChainedPhase0Preprocessor:
 
         # ── Stufe 0: EAR_VAE Neural Clean-Pass (§v10.306) ──
         if not self._ear_vae_failed:
+            _ev_before = _current.copy() if stage_observer is not None else _current
             _ev_out, _ev_applied = self._ear_vae.process(_current, sr)
             if _ev_applied:
                 _current = _ev_out
@@ -927,10 +952,13 @@ class ChainedPhase0Preprocessor:
                 _meta_stages.append({"stage": "ear_vae", "applied": False})
             # §v10.306: EAR_VAE sofort entladen — 643 MB RAM freigeben
             self._ear_vae.unload()
+            if stage_observer is not None:
+                stage_observer("phase0/ear_vae", _ev_before, _current, sr)
 
         # ── Stufe 1: Apollo Codec-Decompression ──
         _should_apply_apollo = ApolloPhase0Guard.should_apply(material, transfer_chain=transfer_chain)
         if _should_apply_apollo and _mat not in self._apollo_failed_materials:
+            _apollo_before = _current.copy() if stage_observer is not None else _current
             # §v10.330: Apollo als aktiv markieren — verhindert PLM-Eviction
             # während der Inferenz (Segfault-Risiko).
             try:
@@ -963,6 +991,8 @@ class ChainedPhase0Preprocessor:
                 if _apollo_result.novelty > 0:
                     self._apollo_failed_materials.add(_mat)
                 _meta_stages.append({"stage": "apollo", "applied": False})
+            if stage_observer is not None:
+                stage_observer("phase0/apollo", _apollo_before, _current, sr)
         else:
             _meta_stages.append({"stage": "apollo", "applied": False, "reason": "not_codec_or_cached"})
         # §v10.306: Apollo sofort entladen — 800 MB RAM freigeben
@@ -974,6 +1004,7 @@ class ChainedPhase0Preprocessor:
         # und damit die Stufe permanent deaktiviert — Produktionsbefund
         # 2026-09-20: „DeepFilterNet übersprungen“ auf jedem Material.
         if _mat not in self._dfn_failed_materials:
+            _dfn_before = _current.copy() if stage_observer is not None else _current
             try:
                 from backend.core.plugin_lifecycle_manager import get_plugin_lifecycle_manager
 
@@ -996,6 +1027,8 @@ class ChainedPhase0Preprocessor:
             else:
                 self._dfn_failed_materials.add(_mat)
                 _meta_stages.append({"stage": "deepfilternet", "applied": False})
+            if stage_observer is not None:
+                stage_observer("phase0/deepfilternet", _dfn_before, _current, sr)
         else:
             _meta_stages.append({"stage": "deepfilternet", "applied": False, "reason": "cached_failure"})
         # §v10.306: DeepFilterNet sofort entladen — 34 MB RAM freigeben
@@ -1004,23 +1037,30 @@ class ChainedPhase0Preprocessor:
         # ── §v10.303.18 Cache speichern ──
         if _any_applied:
             try:
-                import os as _os2
-
                 _stage_info = ",".join(sorted({s["stage"] for s in _meta_stages if s.get("applied")}))
-                np.savez_compressed(
-                    _cache_file,
-                    audio=_current.astype(np.float32),
-                    stage_info=np.array([_stage_info]),
-                )
+                with _tempfile.TemporaryDirectory(prefix=".phase0-", dir=self._cache_dir) as _temporary:
+                    _pending = _os.path.join(_temporary, "audio.npz")
+                    np.savez_compressed(
+                        _pending,
+                        audio=_current.astype(np.float32),
+                        stage_info=np.array([_stage_info]),
+                    )
+                    _os.replace(_pending, _cache_file)
                 logger.debug("§v10.303.18 Verarbeitungsschritt-0 Zwischenspeicher gespeichert: %s", _cache_key[:16])
-            except Exception:
-                logger.debug("Verarbeitungsschritt-0: Zwischenspeicher nicht schreibbar — übersprungen", exc_info=True)
+            except (OSError, ValueError, TypeError):
+                logger.warning(
+                    "Verarbeitungsschritt-0: Zwischenspeicher nicht schreibbar — übersprungen", exc_info=True
+                )
 
         return ApolloResult(
             audio=_current.astype(np.float32),
             applied=_any_applied,
             material=_mat,
-            metadata={"stages": _meta_stages, "chain": "ear_vae→apollo→deepfilternet→resemble_enhance"},
+            metadata={
+                "stages": _meta_stages,
+                "chain": "ear_vae→apollo→deepfilternet",
+                "hearing_scope": "executed_stage_outputs" if stage_observer is not None else "not_observed",
+            },
         )
 
     def reset(self) -> None:

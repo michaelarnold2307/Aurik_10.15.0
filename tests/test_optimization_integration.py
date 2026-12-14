@@ -145,9 +145,13 @@ def test_ab_plan_recommendation_prefers_safe_candidate_over_metric_gain() -> Non
 
 def test_cli_export_helper_uses_audio_exporter_and_quality_payload(monkeypatch, tmp_path):
     """CLI-Export muss AudioExporter, Export-Guard und Gate-Payload wie das Frontend nutzen."""
+    import json
+
     from cli import aurik_cli
 
     calls: dict[str, Any] = {}
+    hearing = [{"phase_id": "phase_test", "retained": {"singer_identity": None, "evidence_complete": False}}]
+    council = {"evidence_status": "unproven", "holistic_score": None}
 
     class FakeAudioExporter:
         FORMATS: ClassVar[dict[str, dict[str, Any]]] = {".wav": {}}
@@ -177,6 +181,8 @@ def test_cli_export_helper_uses_audio_exporter_and_quality_payload(monkeypatch, 
             "recovery_attempted": True,
             "best_possible_reached": True,
             "fallback_quality_floor": {"status": "recovered"},
+            "phase_hearing": hearing,
+            "perceptual_council_evidence": council,
         },
     )
 
@@ -198,6 +204,8 @@ def test_cli_export_helper_uses_audio_exporter_and_quality_payload(monkeypatch, 
     assert result.metadata["export_quality_gate_warnings"] == ["gate-warning"]
     assert result.metadata["export_degraded_by_quality_gate"] is True
     assert result.metadata["degradation_status"] == "degraded"
+    assert json.loads(calls["kwargs"]["metadata"]["phase_hearing"]) == hearing
+    assert json.loads(calls["kwargs"]["metadata"]["perceptual_council_evidence"]) == council
 
 
 def test_cli_export_helper_applies_mono_guard_and_forwards_musiclover_metadata(monkeypatch, tmp_path):

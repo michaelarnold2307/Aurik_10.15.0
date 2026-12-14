@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 import tempfile
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -128,6 +129,8 @@ class StemLevelRestorer:
         sample_rate: int,
         panns_singing: float = 0.5,
         restoration_context: dict | None = None,
+        *,
+        stage_observer: Callable[[str, np.ndarray, np.ndarray, int], None] | None = None,
     ) -> StemLevelRestorerResult | None:
         """Wendet an: pre-phase stem-level NR to audio.
 
@@ -150,15 +153,19 @@ class StemLevelRestorer:
             logger.debug("§SLR-1 uebersprungen: audio too short (%.1f s)", n_samples / sample_rate)
             return None
 
+        before = audio.copy() if stage_observer is not None else audio
         try:
-            return self._run(audio, sample_rate, panns_singing, ctx)
+            result = self._run(audio, sample_rate, panns_singing, ctx, stage_observer=stage_observer)
         except Exception as exc:  # pylint: disable=broad-except
-            logger.debug("§SLR-1 wiederherstellen nicht blockierend: %s", exc)
-            return StemLevelRestorerResult(
+            logger.warning("§SLR-1 fehlgeschlagen — Originalsignal bleibt erhalten: %s", exc)
+            result = StemLevelRestorerResult(
                 audio=audio,
                 snr_gain_db=0.0,
                 success=False,
             )
+        if stage_observer is not None:
+            stage_observer("stems/final_output", before, result.audio, sample_rate)
+        return result
 
     def _run(
         self,
@@ -166,6 +173,8 @@ class StemLevelRestorer:
         sample_rate: int,
         panns_singing: float,
         ctx: dict,
+        *,
+        stage_observer: Callable[[str, np.ndarray, np.ndarray, int], None] | None = None,
     ) -> StemLevelRestorerResult:
         """Intern: stem-level restoration logic."""
         _audio = np.asarray(audio, dtype=np.float32)
@@ -237,6 +246,7 @@ class StemLevelRestorer:
         _instrumental_nr_model = "none"
 
         # §SLR-1b: MIIPHER on vocal stem (§0j register-adaptive energy_bias)
+        _vocal_before = _vocal_stem.copy() if stage_observer is not None else _vocal_stem
         if _vocal_detected:
             try:
                 _vocal_out, _miipher_used, _vocal_nr_model = self._apply_miipher(
@@ -317,6 +327,7 @@ class StemLevelRestorer:
                 logger.warning("§SLR-1 MIIPHER-Sanity-Gate fehlgeschlagen: %s", _ms_exc)
 
         # §SLR-1d: DeepFilterNet v3 on instrumental stem (§0j energy_bias −9 dB)
+        _instr_before = _instr_stem.copy() if stage_observer is not None else _instr_stem
         try:
             _instr_out, _dfn_used, _instrumental_nr_model = self._apply_dfn(_instr_stem, sample_rate)
         except Exception as _de:  # pylint: disable=broad-except
@@ -325,21 +336,27 @@ class StemLevelRestorer:
         # §SLR-1e: Hallucination-Guard on each processed stem (§2.46e)
         _vocal_out = self._hallucination_guard(_vocal_stem, _vocal_out, sample_rate, "vocal")
         _instr_out = self._hallucination_guard(_instr_stem, _instr_out, sample_rate, "instr")
+        if stage_observer is not None:
+            if _vocal_detected:
+                stage_observer("stems/vocal_miipher_guarded", _vocal_before, _vocal_out, sample_rate)
+            stage_observer("stems/instrumental_dfn_guarded", _instr_before, _instr_out, sample_rate)
 
         # §SLR-1e1: Symphonia restauriert den entrauschten Instrumentalstem
         # vor KIM-Inst. GPU→CPU→DSP ist im Plugin nach §V6 (VERBOTEN.md) abgesichert.
+        _symphonia_pre = _instr_out.copy()
         try:
-            _symphonia_pre = _instr_out.copy()
             _instr_out, _symphonia_used, _symphonia_report = self._apply_symphonia(_instr_out, sample_rate, _ctx)
             _instr_out = self._hallucination_guard(_symphonia_pre, _instr_out, sample_rate, "instrumental_symphonia")
         except Exception as _symphonia_exc:  # pylint: disable=broad-except
             logger.debug("§SLR-1 Symphonia nicht blockierend: %s", _symphonia_exc)
+        if stage_observer is not None:
+            stage_observer("stems/instrumental_symphonia_guarded", _symphonia_pre, _instr_out, sample_rate)
 
         # §SLR-1e2: Cantus auf dem bereits entrauschten, HNR-gesicherten
         # Vokalstem. Der Hallucination-Guard sichert jede ML-Ausgabe (§2.46e).
         if _vocal_detected:
+            _cantus_pre = _vocal_out.copy()
             try:
-                _cantus_pre = _vocal_out.copy()
                 _vocal_out, _cantus_used, _cantus_report = self._apply_cantus(
                     _vocal_out,
                     sample_rate,
@@ -350,37 +367,48 @@ class StemLevelRestorer:
                 logger.warning(
                     "§V6 (VERBOTEN.md) Cantus fehlgeschlagen — Vokalstem bleibt unverändert: %s", _cantus_exc
                 )
+            if stage_observer is not None:
+                stage_observer("stems/vocal_cantus_guarded", _cantus_pre, _vocal_out, sample_rate)
 
         # §SLR-1e3: KIM2 (kim_vocal_2) Gesangs-Klarheit/Brillianz — musik-trainiert.
         # §v10.19 (.github/specs/v10.19_sprachmodell_ersatz_sota_roadmap.md):
         # KIM2 ist das Gesangsmodell — Klarheitsstufe NACH der NR, VOR dem Remix
         # (ein Rekombinationspunkt). Never-worsen via Listening-Witness-Gate.
         if _vocal_detected:
+            _kim_before = _vocal_out.copy() if stage_observer is not None else _vocal_out
             try:
                 _vocal_out, _kim_used, _kim_witness = self._apply_kim_clarity(_vocal_stem, _vocal_out, sample_rate)
             except Exception as _kim_exc:  # pylint: disable=broad-except
                 logger.debug("§SLR-1 KIM2 nicht blockierend: %s", _kim_exc)
+            if stage_observer is not None:
+                stage_observer("stems/vocal_kim", _kim_before, _vocal_out, sample_rate)
 
         # §SLR-1e2b: Air-Presence-Brillianz (DSP, §v10.19) — modellfreie Stufe
         # NACH KIM2, VOR dem Remix: Luftband 8–20 kHz via Original-Phasen-STFT,
         # Raised-Cosine-Kanten, Noise-Floor-Gate. Never-worsen via
         # Listening-Witness-Gate (gleiche Schwellen wie KIM2) + Air-Gain-Check.
         if _vocal_detected:
+            _air_before = _vocal_out.copy() if stage_observer is not None else _vocal_out
             try:
                 _vocal_out, _air_used, _air_witness = self._apply_air_presence(_vocal_stem, _vocal_out, sample_rate)
             except Exception as _air_exc:  # pylint: disable=broad-except
                 logger.debug("§SLR-1 Air-Presence nicht blockierend: %s", _air_exc)
+            if stage_observer is not None:
+                stage_observer("stems/vocal_air_presence", _air_before, _vocal_out, sample_rate)
 
         # §SLR-1e3: KIM Inst (kim_inst) Musik-Klarheit — Spiegelstufe zu KIM2.
         # kim_inst.onnx (64 MB, vortrainiert) ist das Musik-Enhancement —
         # NACH der DFN-NR, VOR dem Remix (ein Rekombinationspunkt).
         # Never-worsen via Witness (Bass/Transienten).
+        _kim_inst_before = _instr_out.copy() if stage_observer is not None else _instr_out
         try:
             _instr_out, _kim_inst_used, _kim_inst_witness = self._apply_kim_inst_clarity(
                 _instr_stem, _instr_out, sample_rate
             )
         except Exception as _kim_inst_exc:  # pylint: disable=broad-except
             logger.debug("§SLR-1 KIM Inst nicht blockierend: %s", _kim_inst_exc)
+        if stage_observer is not None:
+            stage_observer("stems/instrumental_kim", _kim_inst_before, _instr_out, sample_rate)
 
         # §SLR-1e4: StemContext (First-Class, §v10.19) aufbauen — Stems sind final.
         from backend.core.dsp.stem_context import StemContext  # pylint: disable=import-outside-toplevel
@@ -473,6 +501,8 @@ class StemLevelRestorer:
 
         _out = np.nan_to_num(_out, nan=0.0, posinf=0.0, neginf=0.0)
         _out = np.clip(_out, -1.0, 1.0)
+        if stage_observer is not None:
+            stage_observer("stems/recombination", _audio, _out, sample_rate)
 
         _vqi_after = 1.0
         _rollback_reason = ""

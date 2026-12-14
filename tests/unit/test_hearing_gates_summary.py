@@ -12,14 +12,43 @@ from Aurik10.ui.hearing_gates_summary import (
 
 
 def _meta(**kw) -> dict:
-    base: dict = {}
+    base: dict = {
+        "audibility_gate": {"gate_passed": True},
+        "wohlklang_ordnung": {"status": "PASS"},
+        "einladungs_gate_passed": True,
+        "phase_hearing": [
+            {"retained": {"evidence_complete": True, "violated_invariants": [], "calibration_status": "validated"}}
+        ],
+    }
     base.update(kw)
     return base
 
 
 class TestStatus:
-    def test_green_empty(self) -> None:
-        assert hearing_gate_status(_meta()) == "green"
+    def test_empty_is_unproven(self) -> None:
+        assert hearing_gate_status({}) == "yellow"
+
+    def test_phase_evidence_missing_or_incomplete_is_not_green(self) -> None:
+        for reports in (None, [], [{}], [{"retained": {"evidence_complete": False}}]):
+            assert hearing_gate_status(_meta(phase_hearing=reports)) == "yellow"
+
+    def test_local_phase_violation_is_advisory_and_explained(self) -> None:
+        meta = _meta(
+            phase_hearing=[
+                {
+                    "phase_id": "phase_test",
+                    "retained": {"evidence_complete": True, "violated_invariants": ["singer_identity"]},
+                }
+            ]
+        )
+        assert hearing_gate_status(meta) == "yellow"
+        assert any("singer_identity" in line for line in hearing_gates_details(meta))
+
+    def test_uncalibrated_measurements_are_not_listening_approval(self) -> None:
+        meta = _meta()
+        meta["phase_hearing"][0]["retained"]["calibration_status"] = "vorbelegung_hoerpanel_offen"
+        assert hearing_gate_status(meta) == "yellow"
+        assert any("Hörkalibrierung unbewiesen" in line for line in hearing_gates_details(meta))
 
     def test_red_audibility(self) -> None:
         m = _meta(audibility_gate={"gate_passed": False, "n_audible_unmasked": 3, "improvable_types": ["hum"]})
@@ -87,8 +116,19 @@ class TestLines:
         assert any("Wohlklang-Ordnung: erfüllt" in d for d in det)
 
     def test_details_empty(self) -> None:
-        det = hearing_gates_details(_meta())
+        det = hearing_gates_details({})
         assert any("n/a" in d for d in det)
+
+    def test_unknown_results_are_not_described_as_passes(self) -> None:
+        meta = {
+            "audibility_gate": {"gate_passed": None},
+            "inviting_gate_song_level": {"passed": None},
+        }
+        assert hearing_gate_status(meta) == "yellow"
+        details = hearing_gates_details(meta)
+        assert any("Resthörbarkeit: unbewiesen" in line for line in details)
+        assert any("Einladungs-Gate (Ebene 4): unbewiesen" in line for line in details)
+        assert not any("erfüllt" in line or "bestanden" in line for line in details)
 
     def test_blend_telemetry(self) -> None:
         det = hearing_gates_details(_meta(vocal_drive_blend=0.85))
@@ -195,7 +235,7 @@ class TestInvitingGateEbene4:
                 "loudness_jump_regression": False,
             }
         }
-        assert hearing_gate_status(meta) == "green"
+        assert hearing_gate_status(_meta(**meta)) == "green"
         details = hearing_gates_details(meta)
         assert any("Einladungs-Gate (Ebene 4): erfüllt" in d for d in details)
 
@@ -211,10 +251,10 @@ class TestInvitingGateEbene4:
                 "loudness_jump_regression": False,
             }
         }
-        assert hearing_gate_status(meta) == "green"
+        assert hearing_gate_status(_meta(**meta)) == "green"
         details = hearing_gates_details(meta)
         assert any("advisory" in d for d in details)
 
-    def test_ohne_metadaten_unveraendert(self) -> None:
-        assert hearing_gate_status({}) == "green"
+    def test_ohne_metadaten_unbewiesen(self) -> None:
+        assert hearing_gate_status({}) == "yellow"
         assert hearing_gates_details({}) == ["Hör-Gates: keine Gate-Metadaten (n/a)"]

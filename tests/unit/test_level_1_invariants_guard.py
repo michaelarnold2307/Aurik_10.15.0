@@ -53,8 +53,9 @@ class TestLevel1Result:
         result = Level1Result()
         assert result.blend_factor == 1.0
         assert result.violated_invariants == []
-        assert result.singer_identity == 1.0
-        assert result.consonant_clarity == 1.0
+        assert result.singer_identity is None
+        assert result.consonant_clarity is None
+        assert not result.evidence_complete
 
     def test_violated_invariants(self):
         result = Level1Result(
@@ -193,15 +194,53 @@ class TestEmotionalArc:
 class TestBreathStructure:
     """Tests für Invariante 5: Atem-Zeitstruktur."""
 
-    def test_breath_change_percent(self, sample_audio):
-        """Atem-Änderung sollte messbar sein."""
+    def test_no_breath_evidence_on_synthetic_tone(self, sample_audio):
+        """Ein Ton ohne Atemsegmente belegt keinen Atem-Erhalt."""
         audio, sr = sample_audio
         # Audio mit leichten Änderungen simulieren
         modified = audio * 0.95 + np.random.randn(len(audio)) * 0.01
 
         result = check_level_1_invariants(audio, modified, sr)
 
-        assert isinstance(result.breath_change_percent, float)
+        assert result.breath_change_percent is None
+        assert "breath_structure" in result.unmeasured_invariants
+
+    def test_uniform_gain_preserves_candidate_timing(self):
+        from backend.core.dsp.level_1_invariants_guard import Level1InvariantsGuard
+
+        guard = Level1InvariantsGuard.__new__(Level1InvariantsGuard)
+        audio = np.random.default_rng(42).normal(0.0, 0.01, 48000 * 2).astype(np.float32)
+        change = guard._measure_breath_structure(audio, audio * 10.0, 48000, None)
+        assert change == pytest.approx(0.0)
+
+    def test_noise_candidates_are_not_confirmed_breath_vetoes(self, monkeypatch):
+        from backend.core.dsp.level_1_invariants_guard import Level1InvariantsGuard
+
+        guard = Level1InvariantsGuard.__new__(Level1InvariantsGuard)
+        for name in (
+            "_measure_singer_identity",
+            "_measure_music_identity_muq",
+            "_measure_consonant_clarity",
+            "_measure_emotional_arc",
+        ):
+            monkeypatch.setattr(guard, name, lambda *a, **kw: None)
+        monkeypatch.setattr(guard, "_measure_vibrato_preservation", lambda *a, **kw: (None, None))
+        noise = np.random.default_rng(42).normal(0.0, 0.01, 48000 * 2).astype(np.float32)
+        result = guard.check(noise, np.zeros_like(noise), 48000)
+        assert result.breath_change_percent == pytest.approx(1.0)
+        assert result.blend_factor == 1.0
+        assert "breath_structure" not in result.violated_invariants
+        assert result.as_evidence()["report_only_invariants"] == ["breath_structure"]
+
+    def test_candidate_detector_is_stereo_layout_invariant(self):
+        from backend.core.dsp.breath_emotion_classifier import classify_breath_emotions
+
+        noise = np.random.default_rng(42).normal(0.0, 0.01, 48000).astype(np.float32)
+        cn = np.stack([noise, noise])
+        before = classify_breath_emotions(cn, 48000, raise_on_error=True)
+        after = classify_breath_emotions(cn.T, 48000, raise_on_error=True)
+        assert before
+        assert [s.to_dict() for s in before] == [s.to_dict() for s in after]
 
 
 class TestBlendFactor:
@@ -274,6 +313,104 @@ class TestEdgeCases:
         result = check_level_1_invariants(audio, modified, sr)
 
         assert isinstance(result.blend_factor, float)
+
+
+class TestMeasurementEvidence:
+    def test_empty_vqi_does_not_replace_current_identity_measurement(self, monkeypatch):
+        import backend.core.dsp.level_1_invariants_guard as lig
+
+        guard = lig.Level1InvariantsGuard.__new__(lig.Level1InvariantsGuard)
+        guard._resemblyzer_plugin = None
+        monkeypatch.setattr(lig, "measure_singer_identity_cosine", lambda *a, **kw: 0.97)
+        audio = np.ones(1024, dtype=np.float32)
+        assert guard._measure_singer_identity(audio, audio, 48000, {"vqi_result": {}}) == 0.97
+
+    def test_missing_measurements_are_not_violations_or_passes(self, monkeypatch):
+        import backend.core.dsp.level_1_invariants_guard as lig
+
+        guard = lig.Level1InvariantsGuard.__new__(lig.Level1InvariantsGuard)
+        for name in (
+            "_measure_singer_identity",
+            "_measure_music_identity_muq",
+            "_measure_consonant_clarity",
+            "_measure_emotional_arc",
+            "_measure_breath_structure",
+        ):
+            monkeypatch.setattr(guard, name, lambda *a, **kw: None)
+        monkeypatch.setattr(guard, "_measure_vibrato_preservation", lambda *a, **kw: (None, None))
+        audio = np.linspace(-0.2, 0.2, 1024, dtype=np.float32)
+        result = guard.check(audio, audio * 0.9, 48000)
+        assert result.blend_factor == 1.0
+        assert result.violated_invariants == []
+        assert result.singer_identity is None
+        assert result.evidence_complete is False
+        assert "vibrato_rate" in result.unmeasured_invariants
+
+    def test_consonant_measurement_is_layout_invariant(self):
+        import backend.core.dsp.level_1_invariants_guard as lig
+
+        guard = lig.Level1InvariantsGuard.__new__(lig.Level1InvariantsGuard)
+        t = np.arange(48000) / 48000
+        audio = np.stack([0.2 * np.sin(2 * np.pi * 3000 * t)] * 2)
+        cn = guard._measure_consonant_clarity(audio, audio * 0.5, 48000)
+        nc = guard._measure_consonant_clarity(audio.T, audio.T * 0.5, 48000)
+        assert cn == pytest.approx(0.5, abs=1e-6)
+        assert nc == pytest.approx(cn, abs=1e-6)
+
+    def test_failed_single_measurement_does_not_discard_other_findings(self, monkeypatch):
+        import backend.core.dsp.level_1_invariants_guard as lig
+
+        guard = lig.Level1InvariantsGuard.__new__(lig.Level1InvariantsGuard)
+        monkeypatch.setattr(guard, "_measure_singer_identity", lambda *a, **kw: float("nan"))
+        monkeypatch.setattr(guard, "_measure_music_identity_muq", lambda *a, **kw: float("inf"))
+        monkeypatch.setattr(guard, "_measure_consonant_clarity", lambda *a, **kw: 0.4)
+        monkeypatch.setattr(guard, "_measure_emotional_arc", lambda *a, **kw: 0.9)
+        monkeypatch.setattr(guard, "_measure_breath_structure", lambda *a, **kw: 0.0)
+        monkeypatch.setattr(guard, "_measure_vibrato_preservation", lambda *a, **kw: (None, None))
+        audio = np.linspace(-0.2, 0.2, 1024, dtype=np.float32)
+        result = guard.check(audio, audio * 0.4, 48000)
+        assert result.singer_identity is None
+        assert result.singer_identity_cosine_muq is None
+        assert result.emotional_arc_correlation == 0.9
+        assert result.violated_invariants == ["consonant_clarity"]
+        assert result.blend_factor < 1.0
+
+    def test_vibrato_uses_modulation_rate_and_depth_not_mean_pitch(self, monkeypatch):
+        from types import SimpleNamespace
+
+        import backend.core.dsp.level_1_invariants_guard as lig
+        import backend.core.vibrato_detector as detector
+
+        guard = lig.Level1InvariantsGuard.__new__(lig.Level1InvariantsGuard)
+        measured = iter(
+            [
+                SimpleNamespace(rate_hz=5.0, depth_hz=20.0, is_vibrato=True, voiced_frames=100),
+                SimpleNamespace(rate_hz=6.0, depth_hz=10.0, is_vibrato=True, voiced_frames=100),
+            ]
+        )
+        monkeypatch.setattr(detector, "detect_vibrato_rate", lambda *a, **kw: next(measured))
+        audio = np.linspace(-0.2, 0.2, 48000, dtype=np.float32)
+        rate, depth = guard._measure_vibrato_preservation(audio, audio * 0.9, 48000, {"vqi_result": {}})
+        assert rate == pytest.approx(1.0)
+        assert depth == pytest.approx(0.5)
+
+    def test_breath_positions_are_measured_even_with_context(self, monkeypatch):
+        from types import SimpleNamespace
+
+        import backend.core.dsp.breath_emotion_classifier as breath
+        import backend.core.dsp.level_1_invariants_guard as lig
+
+        guard = lig.Level1InvariantsGuard.__new__(lig.Level1InvariantsGuard)
+        measured = iter(
+            [
+                [SimpleNamespace(start_s=0.5, end_s=0.8)],
+                [SimpleNamespace(start_s=1.5, end_s=1.8)],
+            ]
+        )
+        monkeypatch.setattr(breath, "classify_breath_emotions", lambda *a, **kw: next(measured))
+        audio = np.ones(96000, dtype=np.float32) * 0.1
+        change = guard._measure_breath_structure(audio, audio, 48000, {"breath_zones": []})
+        assert change == pytest.approx(1.0)
 
 
 class TestThresholds:

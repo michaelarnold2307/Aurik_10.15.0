@@ -23,7 +23,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from backend.core.audio_layout import mono_mix
+
 logger = logging.getLogger(__name__)
+
+_F0_MIN_HZ = 60.0
+_F0_MAX_HZ = 1000.0
+_F0_WINDOW_MS = 2000.0 / _F0_MIN_HZ
+_F0_HOP_MS = 10.0
+_NSDF_PEAK_RATIO = 0.9
+_MIN_VOICED_SECONDS = 1.0
+_COMPARISON_WINDOW_SECONDS = 4.0
 
 
 # ── Historische Vibrato-Raten nach Ära (psychoakustisch kalibriert) ──────
@@ -42,8 +52,8 @@ class VibratoDetectionResult:
 
     Attributes:
         rate_hz: Geschätzte Vibrato-Rate in Hz (0 wenn kein Vibrato).
-        depth_hz: F0-Modulationstiefe in Hz (max-min F0).
-        confidence: Erkennungs-Konfidenz [0, 1].
+        depth_hz: Peak-to-Peak-Hub der angepassten F0-Modulation in Hz.
+        confidence: Spektraler Konzentrationszeuge [0, 1], keine Wahrscheinlichkeit.
         is_vibrato: True wenn rate_hz im erwarteten Bereich liegt.
     """
 
@@ -51,15 +61,28 @@ class VibratoDetectionResult:
     depth_hz: float
     confidence: float
     is_vibrato: bool
+    voiced_frames: int = 0
+
+
+@dataclass
+class VibratoPreservationMeasurement:
+    """Schlechtester gepaarter Fensterbefund; fehlende Messung bleibt None."""
+
+    rate_error_hz: float | None = None
+    depth_preservation: float | None = None
+    depth_pre_hz: float | None = None
+    depth_post_hz: float | None = None
+    windows_checked: int = 0
+    windows_measured: int = 0
 
 
 def _estimate_f0_temporal(
     mono: np.ndarray,
     sr: int,
-    window_ms: float = 150.0,
-    hop_ms: float = 50.0,
+    window_ms: float = _F0_WINDOW_MS,
+    hop_ms: float = _F0_HOP_MS,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Schätzt frame-weise F0 via Autokorrelation (temporal).
+    """F0 aus normalisierter Differenzfunktion mit zyklusadaptiver Verfeinerung.
 
     Args:
         mono: Mono-Audio (float64).
@@ -70,14 +93,17 @@ def _estimate_f0_temporal(
     Returns:
         (f0_frames, times) — F0-Werte und Zeitstempel in Sekunden.
     """
-    win_len = int(window_ms / 1000.0 * sr)
-    hop_len = int(hop_ms / 1000.0 * sr)
+    from scipy.signal import find_peaks
 
+    if sr <= 0 or window_ms <= 0 or hop_ms <= 0:
+        raise ValueError("F0-Messung benötigt positive Abtast- und Fensterparameter")
+    win_len = max(1, int(window_ms / 1000.0 * sr))
+    hop_len = max(1, int(hop_ms / 1000.0 * sr))
     n = len(mono)
-    n_frames = max(1, (n - win_len) // hop_len + 1)
+    n_frames = max(0, (n - win_len) // hop_len + 1)
 
-    f0s = np.zeros(n_frames, dtype=np.float32)
-    times = np.linspace(0.0, n / sr, n_frames)
+    f0s = np.zeros(n_frames, dtype=np.float64)
+    times = (np.arange(n_frames) * hop_len + win_len / 2.0) / sr
 
     for i in range(n_frames):
         start = i * hop_len
@@ -90,27 +116,37 @@ def _estimate_f0_temporal(
         if float(np.abs(frame).max()) < 1e-4:
             continue
 
-        # FFT-basierte Autokorrelation (O(N log N))
-        frame_f64 = frame.astype(np.float64)
+        frame_f64 = frame.astype(np.float64) - np.mean(frame)
         fft_len = 2 * len(frame_f64)
         spectrum = np.fft.rfft(frame_f64, n=fft_len)
-        acf = np.fft.irfft(np.abs(spectrum) ** 2).real
-        acf_norm = acf / (acf[0] + 1e-10)
+        acf = np.fft.irfft(np.abs(spectrum) ** 2, n=fft_len)[: len(frame_f64)]
+        energy = np.concatenate(([0.0], np.cumsum(frame_f64**2)))
+        lags = np.arange(len(frame_f64))
+        denominator = energy[len(frame_f64) - lags] + energy[-1] - energy[lags]
+        nsdf = 2.0 * acf / np.maximum(denominator, np.finfo(float).tiny)
 
-        # Pitch-Lag-Bereich: F0 80–500 Hz
-        lag_min = max(1, int(sr / 500.0))
-        lag_max = min(len(acf) - 1, int(sr / 80.0))
-
-        if lag_min >= lag_max:
+        peaks, _ = find_peaks(nsdf)
+        peaks = peaks[(peaks > int(sr / _F0_MAX_HZ)) & (peaks < int(sr / _F0_MIN_HZ))]
+        if not len(peaks):
             continue
+        strongest = float(np.max(nsdf[peaks]))
+        if strongest <= 0.3:
+            continue
+        period = int(peaks[nsdf[peaks] >= _NSDF_PEAK_RATIO * strongest][0])
 
-        acf_window = acf_norm[lag_min:lag_max]
-        peak_idx = int(np.argmax(acf_window))
-        r_t0 = float(acf_window[peak_idx])
-
-        if r_t0 > 0.3:
-            period = peak_idx + lag_min
-            f0s[i] = float(sr) / period
+        # Zwei Perioden vermeiden die ratenabhängige Glättung des früheren 150-ms-Fensters.
+        length = min(len(frame_f64), 2 * (period + 1))
+        offset = (len(frame_f64) - length) // 2
+        local = frame_f64[offset : offset + length]
+        values = []
+        for lag in (period - 1, period, period + 1):
+            left, right = local[:-lag], local[lag:]
+            norm = float(np.dot(left, left) + np.dot(right, right))
+            values.append(2.0 * float(np.dot(left, right)) / max(norm, float(np.finfo(float).tiny)))
+        left_peak, center_peak, right_peak = values
+        curvature = left_peak - 2.0 * center_peak + right_peak
+        correction = float(np.clip(0.5 * (left_peak - right_peak) / curvature, -0.5, 0.5)) if curvature < 0.0 else 0.0
+        f0s[i] = sr / (period + correction)
 
     return f0s, times
 
@@ -128,25 +164,21 @@ def _estimate_vibrato_rate(
     Returns:
         (rate_hz, depth_hz, confidence)
     """
-    # Nur stimmhafte Frames (F0 > 50 Hz)
-    voiced = f0_frames[f0_frames > 50.0]
-
-    if len(voiced) < 20:
+    f0_sr = sr / max(1, int(_F0_HOP_MS / 1000.0 * sr))
+    voiced = np.isfinite(f0_frames) & (f0_frames > 50.0)
+    min_voiced = (_MIN_VOICED_SECONDS - _F0_WINDOW_MS / 1000.0) * f0_sr
+    if np.count_nonzero(voiced) < min_voiced:
         return 0.0, 0.0, 0.0
 
-    # FFT der F0-Kurve
-    n_fft = min(len(voiced), 1024)
-    f0_seg = voiced[:n_fft].astype(np.float64)
-
-    # DC-Komponente entfernen (mittlere F0)
-    f0_detrended = f0_seg - np.mean(f0_seg)
-
-    # Hanning-Fenster
-    window = np.hanning(len(f0_detrended))
+    times = np.arange(len(f0_frames)) / f0_sr
+    centered_times = times - np.mean(times)
+    trend = np.column_stack((np.ones(len(times)), centered_times))
+    coefficients, *_ = np.linalg.lstsq(trend[voiced], f0_frames[voiced], rcond=None)
+    f0_detrended = np.zeros(len(f0_frames), dtype=np.float64)
+    f0_detrended[voiced] = f0_frames[voiced] - trend[voiced] @ coefficients
+    window = np.hanning(len(f0_frames))
     f0_windowed = f0_detrended * window
 
-    # FFT — Frequenzachse in Hz (F0-Sample-Rate ≈ sr / hop_len)
-    f0_sr = sr / int(50.0 / 1000.0 * sr)  # ≈ 20 Hz bei 50ms Hop
     spectrum = np.abs(np.fft.rfft(f0_windowed))
     freqs = np.fft.rfftfreq(len(f0_windowed), d=1.0 / f0_sr)
 
@@ -161,9 +193,21 @@ def _estimate_vibrato_rate(
     peak_idx = int(np.argmax(vibrato_spectrum))
     rate_hz = float(vibrato_freqs[peak_idx])
     peak_magnitude = float(vibrato_spectrum[peak_idx])
+    peak_bin = int(np.flatnonzero(vibrato_mask)[peak_idx])
+    if 0 < peak_bin < len(spectrum) - 1:
+        # FFT-Bin-Rundung darf eine erlaubte 0.2-Hz-Änderung nicht über die L1-Grenze heben.
+        left, center, right = np.log(np.maximum(spectrum[peak_bin - 1 : peak_bin + 2], np.finfo(float).tiny))
+        curvature = float(left - 2.0 * center + right)
+        if curvature < 0.0:
+            offset = float(np.clip(0.5 * (left - right) / curvature, -0.5, 0.5))
+            rate_hz = float(np.clip(rate_hz + offset * (freqs[1] - freqs[0]), expected_lo_hz, expected_hi_hz))
 
-    # Tiefe: max-min F0 in Hz
-    depth_hz = float(np.ptp(f0_seg))  # peak-to-peak
+    # Originalzeitachse: Voicing-Lücken weder komprimieren noch als F0=0 anpassen.
+    angle = 2.0 * np.pi * rate_hz * times
+    design = np.column_stack((np.sin(angle), np.cos(angle), trend))
+    weights = np.sqrt(window[voiced])
+    coefficients, *_ = np.linalg.lstsq(design[voiced] * weights[:, None], f0_frames[voiced] * weights, rcond=None)
+    depth_hz = float(2.0 * np.hypot(coefficients[0], coefficients[1]))
 
     # Konfidenz: normalisierte Peak-Magnitude vs. Gesamte Energie
     total_energy = float(np.sum(spectrum**2))
@@ -191,10 +235,7 @@ def detect_vibrato_rate(
     audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
 
     # Mono
-    if audio.ndim == 2:
-        mono = np.mean(audio, axis=0).astype(np.float64)
-    else:
-        mono = audio.astype(np.float64)
+    mono = mono_mix(audio).astype(np.float64)
 
     # Adaptive Frequenzbandbreite basierend auf Era-Decade
     if era_decade is not None:
@@ -222,6 +263,7 @@ def detect_vibrato_rate(
         depth_hz=round(depth_hz, 2),
         confidence=round(confidence, 3),
         is_vibrato=is_vibrato,
+        voiced_frames=int(np.count_nonzero(f0_frames > 50.0)),
     )
 
     if is_vibrato:
@@ -233,6 +275,43 @@ def detect_vibrato_rate(
             era_decade or -1,
         )
 
+    return result
+
+
+def measure_vibrato_preservation(pre: np.ndarray, post: np.ndarray, sr: int) -> VibratoPreservationMeasurement:
+    """Vergleicht alle ausgerichteten Vier-Sekunden-Fenster statt einer Titelstichprobe."""
+    if sr <= 0:
+        raise ValueError("Vibrato-Vergleich benötigt eine positive Abtastrate")
+    before_audio = mono_mix(np.asarray(pre, dtype=np.float64))
+    after_audio = mono_mix(np.asarray(post, dtype=np.float64))
+    if (
+        before_audio.shape != after_audio.shape
+        or not np.isfinite(before_audio).all()
+        or not np.isfinite(after_audio).all()
+    ):
+        raise ValueError("Vibrato-Vergleich benötigt endliche, gleich lange Audios")
+    result = VibratoPreservationMeasurement()
+    window = max(1, int(_COMPARISON_WINDOW_SECONDS * sr))
+    last = max(0, len(before_audio) - window)
+    starts = list(range(0, last + 1, window))
+    if starts[-1] != last:
+        starts.append(last)
+    min_voiced = (_MIN_VOICED_SECONDS - _F0_WINDOW_MS / 1000.0) * sr / max(1, int(_F0_HOP_MS * sr / 1000.0))
+    for start in starts:
+        before = detect_vibrato_rate(before_audio[start : start + window], sr)
+        after = detect_vibrato_rate(after_audio[start : start + window], sr)
+        result.windows_checked += 1
+        if not before.is_vibrato or before.depth_hz <= 0 or after.voiced_frames < min_voiced:
+            continue
+        result.windows_measured += 1
+        if after.is_vibrato:
+            error = abs(before.rate_hz - after.rate_hz)
+            result.rate_error_hz = max(result.rate_error_hz or 0.0, error)
+        ratio = after.depth_hz / before.depth_hz
+        if result.depth_preservation is None or ratio < result.depth_preservation:
+            result.depth_preservation = ratio
+            result.depth_pre_hz = before.depth_hz
+            result.depth_post_hz = after.depth_hz
     return result
 
 

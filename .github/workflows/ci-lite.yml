@@ -220,6 +220,8 @@ jobs:
           AURIK_FORCE_CPU: "1"
         run: |
           python -m pytest tests/unit/test_aurik_cli_export_gate.py \
+            tests/unit/test_audio_exporter_musiclover.py \
+            tests/unit/test_fallback_export_dither_contract.py \
             tests/test_optimization_integration.py::test_cli_export_helper_uses_audio_exporter_and_quality_payload \
             -p no:xdist \
             --override-ini="addopts=--strict-markers --import-mode=importlib" \
@@ -234,6 +236,83 @@ jobs:
             -p no:xdist \
             --override-ini="addopts=--strict-markers --import-mode=importlib" \
             --timeout=240 --tb=short -q
+
+      - name: Run focused restoration entry regressions
+        env:
+          AURIK_FORCE_CPU: "1"
+        run: |
+          python -m pytest tests/unit/test_whole_song_mode.py \
+            tests/unit/test_paritaet_ganzsong_chunked.py \
+            tests/unit/test_p0_1_end_gate_chunking.py \
+            tests/unit/test_unified_restorer_v3.py::TestSrCgChain \
+            tests/unit/test_unified_restorer_v3.py::TestUnifiedRestorerV3Init::test_23c_restore_resets_metadata_per_run \
+            -p no:xdist \
+            --override-ini="addopts=--strict-markers --import-mode=importlib" \
+            --timeout=30 --tb=short -q
+
+      - name: Install CPU Torch for witness regressions
+        run: |
+          python -m pip install "torch==2.7.0+cpu" --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Run model inventory and witness integration regressions
+        env:
+          AURIK_FORCE_CPU: "1"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python -m pytest tests/unit/test_model_downloader_release.py \
+            tests/unit/test_model_artifact_probe.py \
+            tests/unit/test_model_inventory_wiring.py::test_zoo_discovers_nested_and_root_artifacts_without_activation \
+            tests/unit/test_model_inventory_wiring.py::test_zoo_refreshes_inventory_without_mutating_activation_policy \
+            tests/unit/test_model_inventory_wiring.py::test_zoo_reports_repair_roles_and_real_sgmse_gate \
+            tests/unit/test_model_inventory_wiring.py::test_zoo_metadata_is_not_a_runtime_consumer \
+            tests/unit/test_model_zoo_activation.py::test_zoo_registry_reflects_activation \
+            tests/unit/test_model_zoo_activation.py::test_zoo_registry_lists_stem_models_with_truthful_training_status \
+            tests/unit/test_frontend_backend_harmony.py::test_bridge_model_zoo_summary_shape \
+            tests/unit/test_frontend_backend_harmony.py::test_bridge_sota_chain_status_keys \
+            tests/unit/test_witness_detektor.py \
+            tests/unit/test_crepe_plugin.py \
+            tests/unit/test_bewerte_witness_q.py \
+            tests/unit/test_witness_kanaele_pitch_kammfilter.py \
+            tests/unit/test_loudness_gate_evidenz.py \
+            -p no:xdist \
+            --override-ini="addopts=--strict-markers --import-mode=importlib" \
+            --timeout=30 --tb=short -q
+
+      - name: Run hearing evidence and phase observer regressions
+        env:
+          AURIK_FORCE_CPU: "1"
+          AURIK_MODEL_DOWNLOAD: "0"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python -m pytest tests/unit/test_level_1_invariants_guard.py \
+            tests/unit/test_level_1_guard_music_identity_muq.py \
+            tests/unit/test_vibrato_detector.py \
+            tests/unit/test_vibrato_guard.py \
+            tests/unit/test_dk345_dfn_pegel_guard.py \
+            tests/unit/test_stem_level_restorer.py \
+            tests/unit/test_whole_song_mode.py \
+            tests/unit/test_unified_restorer_stability_guard.py::test_vibrato_telemetry_preserves_measurement_status_and_percent_units \
+            tests/unit/test_unified_restorer_stability_guard.py::test_hearing_reference_survives_inplace_phase_processing \
+            tests/unit/test_unified_restorer_v3.py::TestPreventFirstQuietEdges::test_40i_execute_pipeline_prevents_cumulative_quiet_edge_ratcheting \
+            tests/unit/test_hearing_gates_summary.py \
+            tests/unit/test_denker/test_aurik_denker.py::TestPerceptualCouncilEvidence \
+            tests/unit/test_denker/test_aurik_denker.py::TestOuterHearingEvidence \
+            tests/unit/test_denker/test_aurik_denker.py::TestAurikDenkerQualityEstimateFormula \
+            tests/unit/test_hoersitzung.py \
+            tests/normative/test_perzeptive_schranke_norm.py \
+            tests/test_export_workflow.py::test_phase_hearing_evidence_survives_bridge_and_audio_export \
+            -p no:xdist \
+            --override-ini="addopts=--strict-markers --import-mode=importlib" \
+            --timeout=30 --tb=short -q
+          python -m pytest \
+            tests/unit/test_hoersitzung.py::test_modellgebundener_render_vom_player_bis_zum_neurender_gate \
+            --run-heavy-tests -p no:xdist \
+            --override-ini="addopts=--strict-markers --import-mode=importlib" \
+            --timeout=30 --tb=short -q
 
       - name: VERBOTEN-Regeln Compliance-Check
         run: |

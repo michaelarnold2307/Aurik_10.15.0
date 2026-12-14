@@ -412,11 +412,17 @@ class TestVibratoGuard:
         assert hasattr(result, "depth_reduction_pct")
         assert hasattr(result, "ok")
 
-    def test_wrong_sr_raises(self):
+    def test_non_48khz_rate_is_measured(self):
         from backend.core.dsp.vibrato_guard import check_vibrato_depth_preservation
 
-        with pytest.raises(AssertionError):
-            check_vibrato_depth_preservation(_sine(), _sine(), 44100)
+        sr = 44100
+        time = np.arange(sr * 2) / sr
+        phase = 2 * np.pi * np.cumsum(220.0 + 10.0 * np.sin(2 * np.pi * 5.0 * time)) / sr
+        audio = (0.2 * np.sin(phase)).astype(np.float32)
+        result = check_vibrato_depth_preservation(audio, audio.copy(), sr)
+        assert result.measurement_status == "measured"
+        assert result.ok
+        assert result.depth_pre_hz == pytest.approx(20.0, abs=0.5)
 
     def teardown_method(self, _method):
         gc.collect(0)

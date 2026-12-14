@@ -50,11 +50,44 @@ def test_main_fail_closed_ohne_checkpoint(monkeypatch: pytest.MonkeyPatch) -> No
     assert bw.main(["--klassen", "groove_echo"]) == 2
 
 
+@pytest.mark.parametrize("dtype,scale", [("int16", 32768), ("int32", 2147483648), ("float32", 1)])
+@pytest.mark.parametrize("stereo", [False, True])
+def test_lade_pcm_preserves_dbfs_and_native_rate(tmp_path, dtype, scale, stereo):
+    import numpy as np
+    from scipy.io import wavfile
+
+    expected = np.tile(np.array([0.0, 0.25, -0.25, 0.5], dtype=np.float32), 256)
+    samples = np.column_stack((expected, expected * 0.5)) if stereo else expected
+    path = tmp_path / "region.wav"
+    wavfile.write(path, 48000, (samples * scale).astype(dtype))
+    loaded = bw._lade(str(path))
+    assert loaded is not None
+    audio, sr = loaded
+    assert sr == 48000
+    np.testing.assert_array_equal(audio, expected * (0.75 if stereo else 1.0))
+
+
+def test_lade_missing_file_is_reported(tmp_path, caplog):
+    assert bw._lade(str(tmp_path / "missing.wav")) is None
+    assert "nicht lesbar" in caplog.text
+
+
 def test_klassen_liste_stimmt_mit_checkpoint_pfaden_ueberein() -> None:
     """Die buchbaren Klassen sind exakt die mit kanonischem Checkpoint-Pfad."""
     from backend.core.dsp.witness_detektor import WITNESS_CHECKPOINT_PFADE
 
     assert set(WITNESS_CHECKPOINT_PFADE.keys()) == {
+        "clicks",
+        "dropout_head_contact",
+        "dropout_oxide",
+        "dropouts",
+        "dynamic_compression_excess",
+        "hum",
+        "jitter_artifacts",
+        "phase_rotation",
+        "tape_head_clog",
+        "tape_splice_artifact",
+        "wow",
         "groove_echo",
         "sticky_shed_residue",
         "tape_head_level_dip",

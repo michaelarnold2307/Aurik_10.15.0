@@ -27,6 +27,8 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.audio_layout import mono_mix, to_channels_first
+
 # pylint: disable=import-outside-toplevel
 
 logger = logging.getLogger(__name__)
@@ -61,12 +63,7 @@ def resemblyzer_music_unlocked() -> bool:
 
 def _to_mono_float(audio: np.ndarray) -> np.ndarray:
     """Mono-Normalisierung (channels-first (C, N) bevorzugt, (N, C) bedient) → float64."""
-    _arr = np.asarray(audio)
-    if _arr.ndim == 2:
-        if _arr.shape[0] <= 8 and _arr.shape[0] < _arr.shape[1]:
-            _arr = np.mean(_arr, axis=0)
-        else:
-            _arr = np.mean(_arr, axis=1)
+    _arr = mono_mix(np.asarray(audio))
     _clean: np.ndarray = np.nan_to_num(_arr.astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
     return _clean
 
@@ -150,6 +147,8 @@ def measure_singer_identity_cosine(
     _guard = get_level_1_guard()
     _mfcc = _guard._mfcc_correlation(_mono_pre, _mono_post, sr)  # pylint: disable=protected-access
     _cent = _guard._spectral_centroid_correlation(_mono_pre, _mono_post, sr)  # pylint: disable=protected-access
+    if _mfcc is None or _cent is None:
+        return None
     _proxy = float(np.clip((_mfcc + _cent) / 2.0, 0.0, 1.0))
     if not np.isfinite(_proxy):
         logger.warning("Singer-Identitäts-Proxy nicht endlich — kein Messwert (§V6 copilot-instructions.md)")
@@ -177,15 +176,54 @@ class Level1Result:
             (copilot-instructions.md)).
     """
 
-    singer_identity: float = 1.0
-    consonant_clarity: float = 1.0
-    vibrato_rate_error_hz: float = 0.0
-    vibrato_depth_preservation: float = 1.0
-    emotional_arc_correlation: float = 1.0
-    breath_change_percent: float = 0.0
+    singer_identity: float | None = None
+    consonant_clarity: float | None = None
+    vibrato_rate_error_hz: float | None = None
+    vibrato_depth_preservation: float | None = None
+    emotional_arc_correlation: float | None = None
+    breath_change_percent: float | None = None
     blend_factor: float = 1.0
     violated_invariants: list[str] = field(default_factory=list)
     singer_identity_cosine_muq: float | None = None
+    measurement_methods: dict[str, str] = field(default_factory=dict)
+    sample_count: int = 0
+    sample_rate: int = 0
+
+    @property
+    def unmeasured_invariants(self) -> list[str]:
+        values = {
+            "singer_identity": self.singer_identity,
+            "consonant_clarity": self.consonant_clarity,
+            "vibrato_rate": self.vibrato_rate_error_hz,
+            "vibrato_depth": self.vibrato_depth_preservation,
+            "emotional_arc": self.emotional_arc_correlation,
+            "breath_structure": self.breath_change_percent,
+        }
+        return [name for name, value in values.items() if value is None or not np.isfinite(value)]
+
+    @property
+    def evidence_complete(self) -> bool:
+        """Alle skalaren Messwerte vorhanden; keine Volltitel- oder Panelabnahme."""
+        return not self.unmeasured_invariants
+
+    def as_evidence(self) -> dict[str, Any]:
+        """Messabdeckung, nicht Wohlklangfreigabe; None bleibt auch im Export None."""
+        from dataclasses import asdict
+
+        return {
+            **asdict(self),
+            "schema": "aurik.phase_hearing/1",
+            "scope": "paired_phase_segment",
+            "evidence_complete": self.evidence_complete,
+            "unmeasured_invariants": self.unmeasured_invariants,
+            "report_only_invariants": ["breath_structure"],
+            "calibration_status": "vorbelegung_hoerpanel_offen",
+            "measurement_limits": {
+                "vibrato": "paired_4s_windows_full_sequence; nsdf_cycle_refinement; synthetic_calibration_only",
+                "breath_structure": "level_matched_noise_candidates; report_only; singing_breath_calibration_open",
+                "singer_identity": "similarity_witness; not_a_quality_oracle",
+            },
+        }
 
 
 # ── Singleton für teure Metriken (Resemblyzer, etc.) ───────────────────────
@@ -248,20 +286,27 @@ class Level1InvariantsGuard:
         Args:
             pre: Audio vor der Phase. Shape [N] oder [2, N].
             post: Audio nach der Phase.
-            sr: Sample-Rate (muss 48000 sein).
-            context: Optionaler Kontext (vocal_zones, vibrato_info, etc.).
+            sr: Sample-Rate in Hz.
+            context: Optionale Messungen genau dieses Vorher-/Nachher-Paares.
 
         Returns:
             Level1Result mit Scores und blend_factor.
         """
-        assert sr == 48000
+        if sr <= 0:
+            raise ValueError("Ebene-1-Messung benötigt eine positive Abtastrate")
         _fallback = Level1Result()
 
         try:
-            pre = np.nan_to_num(pre, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
-            post = np.nan_to_num(post, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
-
-            if pre.shape != post.shape or pre.size < 256:
+            pre = to_channels_first(np.asarray(pre, dtype=np.float32))
+            post = to_channels_first(np.asarray(post, dtype=np.float32))
+            if (
+                pre.ndim not in (1, 2)
+                or pre.shape != post.shape
+                or pre.shape[-1] < 256
+                or not np.isfinite(pre).all()
+                or not np.isfinite(post).all()
+            ):
+                logger.warning("Ebene-1-Messung unbewiesen: ungleiche, zu kurze oder nichtendliche Audios")
                 return _fallback
 
             # ── Invariante 1: Stimm-Identität ──────────────────────────────
@@ -288,31 +333,66 @@ class Level1InvariantsGuard:
             violated = []
             blend = 1.0
 
-            if singer_identity < _SINGER_IDENTITY_THRESHOLD:
+            values = [
+                singer_identity,
+                consonant_clarity,
+                vibrato_rate_error,
+                vibrato_depth,
+                emotional_arc_corr,
+                breath_change,
+                singer_identity_cosine_muq,
+            ]
+            names = (
+                "singer_identity",
+                "consonant_clarity",
+                "vibrato_rate",
+                "vibrato_depth",
+                "emotional_arc",
+                "breath_structure",
+                "muq",
+            )
+            for index, value in enumerate(values):
+                if value is not None and not np.isfinite(value):
+                    logger.warning("Ebene-1-Messung %s unbewiesen: nichtendlicher Messwert", names[index])
+                    values[index] = None
+            (
+                singer_identity,
+                consonant_clarity,
+                vibrato_rate_error,
+                vibrato_depth,
+                emotional_arc_corr,
+                breath_change,
+                singer_identity_cosine_muq,
+            ) = values
+
+            if singer_identity is not None and singer_identity < _SINGER_IDENTITY_THRESHOLD:
                 violated.append("singer_identity")
                 blend = min(blend, float(np.clip(singer_identity / _SINGER_IDENTITY_THRESHOLD * 0.5, 0.1, 0.8)))
 
-            if consonant_clarity < _CONSONANT_CLARITY_THRESHOLD:
+            if consonant_clarity is not None and consonant_clarity < _CONSONANT_CLARITY_THRESHOLD:
                 violated.append("consonant_clarity")
                 blend = min(blend, float(np.clip(consonant_clarity / _CONSONANT_CLARITY_THRESHOLD * 0.5, 0.1, 0.8)))
 
-            if vibrato_rate_error > _VIBRATO_RATE_ERROR_HZ:
+            if vibrato_rate_error is not None and vibrato_rate_error > _VIBRATO_RATE_ERROR_HZ:
                 violated.append("vibrato_rate")
                 blend = min(blend, float(np.clip(1.0 - vibrato_rate_error / 1.0, 0.1, 0.7)))
 
-            if vibrato_depth < _VIBRATO_DEPTH_PRESERVATION:
+            if vibrato_depth is not None and vibrato_depth < _VIBRATO_DEPTH_PRESERVATION:
                 violated.append("vibrato_depth")
                 blend = min(blend, float(np.clip(vibrato_depth / _VIBRATO_DEPTH_PRESERVATION * 0.5, 0.1, 0.8)))
 
-            if emotional_arc_corr < _EMOTIONAL_ARC_CORRELATION_THRESHOLD:
+            if emotional_arc_corr is not None and emotional_arc_corr < _EMOTIONAL_ARC_CORRELATION_THRESHOLD:
                 violated.append("emotional_arc")
                 blend = min(
                     blend, float(np.clip(emotional_arc_corr / _EMOTIONAL_ARC_CORRELATION_THRESHOLD * 0.5, 0.1, 0.8))
                 )
 
-            if breath_change > _BREATH_CHANGE_PERCENT:
-                violated.append("breath_structure")
-                blend = min(blend, float(np.clip(1.0 - breath_change / 0.3, 0.1, 0.7)))
+            if breath_change is not None and breath_change > _BREATH_CHANGE_PERCENT:
+                # Rauschen ist kein bestätigter Gesangsatem: Hörordnung §1, Zeugen-Rolle.
+                logger.info(
+                    "Atemkandidaten-Zeitstruktur verändert (%.1f%%), nur Zeuge: Gesangsatem-Kalibrierung offen",
+                    100.0 * breath_change,
+                )
 
             if violated:
                 logger.info(
@@ -322,21 +402,30 @@ class Level1InvariantsGuard:
                 )
 
             return Level1Result(
-                singer_identity=round(singer_identity, 4),
-                consonant_clarity=round(consonant_clarity, 4),
-                vibrato_rate_error_hz=round(vibrato_rate_error, 3),
-                vibrato_depth_preservation=round(vibrato_depth, 4),
-                emotional_arc_correlation=round(emotional_arc_corr, 4),
-                breath_change_percent=round(breath_change, 4),
+                singer_identity=round(singer_identity, 4) if singer_identity is not None else None,
+                consonant_clarity=round(consonant_clarity, 4) if consonant_clarity is not None else None,
+                vibrato_rate_error_hz=round(vibrato_rate_error, 3) if vibrato_rate_error is not None else None,
+                vibrato_depth_preservation=round(vibrato_depth, 4) if vibrato_depth is not None else None,
+                emotional_arc_correlation=round(emotional_arc_corr, 4) if emotional_arc_corr is not None else None,
+                breath_change_percent=round(breath_change, 4) if breath_change is not None else None,
                 blend_factor=round(blend, 3),
                 violated_invariants=violated,
                 singer_identity_cosine_muq=(
                     round(singer_identity_cosine_muq, 4) if singer_identity_cosine_muq is not None else None
                 ),
+                measurement_methods={
+                    "singer_identity": "paired_vqi_or_canonical_identity_measurement",
+                    "consonant_clarity": "band_amplitude_ratio_2_4khz_proxy",
+                    "vibrato": "paired_nsdf_modulation_fit_worst_window",
+                    "emotional_arc": "preservation_metrics",
+                    "breath_structure": "level_matched_noise_segments_count_and_overlap_report_only",
+                },
+                sample_count=pre.shape[-1],
+                sample_rate=sr,
             )
 
-        except Exception as exc:
-            logger.debug("Level-1 Invariants Guard nicht blockierend: %s", exc)
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as exc:
+            logger.warning("Level-1 Invarianten nicht messbar, kein Annahmebeleg: %s", exc)
             return _fallback
 
     def _measure_singer_identity(
@@ -345,7 +434,7 @@ class Level1InvariantsGuard:
         post: np.ndarray,
         sr: int,
         context: dict[str, object] | None,
-    ) -> float:
+    ) -> float | None:
         """Misst Stimm-Identität über die kanonische, domänenreine Quelle.
 
         §III.11 copilot-instructions.md: Der Sprach-Embedder (Resemblyzer) wird nur
@@ -355,18 +444,18 @@ class Level1InvariantsGuard:
         try:
             # Zuerst VQI-basierte Messung versuchen (bereits im Kontext vorhanden)
             _raw_vqi = context.get("vqi_result") if context else None
-            if isinstance(_raw_vqi, dict):
-                singer_cosine = float(_raw_vqi.get("singer_identity_cosine", 0.85))
-                return max(singer_cosine, 0.5)
+            if isinstance(_raw_vqi, dict) and _raw_vqi.get("singer_identity_cosine") is not None:
+                singer_cosine = float(_raw_vqi["singer_identity_cosine"])
+                if not np.isfinite(singer_cosine) or not 0.0 <= singer_cosine <= 1.0:
+                    raise ValueError("VQI-Identitätsmessung außerhalb [0, 1]")
+                return singer_cosine
 
             _measured = measure_singer_identity_cosine(pre, post, sr, plugin=self._resemblyzer_plugin)
-            if _measured is None:
-                return 0.85  # kein Messwert → konservativer Default (kein Eingriff aus Unwissen)
-            return float(_measured)
+            return float(_measured) if _measured is not None else None
 
-        except Exception as e:
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as e:
             logger.warning("§Ebene-1 singer_identity Messung fehlgeschlagen: %s", e)
-            return 0.85  # konservativer Default
+            return None
 
     def _measure_music_identity_muq(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float | None:
         """Zusätzlicher report-only MuQ-MuLan-Identitäts-Kosinus (KP-3, Pfad A).
@@ -392,13 +481,13 @@ class Level1InvariantsGuard:
             logger.warning("§Ebene-1 MuQ-Identitäts-Zeuge fehlgeschlagen: %s", e)
             return None
 
-    def _measure_consonant_clarity(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float:
+    def _measure_consonant_clarity(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float | None:
         """Misst Konsonanten-/Atem-Energie im 2–4 kHz Band."""
         try:
             from scipy.signal import butter, sosfiltfilt
 
-            mono_pre = pre.mean(axis=0) if pre.ndim == 2 else pre
-            mono_post = post.mean(axis=0) if post.ndim == 2 else post
+            mono_pre = _to_mono_float(pre)
+            mono_post = _to_mono_float(post)
 
             nyq = sr / 2.0
             # Konsonanten-Band: 2–4 kHz (Butter 4. Ordnung, zero-phase)
@@ -407,16 +496,18 @@ class Level1InvariantsGuard:
             filtered_post = sosfiltfilt(sos, mono_post)
 
             # RMS-Energie im Konsonanten-Band
-            rms_pre = float(np.sqrt(np.mean(filtered_pre**2) + 1e-12))
-            rms_post = float(np.sqrt(np.mean(filtered_post**2) + 1e-12))
+            rms_pre = float(np.sqrt(np.mean(filtered_pre**2)))
+            rms_post = float(np.sqrt(np.mean(filtered_post**2)))
+            if rms_pre < 1e-12:
+                return None
 
             # Klarheit = post/pre Verhältnis (≥ 0.85 = kein signifikanter Verlust)
             clarity = rms_post / (rms_pre + 1e-12)
             return float(np.clip(clarity, 0.0, 1.5))
 
-        except Exception as e:
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as e:
             logger.warning("§Ebene-1 consonant_clarity Messung fehlgeschlagen: %s", e)
-            return 0.90  # konservativer Default
+            return None
 
     def _measure_vibrato_preservation(
         self,
@@ -424,42 +515,20 @@ class Level1InvariantsGuard:
         post: np.ndarray,
         sr: int,
         context: dict[str, object] | None,
-    ) -> tuple[float, float]:
+    ) -> tuple[float | None, float | None]:
         """Misst Vibrato-Erhalt (Rate-Fehler in Hz + Tiefen-Erhaltung)."""
         try:
-            # Zuerst aus Kontext holen (bereits gemessen)
-            _raw_vqi = context.get("vqi_result") if context else None
-            if isinstance(_raw_vqi, dict):
-                vibrato_precision = float(_raw_vqi.get("vibrato_precision", 1.0))
-                # Vibrato-Precision ist bereits ein kombinierter Score
-                rate_error = max(0.0, (1.0 - vibrato_precision) * _VIBRATO_RATE_ERROR_HZ * 3)
-                depth_preservation = vibrato_precision
-                return rate_error, depth_preservation
+            from backend.core.vibrato_detector import measure_vibrato_preservation
 
-            # Fallback: Einfache F0-Stabilitätsmessung
-            mono_pre = pre.mean(axis=0) if pre.ndim == 2 else pre
-            mono_post = post.mean(axis=0) if post.ndim == 2 else post
+            measurement = measure_vibrato_preservation(pre, post, sr)
+            depth = measurement.depth_preservation
+            return measurement.rate_error_hz, float(np.clip(depth, 0.0, 1.0)) if depth is not None else None
 
-            f0_pre = self._estimate_f0_stability(mono_pre, sr)
-            f0_post = self._estimate_f0_stability(mono_post, sr)
-
-            # Rate-Fehler = Differenz der F0-Mittelwerte
-            rate_error = abs(f0_pre - f0_post) if f0_pre > 0 and f0_post > 0 else 0.0
-
-            # Tiefen-Erhaltung = Korrelation der F0-Verläufe
-            depth_preservation = 1.0
-            if len(mono_pre) > 1024:
-                # Einfache Autokorrelation als Proxy
-                corr = float(np.corrcoef(mono_pre[:5000], mono_post[:5000])[0, 1])
-                depth_preservation = max(corr, 0.0)
-
-            return rate_error, depth_preservation
-
-        except Exception as e:
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as e:
             logger.warning("§Ebene-1 vibrato_preservation Messung fehlgeschlagen: %s", e)
-            return 0.0, 0.90  # konservativer Default
+            return None, None
 
-    def _measure_emotional_arc(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float:
+    def _measure_emotional_arc(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float | None:
         """Misst Dynamikbogen (EmotionalArc-Korrelation)."""
         try:
             # §Dead-Import-Fix (2026-09-06): aura_preserver.compute_emotional_arc
@@ -470,9 +539,9 @@ class Level1InvariantsGuard:
 
             return float(compute_emotional_arc_score(pre, post, sr))
 
-        except Exception as e:
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as e:
             logger.warning("§Ebene-1 emotional_arc Messung fehlgeschlagen: %s", e)
-            return 0.80  # konservativer Default
+            return None
 
     def _measure_breath_structure(
         self,
@@ -480,52 +549,44 @@ class Level1InvariantsGuard:
         post: np.ndarray,
         sr: int,
         context: dict[str, object] | None,
-    ) -> float:
-        """Misst Atem-Zeitstruktur-Änderung (Anzahl/Position der Atemer)."""
+    ) -> float | None:
+        """Misst nur Zeitstruktur rauschähnlicher Kandidaten, keine bestätigten Atemzüge."""
         try:
-            # Zuerst aus Kontext holen (bereits gemessen)
-            if context and isinstance(context.get("breath_zones"), list):
-                # Einfache Änderungsmessung: Anzahl und Position der Atemer
-                # Nach Phase: gleiche Zonen sollten erhalten bleiben
-                return 0.05  # konservativer Default
+            from backend.core.dsp.breath_emotion_classifier import classify_breath_emotions
 
-            # Fallback: Energie-Täler als Atem-Proxy (2–4 kHz Band)
-            mono_pre = pre.mean(axis=0) if pre.ndim == 2 else pre
-            mono_post = post.mean(axis=0) if post.ndim == 2 else post
+            pre_mono = _to_mono_float(pre).astype(np.float64)
+            post_mono = _to_mono_float(post).astype(np.float64)
+            pre_rms = float(np.sqrt(np.mean(pre_mono**2)))
+            post_rms = float(np.sqrt(np.mean(post_mono**2)))
+            if pre_rms > 0.0 and post_rms > 0.0:
+                post_mono = post_mono * (pre_rms / post_rms)
+            before = classify_breath_emotions(pre_mono, sr, raise_on_error=True)
+            after = classify_breath_emotions(post_mono, sr, raise_on_error=True)
+            if not before:
+                return None
+            total_duration = sum(s.end_s - s.start_s for s in before + after)
+            if total_duration <= 0:
+                return None
+            remaining = list(after)
+            overlap = 0.0
+            for segment in before:
+                intersections = [
+                    max(0.0, min(segment.end_s, other.end_s) - max(segment.start_s, other.start_s))
+                    for other in remaining
+                ]
+                if intersections and max(intersections) > 0:
+                    best = int(np.argmax(intersections))
+                    overlap += intersections[best]
+                    remaining.pop(best)
+            count_change = abs(len(before) - len(after)) / len(before)
+            position_change = 1.0 - 2.0 * overlap / total_duration
+            return float(np.clip(max(count_change, position_change), 0.0, 1.0))
 
-            # Einfache Atem-Erkennung: lokale Minima im Energieverlauf
-            breaths_pre = self._detect_breath_energy_valleys(mono_pre, sr)
-            breaths_post = self._detect_breath_energy_valleys(mono_post, sr)
-
-            # Änderung = Differenz der Atem-Anzahl / Gesamtanzahl
-            total = max(len(breaths_pre), 1)
-            change = abs(len(breaths_pre) - len(breaths_post)) / total
-
-            return float(np.clip(change, 0.0, 1.0))
-
-        except Exception as e:
+        except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as e:
             logger.warning("§Ebene-1 breath_structure Messung fehlgeschlagen: %s", e)
-            return 0.05  # konservativer Default
+            return None
 
-    def _detect_breath_energy_valleys(self, audio: np.ndarray, sr: int) -> list[int]:
-        """Erkennt Atem-Energie-Täler als Proxy für Atemer."""
-        window_size = int(0.5 * sr)  # 0.5-Sekunden-Fenster
-        energies = []
-
-        for i in range(0, len(audio), window_size):
-            chunk = audio[i : i + window_size]
-            rms = float(np.sqrt(np.mean(chunk**2) + 1e-12))
-            energies.append(rms)
-
-        # Lokale Minima finden (Atemer haben niedrige Energie)
-        valleys = []
-        for i in range(1, len(energies) - 1):
-            if energies[i] < energies[i - 1] * 0.3 and energies[i] < energies[i + 1] * 0.3:
-                valleys.append(i * window_size)
-
-        return valleys
-
-    def _mfcc_correlation(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float:
+    def _mfcc_correlation(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float | None:
         """Berechnet MFCC-Korrelation als Stimm-Identitäts-Proxy."""
         try:
             import librosa  # pylint: disable=import-outside-toplevel
@@ -534,21 +595,21 @@ class Level1InvariantsGuard:
             mfcc_post = librosa.feature.mfcc(y=post, sr=sr, n_mfcc=13)
 
             min_len = min(mfcc_pre.shape[1], mfcc_post.shape[1])
+            if min_len < 2 or min(np.std(mfcc_pre[:, :min_len]), np.std(mfcc_post[:, :min_len])) < 1e-12:
+                return None
             corr = float(np.corrcoef(mfcc_pre[:, :min_len].flatten(), mfcc_post[:, :min_len].flatten())[0, 1])
             if not np.isfinite(corr):
-                # Konstante/leere Merkmalsfolgen (z. B. Stille) → neutraler Wert,
-                # statt NaN in die Invarianten-Kette zu tragen (§G5 GEBOTE.md).
-                return 0.5
+                return None
             return max(corr, 0.0)
 
         except Exception as _mfcc_exc:
             logger.warning(
-                "§V6 (copilot-instructions.md) ML→DSP-Ersatzpfad: _mfcc_correlation fehlgeschlagen → neutraler Return (0.5): %s",
+                "DSP-Identitätsmessung _mfcc_correlation fehlgeschlagen, unbewiesen: %s",
                 _mfcc_exc,
             )
-            return 0.5  # Default
+            return None
 
-    def _spectral_centroid_correlation(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float:
+    def _spectral_centroid_correlation(self, pre: np.ndarray, post: np.ndarray, sr: int) -> float | None:
         """Berechnet spektrale Centroid-Korrelation."""
         try:
             import librosa  # pylint: disable=import-outside-toplevel
@@ -557,40 +618,19 @@ class Level1InvariantsGuard:
             centroid_post = librosa.feature.spectral_centroid(y=post, sr=sr)
 
             min_len = min(centroid_pre.shape[1], centroid_post.shape[1])
+            if min_len < 2 or min(np.std(centroid_pre[:, :min_len]), np.std(centroid_post[:, :min_len])) < 1e-12:
+                return None
             corr = float(np.corrcoef(centroid_pre[:, :min_len].flatten(), centroid_post[:, :min_len].flatten())[0, 1])
             if not np.isfinite(corr):
-                # Konstante/leere Merkmalsfolgen (z. B. Stille) → neutraler Wert
-                # statt NaN (§G5 GEBOTE.md).
-                return 0.5
+                return None
             return max(corr, 0.0)
 
         except Exception as _sc_exc:
             logger.warning(
-                "§V6 (copilot-instructions.md) ML→DSP-Ersatzpfad: _spectral_centroid_correlation fehlgeschlagen → neutraler Return (0.5): %s",
+                "DSP-Identitätsmessung _spectral_centroid_correlation fehlgeschlagen, unbewiesen: %s",
                 _sc_exc,
             )
-            return 0.5  # Default
-
-    def _estimate_f0_stability(self, audio: np.ndarray, sr: int) -> float:
-        """Schätzt F0-Stabilität als Vibrato-Proxy."""
-        try:
-            import librosa  # pylint: disable=import-outside-toplevel
-
-            from backend.core.dsp.pyin_viterbi_fast import pyin_compat
-
-            f0, voiced_flag, _voiced_prob = pyin_compat(audio, fmin=80.0, fmax=800.0, sr=sr)
-            if voiced_flag is not None and np.sum(voiced_flag) > 10:
-                voiced_f0 = f0[voiced_flag]
-                return float(np.mean(voiced_f0))
-
-            return 0.0
-
-        except Exception as _f0_exc:
-            logger.warning(
-                "§V6 (copilot-instructions.md) ML→DSP-Ersatzpfad: _estimate_f0_stability fehlgeschlagen → neutraler Return (0.0): %s",
-                _f0_exc,
-            )
-            return 0.0
+            return None
 
 
 # ── Convenience-Funktion für UV3-Integration ────────────────────────────────
@@ -605,10 +645,58 @@ def check_level_1_invariants(
     Args:
         pre: Audio vor der Phase. Shape [N] oder [2, N].
         post: Audio nach der Phase.
-        sr: Sample-Rate (muss 48000 sein).
-        context: Optionaler Kontext (vqi_result, breath_zones, etc.).
+        sr: Sample-Rate in Hz.
+        context: Optionale Messungen genau dieses Vorher-/Nachher-Paares.
 
     Returns:
         Level1Result mit Scores und blend_factor.
     """
     return get_level_1_guard().check(pre, post, sr, context)
+
+
+def build_phase_hearing_report(
+    stage_id: str,
+    candidate: Level1Result,
+    retained: Level1Result,
+    *,
+    path: str,
+    report_only: bool,
+    applied_blend_factor: float = 1.0,
+    error: str | None = None,
+) -> dict[str, Any]:
+    """Ein Belegvertrag für Phasen, Vorstufen und äußere Orchestrierung."""
+    return {
+        "schema": "aurik.phase_hearing/1",
+        "phase_id": stage_id,
+        "scope": "paired_phase_segment",
+        "path": path,
+        "stage": "phase_output_observation" if report_only else "level_1_guard",
+        "chain_acceptance": "not_established_by_local_phase_observer",
+        "candidate": candidate.as_evidence(),
+        "retained": retained.as_evidence(),
+        "applied_blend_factor": applied_blend_factor,
+        "error": error,
+    }
+
+
+def observe_level_1_stage(
+    stage_id: str, before: np.ndarray, after: np.ndarray, sample_rate: int, *, path: str
+) -> dict[str, Any]:
+    """Misst den tatsächlich behaltenen Ausgang, ohne Audio oder Entscheidungen zu ändern."""
+    error = None
+    try:
+        if isinstance(before, np.ndarray) and isinstance(after, np.ndarray) and np.array_equal(before, after):
+            measured = Level1Result(measurement_methods={"signal_comparison": "sample_identical_passthrough"})
+        else:
+            measured = check_level_1_invariants(before, after, sample_rate)
+        if measured.violated_invariants:
+            logger.warning(
+                "Ebene-1 %s: lokale Schlussmessung mit Befunden %s, Gesamtketten-Abnahme offen",
+                stage_id,
+                measured.violated_invariants,
+            )
+    except (ImportError, RuntimeError, ValueError, TypeError, FloatingPointError) as exc:
+        measured = Level1Result()
+        error = str(exc)
+        logger.warning("Ebene-1 %s unbewiesen: %s", stage_id, exc)
+    return build_phase_hearing_report(stage_id, measured, measured, path=path, report_only=True, error=error)
