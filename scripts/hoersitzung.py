@@ -59,6 +59,13 @@ from scipy import signal
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
+# CLI-Bootstrap (§G5 (copilot-instructions.md), Projekt-Konvention wie in
+# erstelle_hoerproben.py/hoer_entscheidung.py): `python -B scripts/hoersitzung.py`
+# setzt sys.path[0]=scripts/ — ohne diesen Eintrag schlagen spätere
+# `from scripts.<modul> import ...`-Importe fehl (ModuleNotFoundError, Befund
+# 2026-12-14 nach 10.15.3: pruefe_stimuli_gesundheit nicht importierbar).
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 PROBEN = ROOT / "study_stimuli" / "hoerproben"
 LAUF_BASIS = ROOT / "output_audio" / "hoersitzung"
 
