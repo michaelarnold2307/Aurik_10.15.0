@@ -222,6 +222,17 @@ def witness_kopf_tape_head_level_dip(
 
         kandidat = maske * kopf_signal + (1.0 - maske) * x
 
+        # Energie-Plausibilitäts-Guard (Befund 2026-12-14, groove_echo-Analyse):
+        # kein Aussetzer — > 6 dB Energie-Loch in der Trigger-Region ⇒ Verwerfen.
+        from backend.core.dsp.witness_detektor import energie_plausibel  # pylint: disable=import-outside-toplevel
+
+        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in]):
+            logger.info(
+                "Witness-Kopf tape_head_level_dip: Energie-Plausibilität verletzt "
+                "(Regions-Energie um > 6 dB gesenkt) — Eingang bleibt."
+            )
+            return None
+
         # Never-worsen-Guard: nur bei striktem Witness-Gewinn übernehmen.
         p_in = float(np.mean(p_werte)) if p_werte else 0.0
         p_out = 0.0

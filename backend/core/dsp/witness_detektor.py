@@ -171,3 +171,23 @@ def witness_kanal_verfuegbar(klasse: str) -> bool:
     if klasse not in WITNESS_CHECKPOINT_PFADE:
         return False
     return (_ROOT / WITNESS_CHECKPOINT_PFADE[klasse]).is_file()
+
+
+def energie_plausibel(x: np.ndarray, kandidat: np.ndarray, maske: np.ndarray, faktor: float = 0.5) -> bool:
+    """Energie-Plausibilitäts-Guard der Witness-Köpfe (Befund 2026-12-14).
+
+    Hörsitzung 5bdf8dd63b67: die groove_echo-Reparatur senkte die Energie der
+    Trigger-Region auf 6 % (−24 dB) — ein hörbarer Musik-Dropout (0:6 gegen den
+    Kandidaten). Eine Reparatur, die die maskierte Regions-Energie um mehr als
+    6 dB senkt (Faktor < 0,5), ist kein chirurgischer Eingriff, sondern ein
+    Aussetzer — ``False`` (Vorbelegung, Hörpanel offen). Muster: D-K3-160
+    Pegel-Plausibilität.
+    """
+    x_arr = np.asarray(x, dtype=np.float64)
+    k_arr = np.asarray(kandidat, dtype=np.float64)
+    m = np.asarray(maske, dtype=np.float64) > 0.5
+    if not m.any() or k_arr.shape != x_arr.shape:
+        return True
+    e_in = float(np.sqrt(np.mean(x_arr[m] ** 2)) + 1e-12)
+    e_out = float(np.sqrt(np.mean(k_arr[m] ** 2)) + 1e-12)
+    return bool(e_out >= faktor * e_in)

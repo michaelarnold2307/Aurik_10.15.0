@@ -206,6 +206,22 @@ def witness_kopf_groove_echo(
 
         kandidat = maske * kopf_signal + (1.0 - maske) * x
 
+        # Energie-Plausibilitäts-Guard (Befund 2026-12-14, docs/reports/current/
+        # 2026-12-14_groove_echo_repair_analyse.md): der Kopf darf die
+        # Trigger-Region nicht auslöschen (−24 dB gemessen ⇒ hörbarer Dropout,
+        # 0:6 gegen den Kandidaten). > 6 dB Energie-Loch ⇒ Verwerfen (D-K3-160-Muster).
+        from backend.core.dsp.witness_detektor import energie_plausibel  # pylint: disable=import-outside-toplevel
+
+        # Nur der Nicht-Pad-Anteil zählt: das 1-s-Zero-Pad ist Inferenz-Parität,
+        # kein Ausgabe-Artefakt (Befund 2026-12-14: Pad-Messung verwarf legitime
+        # Dip-Reparaturen).
+        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in]):
+            logger.info(
+                "Witness-Kopf groove_echo: Energie-Plausibilität verletzt "
+                "(Regions-Energie um > 6 dB gesenkt) — Eingang bleibt."
+            )
+            return None
+
         # Never-worsen-Guard: nur bei striktem Witness-Gewinn übernehmen.
         p_in = float(np.mean(p_werte)) if p_werte else 0.0
         p_out = 0.0

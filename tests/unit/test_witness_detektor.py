@@ -428,3 +428,20 @@ def test_init_von_rms_skip_mismatch_fail_closed(monkeypatch: pytest.MonkeyPatch,
     )
     with pytest.raises(ValueError, match="Repräsentationen unvereinbar"):
         tw.trainiere("dropout_head_contact", init_von="dropouts", abs_mel=True, rms_skip=False)
+
+
+def test_energie_plausibel_verwirft_energie_loch():
+    """Befund 2026-12-14: groove_echo-Reparatur senkte Regions-Energie auf 6 % — Dropout."""
+    from backend.core.dsp.witness_detektor import energie_plausibel
+
+    rng = np.random.default_rng(7)
+    x = rng.standard_normal(1000).astype(np.float32) * 0.1
+    maske = np.zeros(1000, dtype=np.float32)
+    maske[400:600] = 1.0
+    loch = x.copy()
+    loch[400:600] *= 0.06  # −24 dB
+    assert energie_plausibel(x, loch, maske) is False
+    leicht = x.copy()
+    leicht[400:600] *= 0.7  # −3 dB
+    assert energie_plausibel(x, leicht, maske) is True
+    assert energie_plausibel(x, x, np.zeros(1000, dtype=np.float32)) is True  # keine Maske
