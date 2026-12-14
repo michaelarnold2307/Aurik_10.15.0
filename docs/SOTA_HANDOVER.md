@@ -673,6 +673,12 @@ Priorität C→B→A→D→E/F:
 
 ## 3. Zustand & Wiederherstellung nach Abbruch/Reboot
 
+**Lange Jobs (Befund 2026-12-14, D-K3-184-Vorbereitung):** Verwaltete Shell-Sessions
+haben ein 24-h-Limit — die GPU-Welle starb exakt daran mitten im M9-Training.
+Trainingsketten/Wellen deshalb IMMER mit `nohup … &` (oder setsid/systemd-run)
+starten, sodass sie Session-GC überleben; die Runner-Manifeste machen jeden
+Neustart idempotent.
+
 **Stand 2026-12-06 (Runde 4, Auftrag „Vorgaben/Specs 1:1, Blockaden bestehen, maximale Produktionsreife“):**
 - **Gate-Bestandsaufnahme:** compliance_check 0 Fehler/43 Warnungen (R22-Befunde dokumentierter Bestand), SOTA-Defizit-Gate 0 Verstöße, spec_drift 0; Unit-Smoke deckte 3 Rote auf → alle behoben (siehe Blockade 3).
 - **Blockade 1 — Write-Gate:** FILE_REGISTRY-Zeile für `tests/unit/test_powr_dither_feedback.py` nachgetragen (fehlte → Commit-Blockade `aurik-file-lifecycle`).
