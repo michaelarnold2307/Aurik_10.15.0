@@ -95,6 +95,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 BLOCK_REIHENFOLGE = (
     "declip",
     "declip_gegenprobe",
+    "vinylnet",
     "witness_",
     "stereo",
     "c4_vocos",
@@ -269,6 +270,41 @@ def _lade_declip(proben: Path) -> Block | None:
     )
 
 
+def _lade_vinylnet(proben: Path) -> Block | None:
+    """VinylNet-Retrain-Paare (``erstelle_vinylnet_hoerpaare.py``): A/B über den
+    UV3-Produktionspfad mit ``use_vinylnet_retrain`` AUS (Basis) vs. AN (Retrain);
+    Zuordnung A=retrain/A=basis, andere Werte werfen (fail-closed)."""
+    ordner = proben / "vinylnet_retrain"
+    schluessel = ordner / "schluessel.json"
+    if not schluessel.is_file():
+        return None
+    key = json.loads(schluessel.read_text(encoding="utf-8"))
+    paare = []
+    for stamm, zuordnung in sorted(key.items()):
+        zuordnung = str(zuordnung).strip()
+        if zuordnung not in ("A=retrain", "A=basis"):
+            raise ValueError(f"VinylNet-Schlüssel '{stamm}': unbekannte Zuordnung {zuordnung!r}")
+        a, b = ordner / f"{stamm}_A.wav", ordner / f"{stamm}_B.wav"
+        a_ist_retrain = zuordnung == "A=retrain"
+        paare.append(
+            Paar(
+                "vinylnet",
+                f"vinylnet__{stamm}",
+                stamm,
+                bestand=b if a_ist_retrain else a,
+                kandidat=a if a_ist_retrain else b,
+            )
+        )
+    return Block(
+        "vinylnet",
+        "VinylNet-Retrain: Retrain (Kandidat) vs. Basis (Bestand)",
+        "use_vinylnet_retrain",
+        paare,
+        "Vinyl-Schadensproben erzeugen (scripts/erstelle_schadens_proben.py --rezepte vinyl,clicks), dann "
+        "AURIK_FORCE_CPU=1 .venv_aurik/bin/python -B scripts/erstelle_vinylnet_hoerpaare.py --paare 6",
+    )
+
+
 def _lade_datei_schluessel(proben: Path, ordner_name: str, block_id: str, name: str, nachbau: str) -> Block | None:
     ordner = proben / ordner_name
     schluessel = ordner / "schluessel.json"
@@ -402,6 +438,9 @@ def lade_bloecke(proben: Path = PROBEN) -> list[Block]:
     declip = _lade_declip(proben)
     if declip:
         bloecke.append(declip)
+    vinylnet = _lade_vinylnet(proben)
+    if vinylnet:
+        bloecke.append(vinylnet)
     bloecke.extend(_lade_witness(proben))
     stereo = _lade_datei_schluessel(
         proben,
