@@ -1,0 +1,120 @@
+{
+  "schema": "aurik.ab_stats/2",
+  "block": "witness_tape_head_level_dip",
+  "entscheidung": "Witness-Kopf tape_head_level_dip: repariert (Kandidat) vs. Schaden (Bestand)",
+  "flag": "use_witness_kopf_tape_head_level_dip",
+  "kandidat": "Challenger",
+  "bestand": "Bestand/Referenz",
+  "siege_kandidat": 1,
+  "siege_bestand": 5,
+  "gleichstaende": 0,
+  "n_paare": 6,
+  "n_entscheidend": 6,
+  "p_wert_vorzeichen_test": 0.21875,
+  "signifikant": false,
+  "richtung": "bestand",
+  "gueltig": true,
+  "vollstaendig": true,
+  "hoerer": ["michael"],
+  "ausgeschlossene_hoerer": {},
+  "simuliert": false,
+  "quelle": "scripts/hoersitzung.py",
+  "sitzung_id": "5bdf8dd63b67",
+  "plan_sha256": "5bdf8dd63b6719b48d4125ff0d2066cc50f6b2afa4c009157d40dfc5fe60fe1b",
+  "paar_urteile": {
+    "witness_tape_head_level_dip__6": "bestand",
+    "witness_tape_head_level_dip__5": "bestand",
+    "witness_tape_head_level_dip__3": "bestand",
+    "witness_tape_head_level_dip__4": "bestand",
+    "witness_tape_head_level_dip__1": "bestand",
+    "witness_tape_head_level_dip__2": "kandidat"
+  },
+  "paar_belege": {
+    "witness_tape_head_level_dip__6": {
+      "versuch_id": "t010",
+      "titel": "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl",
+      "erstes": "bestand",
+      "sha256_audio": "558b22671f15b9cf2e09028a4e6abc771788a9263dff4a653b636801ef9e2ea9",
+      "sha256_bestand": "f2bf0d73436f729393d91114318bb22eb794c788821ebacd84c42fa5d6c7ccaa",
+      "sha256_kandidat": "0c784f93f869b576cae331066aa9c37a982d4e4fb72c765f0200ca9e8c95abfa",
+      "pcm_sha256_bestand": "f003975f4ca6df36cfa9b74c4f5fc61317a154205da441b414991a97ccdc9ed7",
+      "pcm_sha256_kandidat": "a95f731aba9648ebab439452231d5d7af12fd316e60272a9cb1e57c3692acc6d",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "witness_tape_head_level_dip__5": {
+      "versuch_id": "t012",
+      "titel": "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl",
+      "erstes": "kandidat",
+      "sha256_audio": "34743a9beac87681cef268b5c5974e04b81e477eb90eb548903a257886ced77a",
+      "sha256_bestand": "ca9d34254bc070571e12760f570e12174f75912bc3a5afa8330001ffb0a6d367",
+      "sha256_kandidat": "e94b35d15b4c6efc3b625f2127f8012d92ef6d9ba0b6e527b3e52c430265a735",
+      "pcm_sha256_bestand": "e2a6a7d0850ad94358de0e3982b978af374e6f1b5dfee10bff77576e64edc98a",
+      "pcm_sha256_kandidat": "a0cf67d18047d7882a004a16d39b7dd506623e19f400ca2640486202c6d91e9d",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "witness_tape_head_level_dip__3": {
+      "versuch_id": "t013",
+      "titel": "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl",
+      "erstes": "kandidat",
+      "sha256_audio": "4aa763571e072ee11ad1bbeb56c2f27916647a245ba09e193ca53e0019672e94",
+      "sha256_bestand": "46fc26bc35a580a0231db5baea3f5d9b106ba7d58ab2b3c7b487073f967d8738",
+      "sha256_kandidat": "5af635fc6b8ef082954e26a21e6a2ecac1491c454809cfe104336ca76458f572",
+      "pcm_sha256_bestand": "d4f6749e9cc167e4fc42772d8507a32c8688ab88990d09bfd36d3d23ffae8d42",
+      "pcm_sha256_kandidat": "4dd2bc1849964f8ab647dae6d4b775898a399e5621cb13a35918a7eee94daf94",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "witness_tape_head_level_dip__4": {
+      "versuch_id": "t015",
+      "titel": "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320 ",
+      "erstes": "bestand",
+      "sha256_audio": "fec7eaa0c9913ecb0b5e93b359aa28fd2b60be0bce8e87506d94b85b6c0fb933",
+      "sha256_bestand": "b3e3673c3c2d4e46b03024415a56a38c5d53a86122f2750185887e7c5f1ba0bc",
+      "sha256_kandidat": "9d363892ecf05b47e6ca53d5dfbd572ce925ca68116cc074ed702577494745fb",
+      "pcm_sha256_bestand": "8a852c72331988f0bbe3ecf6ed4d2dad1ba6b61f65905e5edb21af69b4093877",
+      "pcm_sha256_kandidat": "97aacc3ac51f77873fbe1452192560e5bacc092eeba1a98f31b05da5e6df7a0b",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "witness_tape_head_level_dip__1": {
+      "versuch_id": "t017",
+      "titel": "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320 ",
+      "erstes": "bestand",
+      "sha256_audio": "9c91db4e83c81ee657901e9ff033f70a271f9ca2defdd29c625026c2b1eb8320",
+      "sha256_bestand": "f05f47c786ddaf3b4b193c4f1b86267d977831f2e154e359ce949725ee407ad7",
+      "sha256_kandidat": "4b7b823e4ef9bd337e50ebe082f986290210934770df3c0b4822a1985e07b1f0",
+      "pcm_sha256_bestand": "82c2f41505c5c18f0e535b22722875f2aa207ae2b721dbd3af098eecadb5adda",
+      "pcm_sha256_kandidat": "8b870a14486dd5538386c6aae0235c1f6b949aff3c2da385b93cf1aa618b7ec8",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "witness_tape_head_level_dip__2": {
+      "versuch_id": "t018",
+      "titel": "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl",
+      "erstes": "kandidat",
+      "sha256_audio": "d284d0d358a6f37e3d17fc4d46da62a1e5c63d513b5eef7efdf13a483a0584ce",
+      "sha256_bestand": "b14139ef73ab57b66c3e4df2b0627c56dac90c6790a6f2900a8252ba835133ea",
+      "sha256_kandidat": "aeef28036d7b588309b0449d20db3f822ea327e9612286eb61d1bbbce599f082",
+      "pcm_sha256_bestand": "4c94843d569a0f62ab437eb75ca0273b1943f3784a313ef46c0a0fcde9317220",
+      "pcm_sha256_kandidat": "de9ac7da93a70293be0ed2fcb95fde96dc0e5006c6e21b4497e1516050357897",
+      "antworten": {
+        "michael": "1"
+      }
+    }
+  },
+  "antworten_sha256": {
+    "michael.jsonl": "97d86d25a42c81d7c7c490c1f3ee4168c05fcc23e2723560d4249789702be913"
+  },
+  "statistische_einheit": "Paarmehrheit; keine unabhängigen Hörer- oder Volltitel-Zahlen",
+  "buchbar": false,
+  "buchungs_luecken": [
+    "Gegenprobe fehlt — Materialunabhängigkeit ist Annahme-Kriterium (D-K3-161)"
+  ]
+}

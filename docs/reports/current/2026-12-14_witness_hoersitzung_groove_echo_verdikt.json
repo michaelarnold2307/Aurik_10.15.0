@@ -1,0 +1,120 @@
+{
+  "schema": "aurik.ab_stats/2",
+  "block": "witness_groove_echo",
+  "entscheidung": "Witness-Kopf groove_echo: repariert (Kandidat) vs. Schaden (Bestand)",
+  "flag": "use_witness_kopf_groove_echo",
+  "kandidat": "Challenger",
+  "bestand": "Bestand/Referenz",
+  "siege_kandidat": 0,
+  "siege_bestand": 6,
+  "gleichstaende": 0,
+  "n_paare": 6,
+  "n_entscheidend": 6,
+  "p_wert_vorzeichen_test": 0.03125,
+  "signifikant": true,
+  "richtung": "bestand",
+  "gueltig": true,
+  "vollstaendig": true,
+  "hoerer": ["michael"],
+  "ausgeschlossene_hoerer": {},
+  "simuliert": false,
+  "quelle": "scripts/hoersitzung.py",
+  "sitzung_id": "5bdf8dd63b67",
+  "plan_sha256": "5bdf8dd63b6719b48d4125ff0d2066cc50f6b2afa4c009157d40dfc5fe60fe1b",
+  "paar_urteile": {
+    "witness_groove_echo__4": "bestand",
+    "witness_groove_echo__3": "bestand",
+    "witness_groove_echo__6": "bestand",
+    "witness_groove_echo__5": "bestand",
+    "witness_groove_echo__2": "bestand",
+    "witness_groove_echo__1": "bestand"
+  },
+  "paar_belege": {
+    "witness_groove_echo__4": {
+      "versuch_id": "t001",
+      "titel": "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320 ",
+      "erstes": "kandidat",
+      "sha256_audio": "fcb9965fc5f7c778c804d3a8a0abf673f0d7a56fb077f0160f4a288b93071f8d",
+      "sha256_bestand": "94df8263cbca815922c7096100172829a85413259719d4bf3052d57c5d2ea4c8",
+      "sha256_kandidat": "a3ede5e9466f62eaf7879a41ce5796f9e32a3897e4c453bc361cca32fd857e13",
+      "pcm_sha256_bestand": "520c3d5d7872a3a265fc7b7fd7a8b65283482ca3d428ac6fbed95a0b2cf70c1e",
+      "pcm_sha256_kandidat": "d27be7f2c3c31c202d43093c29d518023befdfb0c2a9c2a1e99637632a114d11",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "witness_groove_echo__3": {
+      "versuch_id": "t002",
+      "titel": "Elke and The Jets - Me I'm So Beautiful (1983) HD audio 320 ",
+      "erstes": "bestand",
+      "sha256_audio": "74605dd9554997d04a1766b554a9324e85b27cdcb544105ec71b0e56677d25e7",
+      "sha256_bestand": "04faa60f6f31c290328085f309359b82ad557efe21a589f160f151362d533730",
+      "sha256_kandidat": "be633341031762570fdbb3a9380f095d80dd28ab357888e0c94491c68c885cc6",
+      "pcm_sha256_bestand": "721995ba83746fc2c26b22c0dbc1998bb2be4e542d94254d9d4304c8bed27f09",
+      "pcm_sha256_kandidat": "98ea9115d51b4ba7591a26bd5b85124305730747dc24af9288a6425849fe9fcb",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "witness_groove_echo__6": {
+      "versuch_id": "t003",
+      "titel": "Elke Best - Träumer (Dreamer) 1981 Digital Source audio 320 ",
+      "erstes": "kandidat",
+      "sha256_audio": "624f6093f991949e0a043df0c66c6f7bb88434a0e8dcdfea9657e4756ea73a15",
+      "sha256_bestand": "b5935b3fa2870d9005fb74249218b4bd2823fe3f526c5ce3230b10c0cc353aec",
+      "sha256_kandidat": "6fd319976f6d77c6184cf8f4df20240296f744bf9c2254202c347ef010d1426b",
+      "pcm_sha256_bestand": "a48238ca7fbfc3d147cda7f081fb513392b383f0915ed0a03515e2c7396b8d58",
+      "pcm_sha256_kandidat": "bcde3844e1499708df084e4115f54fb03ea9708e9bb3a79918085d70d9868dd5",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "witness_groove_echo__5": {
+      "versuch_id": "t005",
+      "titel": "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl",
+      "erstes": "kandidat",
+      "sha256_audio": "950c0b0b2958e0681cf1ecd8767532330365854df5fc70a51740f87b5274067f",
+      "sha256_bestand": "314724c8cad6e3c40282f8805354affba2c3101f4b97801650f4251b05ba5c4b",
+      "sha256_kandidat": "39a829f41eeef6061de39efba39edaf9c6ebcaae7b87c1b2d6e43d0b2947c158",
+      "pcm_sha256_bestand": "e3e1c307b64786df4a244c0495547100ec3c6405487590fe3fb9531eaf393099",
+      "pcm_sha256_kandidat": "0619e74e2a55bcb06a48dd4fa0880118d701e248a0df92da328535c7f7214456",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "witness_groove_echo__2": {
+      "versuch_id": "t007",
+      "titel": "Elke Best - Boogie Woogie Mama (1977) HD audio 320 kbps engl",
+      "erstes": "bestand",
+      "sha256_audio": "71f85065a58c594f9d07d56fd7bbd51b162dedfc74bcd11bc7966b9b897a4f82",
+      "sha256_bestand": "9bc0a0b26dfe27b93238a5c6e334be2fcd43b7d0122c7f6b60eb5b48538681bc",
+      "sha256_kandidat": "aebc3f3de873d8bddb4de581eca828915a8cefc96e0d697a49101f9db4d9acab",
+      "pcm_sha256_bestand": "061fc095d9ab5ee729c1a93b0d9728411fbcc730bb170cb952a8415e068e80c4",
+      "pcm_sha256_kandidat": "a7d259cb24a67033088cbec85c3fa1ecfcd028095667a22ed8bbc79059295523",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "witness_groove_echo__1": {
+      "versuch_id": "t008",
+      "titel": "Elke and The Jets - Me I'm So Beautiful (1983) HD audio 320 ",
+      "erstes": "bestand",
+      "sha256_audio": "5257473a07ab588ddc35ca6308dec9e9eaa62af8173ccc23faa7beee509b9a64",
+      "sha256_bestand": "339523904e7a2244381f8bab29964f1b24d2159150dc2ea942fb19e77845ab99",
+      "sha256_kandidat": "ecc2278ae869ecdcd953331108bb53e3b10ba3b5914f340158d3afe182452c59",
+      "pcm_sha256_bestand": "a4cd4edcf260c9693e0d7a1ff4a7674b3473a9eb559ee4d8b12b9e637dbaab7d",
+      "pcm_sha256_kandidat": "1af4bd9b49a8b0fd5ab52c31f79da78f415b4ae38fbb195d21f6d5e3308ac6cb",
+      "antworten": {
+        "michael": "1"
+      }
+    }
+  },
+  "antworten_sha256": {
+    "michael.jsonl": "97d86d25a42c81d7c7c490c1f3ee4168c05fcc23e2723560d4249789702be913"
+  },
+  "statistische_einheit": "Paarmehrheit; keine unabhängigen Hörer- oder Volltitel-Zahlen",
+  "buchbar": false,
+  "buchungs_luecken": [
+    "Gegenprobe fehlt — Materialunabhängigkeit ist Annahme-Kriterium (D-K3-161)"
+  ]
+}
