@@ -1,0 +1,120 @@
+{
+  "schema": "aurik.ab_stats/2",
+  "block": "declip",
+  "entscheidung": "Musik-Declip-Kopf: Flag-AN (Kandidat) vs. Flag-AUS (Bestand)",
+  "flag": "use_aspade_declipper",
+  "kandidat": "Challenger",
+  "bestand": "Bestand/Referenz",
+  "siege_kandidat": 4,
+  "siege_bestand": 2,
+  "gleichstaende": 0,
+  "n_paare": 6,
+  "n_entscheidend": 6,
+  "p_wert_vorzeichen_test": 0.6875,
+  "signifikant": false,
+  "richtung": "kandidat",
+  "gueltig": true,
+  "vollstaendig": true,
+  "hoerer": ["michael"],
+  "ausgeschlossene_hoerer": {},
+  "simuliert": false,
+  "quelle": "scripts/hoersitzung.py",
+  "sitzung_id": "e2dc8306e576",
+  "plan_sha256": "e2dc8306e576b63044f96cced45e718beb74e62d27f8ae707d5d2e2529d8802d",
+  "paar_urteile": {
+    "declip__Elke_Best___Boogie_Woogie_Mama__1977__HD_audio_320_kbps_engl": "bestand",
+    "declip__Cerf__Mitiska___Jaren___Light_The_Skies__Retrobyte_Radio_Edi": "kandidat",
+    "declip__Elke_and_The_Jets___Me_I_m_So_Beautiful__1983__HD_audio_320_": "kandidat",
+    "declip__Elke_Best___Träumer__Dreamer__1981_Digital_Source_audio_320_": "kandidat",
+    "declip__Candy_Beat___Saxy__Atb_mix___clipping_": "kandidat",
+    "declip__Calvin_Harris___My_Way__clipping_": "bestand"
+  },
+  "paar_belege": {
+    "declip__Elke_Best___Boogie_Woogie_Mama__1977__HD_audio_320_kbps_engl": {
+      "versuch_id": "t001",
+      "titel": "Elke_Best___Boogie_Woogie_Mama__1977__HD_audio_320_kbps_engl",
+      "erstes": "kandidat",
+      "sha256_audio": "44792b61835af80cca2809a8cfb18ad6df8a42872e37f62ab11eccf5c5167baf",
+      "sha256_bestand": "f555fc20417dae70c8ce03efc465d1d1ca0d98e09b4a7b78060194875eb2fac1",
+      "sha256_kandidat": "e032999f39e0a62ca0f7845f12c5630478f66e26411cfa81a976da1a5428c2fb",
+      "pcm_sha256_bestand": "9a7dff21d5d3c116f82b12269d535721144c3980c0e14446d5ff8248d291a595",
+      "pcm_sha256_kandidat": "17bb1aaf36e9534315f6ba4f0ee495d11dc529365ea32a36fcf2b74fda39e317",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "declip__Cerf__Mitiska___Jaren___Light_The_Skies__Retrobyte_Radio_Edi": {
+      "versuch_id": "t002",
+      "titel": "Cerf__Mitiska___Jaren___Light_The_Skies__Retrobyte_Radio_Edi",
+      "erstes": "bestand",
+      "sha256_audio": "c4984d50498caa284f0877d3f8dd00d5b8d450f619af0697977dd2783b281296",
+      "sha256_bestand": "bc7c21412d0d6d28601619781dc892fc3b9089239fc55ab137f53b0343c2aadf",
+      "sha256_kandidat": "cbbe030af0d5967e00816f01696c058f88cf7a714cf4cba1e7556360d24b215c",
+      "pcm_sha256_bestand": "09552b58c9458dd82f86b9eb13c9b36c3c0141dcd7ce1ef1691e8c5f5a280c8e",
+      "pcm_sha256_kandidat": "f2220dddcf0d371bb45965325355e9f765cee3dd71514f2f9d34fd73af0edee2",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "declip__Elke_and_The_Jets___Me_I_m_So_Beautiful__1983__HD_audio_320_": {
+      "versuch_id": "t005",
+      "titel": "Elke_and_The_Jets___Me_I_m_So_Beautiful__1983__HD_audio_320_",
+      "erstes": "kandidat",
+      "sha256_audio": "a0d65a3dc7c993ae6680ea08212802cf18cfdadc5d17dd6ce4ef88dab0128d7e",
+      "sha256_bestand": "9501454626803435969d11bcaa48c093cd7a7a46a4e83e7dab3b7af15c391f79",
+      "sha256_kandidat": "9768d5535dc5aaf7125f3e7281d735cfba062c4e5fae2733e58f6e8edca301cc",
+      "pcm_sha256_bestand": "bb189445653acf82f5979cfafc94511954f7dd57c8cf9426271210b7b46d8004",
+      "pcm_sha256_kandidat": "503e4461380dd4581c1b032ba91fe30f12fc7545134f120696755535b2d7384d",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "declip__Elke_Best___Träumer__Dreamer__1981_Digital_Source_audio_320_": {
+      "versuch_id": "t007",
+      "titel": "Elke_Best___Träumer__Dreamer__1981_Digital_Source_audio_320_",
+      "erstes": "kandidat",
+      "sha256_audio": "b692f588c6a8889209dc989732e15ba307c6b811548a5e380d8be645d24fc942",
+      "sha256_bestand": "4eaa2642102ba9384ff9aa192a1f087a59935443c09f32e1026fd07bf966c2b2",
+      "sha256_kandidat": "91dc6abe3003eda8e0804a9782aa8d31d0a66ef321ff97abbcec35492e3b1373",
+      "pcm_sha256_bestand": "5d507477bb1d12b889a07cc5ebb23cf5c89b68a3040bfd2b49020345ca74df95",
+      "pcm_sha256_kandidat": "1ecf4dd8ad80a2c1c1cf963f1e0d556df234a545e858a71452b7a1138cc280d7",
+      "antworten": {
+        "michael": "1"
+      }
+    },
+    "declip__Candy_Beat___Saxy__Atb_mix___clipping_": {
+      "versuch_id": "t009",
+      "titel": "Candy_Beat___Saxy__Atb_mix___clipping_",
+      "erstes": "bestand",
+      "sha256_audio": "ca5f50a85977273794f76708b637d5a48cc7bf15e823d9a1e4beb5f2f6eceafa",
+      "sha256_bestand": "6bd8c2093db132174a950b26fb5f0abec0105b74ad96d6224a98e1cca5749b89",
+      "sha256_kandidat": "7d7ef216b600977b6235b25ce53cd54b3a82b24e331f2b825d8c5ffbe2656109",
+      "pcm_sha256_bestand": "782240cb5014c7ce33fed18446df67194f1a34033876649dfcd6655c2a0997ce",
+      "pcm_sha256_kandidat": "65911845fb119ffc8c3b4e39b64bcdadd7d46c32fc8a5004daa951f85518b611",
+      "antworten": {
+        "michael": "2"
+      }
+    },
+    "declip__Calvin_Harris___My_Way__clipping_": {
+      "versuch_id": "t012",
+      "titel": "Calvin_Harris___My_Way__clipping_",
+      "erstes": "bestand",
+      "sha256_audio": "c52d45fce7afee0702ee5a18b8963933e77fda993315998c8b6267aac9ffc590",
+      "sha256_bestand": "b6765807826236a1ef62602fee041a2c2a0840173578f95e8ee5be44e0248c8a",
+      "sha256_kandidat": "e13a6a8a1e2d25e6d2b10c682a967421cd00560f620f094254ca5c353b11878a",
+      "pcm_sha256_bestand": "5170f7800f6402bb168c0d8c4b7bb1a44faf8f70036ad17dc1ae0a1f01f30abb",
+      "pcm_sha256_kandidat": "6f59496f5d1dffb5da28121e2d5587c1fb6279786d9fb7dab8d18858ee77533f",
+      "antworten": {
+        "michael": "1"
+      }
+    }
+  },
+  "antworten_sha256": {
+    "michael.jsonl": "8964ac3b686711c5be8db6b74541fa67ca8b1327d0e0e5a8aa8b60a0d6b8109d"
+  },
+  "statistische_einheit": "Paarmehrheit; keine unabhängigen Hörer- oder Volltitel-Zahlen",
+  "buchbar": false,
+  "buchungs_luecken": [
+    "Gegenprobe fehlt — Materialunabhängigkeit ist Annahme-Kriterium (D-K3-161)"
+  ]
+}
