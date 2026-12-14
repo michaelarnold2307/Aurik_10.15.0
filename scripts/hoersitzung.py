@@ -19,8 +19,12 @@ Was das Werkzeug dem Menschen abnimmt (und warum es nicht „nur ein Player“ i
 * **Pegel:** p25-Body-Pegelabgleich (Hörordnung §7); nur Abschwächung, nie Verstärkung.
 * **Kontroll-Trials:** identische Paare (erwartet „=“) und 3,5-kHz-Tiefpass-Anker (erwartet:
   das Original). Die Anker-Trefferquote entscheidet über die Gültigkeit des Hörers.
-* **Richtungs-explizite Belege:** ``aurik.ab_stats/2`` trägt ``siege_kandidat``/``siege_bestand``;
-  die Auflösung A/B → Kandidat/Bestand erfolgt hier, nicht von Hand (§G9 (copilot-instructions.md)).
+* **Richtungs-explizite Belege:** ``aurik.ab_stats/2`` (``hoer_verdikt_<block>.json``) trägt
+  ``siege_kandidat``/``siege_bestand`` als beschreibende Statistik; die Auflösung A/B →
+  Kandidat/Bestand erfolgt hier, nicht von Hand (§G9 (copilot-instructions.md)). Flag-buchbar ist
+  allein ``hoerbeleg_<kanal>.json`` (``aurik.hoerbeleg/1``) mit beigelegter Gegenprobe aus
+  render-gebundenen Paaren (``erstelle_hoerproben.py --gebunden``); ``flag_freigabe.py`` rendert
+  jedes Paar exakt neu. Das bleibt ein Komponentenbeleg — keine Gesamtketten- oder Panelfreigabe.
 * **Kein erfundener Beleg:** Simulierte Läufe tragen ``simuliert=True`` und sind für
   ``flag_freigabe.py`` nie buchbar; das Werkzeug flippt nie ein Flag und schreibt den
   Maintainer-Sign-off nie selbst (``AUSSTEHEND`` im Entwurf).
@@ -83,6 +87,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 # Reihenfolge der Blöcke in der Sitzung (empfohlen im Hör-Batch-Brief).
 BLOCK_REIHENFOLGE = (
     "declip",
+    "declip_gegenprobe",
     "witness_",
     "stereo",
     "c4_vocos",
@@ -90,6 +95,10 @@ BLOCK_REIHENFOLGE = (
     "dereverb",
     "cantus",
     "cantus_gegenprobe",
+    "m9",
+    "m9_gegenprobe",
+    "bigvgan_d3",
+    "bigvgan_d3_gegenprobe",
     "amtstraeger_",
 )
 
@@ -155,6 +164,33 @@ def _pfad(wert: str, proben: Path) -> Path:
     return ROOT / p if (ROOT / p).exists() else proben / p
 
 
+def _gebundener_block_id(set_name: str, proben_eintraege: list[dict[str, Any]], proben: Path) -> tuple[str, str | None]:
+    """Block-ID und Flag eines render-gebundenen Sets aus seinem gemeinsamen Renderziel.
+
+    Quelle der Wahrheit ist das Renderziel (``scripts/erstelle_hoerproben.py::hearing_render_spec``),
+    nicht der Set-Name: Kanal, Witness-Klasse und Produktionsflag stehen dort gebunden. Das Flag
+    gehört nur zum Hauptblock; die Gegenprobe (fremdes Material, D-K3-161) ist Beilage.
+    """
+    ziele = []
+    for eintrag in proben_eintraege:
+        receipt = json.loads(_pfad(eintrag["render_beleg"], proben).read_text(encoding="utf-8"))
+        ziele.append(receipt.get("target") if isinstance(receipt, dict) else None)
+    ziel = ziele[0]
+    if not isinstance(ziel, dict) or any(z != ziel for z in ziele):
+        raise ValueError(f"Gebundenes Hörset {set_name}: Renderziele der Paare fehlen oder weichen voneinander ab")
+    kanal = ziel.get("channel")
+    parameter = ziel.get("parameters")
+    if not isinstance(kanal, str) or not kanal or not isinstance(parameter, dict):
+        raise ValueError(f"Gebundenes Hörset {set_name}: Renderziel ohne Kanal oder Parameter")
+    if set_name not in (kanal, kanal + SUFFIX_GEGENPROBE):
+        raise ValueError(f"Gebundenes Hörset {set_name}: Set-Name passt nicht zum Renderkanal {kanal!r}")
+    basis = f"witness_{kanal}" if "class" in parameter else kanal
+    if set_name.endswith(SUFFIX_GEGENPROBE) and set_name != kanal:
+        return basis + SUFFIX_GEGENPROBE, None
+    flag = parameter.get("flag")
+    return basis, flag if isinstance(flag, str) and flag else None
+
+
 def _lade_manifest_sets(proben: Path) -> list[Block]:
     manifest = proben / "manifest.json"
     if not manifest.is_file():
@@ -162,19 +198,37 @@ def _lade_manifest_sets(proben: Path) -> list[Block]:
     daten = json.loads(manifest.read_text(encoding="utf-8"))
     bloecke = []
     for set_name, s in (daten.get("sets") or {}).items():
+        eintraege = list(s.get("proben") or [])
+        gebunden = [bool(p.get("render_beleg")) for p in eintraege]
+        block_id, flag = set_name, None
+        if any(gebunden):
+            if not all(gebunden):
+                raise ValueError(f"Hörset {set_name} mischt render-gebundene und ungebundene Paare")
+            block_id, flag = _gebundener_block_id(set_name, eintraege, proben)
         paare = [
             Paar(
-                set_name,
+                block_id,
                 f"{set_name}__{i}",
                 str(p.get("stamm", i)),
                 _pfad(p["a"], proben),
                 _pfad(p["b"], proben),
                 _pfad(p["render_beleg"], proben) if p.get("render_beleg") else None,
             )
-            for i, p in enumerate(s.get("proben") or [], start=1)
+            for i, p in enumerate(eintraege, start=1)
         ]
-        bloecke.append(Block(set_name, str(s.get("entscheidung", set_name)), None, paare))
+        nachbau = (
+            "weitere Quellen in ein neues Ausgabe-Verzeichnis rendern: .venv_aurik/bin/python -B "
+            f"scripts/erstelle_hoerproben.py --gebunden {set_name.removesuffix(SUFFIX_GEGENPROBE)} "
+            f"{'--gegenprobe ' if block_id.endswith(SUFFIX_GEGENPROBE) else ''}--ausgang <neu> --anzahl 6"
+            if any(gebunden)
+            else ""
+        )
+        bloecke.append(Block(block_id, str(s.get("entscheidung", set_name)), flag, paare, nachbau))
     return bloecke
+
+
+def _ist_render_gebunden(block: Block) -> bool:
+    return bool(block.paare) and all(p.render_beleg is not None for p in block.paare)
 
 
 def _lade_declip(proben: Path) -> Block | None:
@@ -351,7 +405,10 @@ def lade_bloecke(proben: Path = PROBEN) -> list[Block]:
     )
     if stereo:
         bloecke.append(stereo)
-    bloecke.extend(b for b in _lade_manifest_sets(proben) if b.id in ("c4_vocos", "m5_rekonstruktion"))
+    manifest_sets = _lade_manifest_sets(proben)
+    bloecke.extend(
+        b for b in manifest_sets if b.id in ("c4_vocos", "m5_rekonstruktion") and not _ist_render_gebunden(b)
+    )
     dereverb = _lade_datei_schluessel(
         proben,
         "dereverb_sinnbeweis",
@@ -372,6 +429,19 @@ def lade_bloecke(proben: Path = PROBEN) -> list[Block]:
         amt = _lade_amtstraeger(proben, ordner.name[len("amtstraeger_") :])
         if amt:
             bloecke.append(amt)
+    # Render-gebundene Sets (erstelle_hoerproben.py --gebunden) ersetzen gleichnamige Alt-Pakete:
+    # nur sie binden Modell, Code, Parameter und Flag an die gehörten WAVs (Befund 2026-12-14).
+    gebundene = [b for b in manifest_sets if _ist_render_gebunden(b)]
+    gebundene_ids = {b.id for b in gebundene}
+    if len(gebundene_ids) != len(gebundene):
+        raise ValueError("Mehrere render-gebundene Hörsets ergeben dieselbe Block-ID")
+    for alt in [b for b in bloecke if b.id in gebundene_ids]:
+        logger.warning(
+            "hoersitzung: Alt-Paket %s verworfen — ein render-gebundener Block gleicher ID liegt vor "
+            "(ungebundene WAVs sind kein Modellbeleg)",
+            alt.id,
+        )
+    bloecke = [b for b in bloecke if b.id not in gebundene_ids] + gebundene
     rang = {b: i for i, b in enumerate(BLOCK_REIHENFOLGE)}
 
     def _schluessel(block: Block) -> tuple[int, str]:
@@ -622,6 +692,7 @@ def baue_plan(
     zurueckgestellt: list[dict[str, Any]] = []
     aktiv: list[tuple[Block, list[tuple[Paar, np.ndarray, np.ndarray, int]]]] = []
     machbarkeit: dict[str, dict[str, Any]] = {}
+    render_belege: dict[tuple[str, str], dict[str, Any]] = {}
     for block in quellen:
         gueltig = []
         gesehen: set[tuple[str, ...]] = set()
@@ -631,6 +702,21 @@ def baue_plan(
             if ergebnis is None:
                 ausgeschlossen.append({"block": block.id, "paar": paar.paar_id, "grund": grund})
                 continue
+            if paar.render_beleg is not None:
+                from scripts.beleg_identity import check_hearing_render
+
+                try:
+                    receipt = json.loads(paar.render_beleg.read_text(encoding="utf-8"))
+                    check_hearing_render(receipt, paar.bestand, paar.kandidat)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    logger.warning(
+                        "hoersitzung: Paar %s/%s ohne gültige Renderbindung: %s", block.id, paar.paar_id, exc
+                    )
+                    ausgeschlossen.append(
+                        {"block": block.id, "paar": paar.paar_id, "grund": f"Renderbindung ungültig: {exc}"}
+                    )
+                    continue
+                render_belege[(block.id, paar.paar_id)] = receipt
             b, k, sr = ergebnis
             signatur = tuple(sorted((_pcm_sha256(b, sr), _pcm_sha256(k, sr))))
             if signatur in gesehen or paar.paar_id in paar_ids:
@@ -699,12 +785,8 @@ def baue_plan(
         for (paar, b, k, sr), kandidat_zuerst in zip(reihenfolge, seiten):
             g_b, g_k, pegel = pegel_gains(b, k)
             render_evidence: dict[str, Any] = {}
-            if paar.render_beleg is not None:
-                from scripts.beleg_identity import check_hearing_render
-
-                receipt = json.loads(paar.render_beleg.read_text(encoding="utf-8"))
-                check_hearing_render(receipt, paar.bestand, paar.kandidat)
-                render_evidence["render_evidence"] = receipt
+            if (block.id, paar.paar_id) in render_belege:
+                render_evidence["render_evidence"] = render_belege[(block.id, paar.paar_id)]
             echte.append(
                 {
                     "art": "paar",
@@ -1347,7 +1429,45 @@ def berechne_auswertung(
             and info["flag"]
         )
         verdikte[block_id] = verdikt
+    for block_id, verdikt in verdikte.items():
+        luecken = _buchungs_luecken(block_id, verdikte)
+        verdikt["buchungs_luecken"] = luecken
+        verdikt["buchbar"] = bool(verdikt["buchbar"] and not luecken)
     return plan, schluessel, validitaet, verdikte
+
+
+def _buchungs_luecken(block_id: str, verdikte: dict[str, dict[str, Any]]) -> list[str]:
+    """Strukturelle Gründe gegen eine Buchung — dieselben Regeln wie ``pruefe_hoerbeleg``.
+
+    „Buchbar“ verspricht nur, dass ``flag_freigabe.py`` den Hörbeleg prüfen kann (Gegenprobe,
+    Materialunabhängigkeit, Renderbindung an Kanal und Flag). Den exakten Neurender gegen den
+    Produktionsvertrag führt erst ``flag_freigabe.py`` aus; eine Gesamtketten- oder Panelfreigabe
+    ist auch ein bestandener Hörbeleg nicht.
+    """
+    from scripts.perzeptive_schranke import materialunabhaengigkeit_luecke, renderbindung_luecke
+
+    if block_id.endswith(SUFFIX_GEGENPROBE):
+        return ["Gegenprobe ist Beilage des Hauptblocks, keine eigene Freigabe"]
+    verdikt = verdikte[block_id]
+    if not verdikt.get("flag"):
+        return ["kein Produktionsflag am Hörblock"]
+    gp = verdikte.get(block_id + SUFFIX_GEGENPROBE)
+    if gp is None:
+        return ["Gegenprobe fehlt — Materialunabhängigkeit ist Annahme-Kriterium (D-K3-161)"]
+    if not (gp["gueltig"] and gp["vollstaendig"] and not gp["simuliert"]):
+        return ["Gegenprobe ungültig, unvollständig oder simuliert"]
+    if not (gp["signifikant"] and gp["richtung"] == "kandidat"):
+        return ["Gegenprobe nicht signifikant für den Kandidaten"]
+    haupt, gegen = list(verdikt["paar_belege"].values()), list(gp["paar_belege"].values())
+    luecken = [
+        luecke
+        for luecke in (
+            materialunabhaengigkeit_luecke(haupt, gegen),
+            renderbindung_luecke(haupt, gegen, _hoerbeleg_kanal(block_id), flag=verdikt["flag"]),
+        )
+        if luecke
+    ]
+    return luecken
 
 
 def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[str, Any]:
@@ -1389,6 +1509,7 @@ def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[st
                     "gueltig",
                     "vollstaendig",
                     "buchbar",
+                    "buchungs_luecken",
                     "hoerer",
                     "simuliert",
                 )
@@ -1408,24 +1529,31 @@ def auswerten(ausgang: Path, *, min_anker: float = ANKER_MIN_RICHTIG) -> dict[st
 
 
 def _signoff_entwurf(verdikt: dict[str, Any], validitaet: dict[str, Any], ergebnis_dir: Path) -> str:
-    pfad = _rel(ergebnis_dir / f"hoer_verdikt_{verdikt['block']}.json")
+    beleg = _rel(ergebnis_dir / f"hoerbeleg_{_hoerbeleg_kanal(verdikt['block'])}.json")
+    statistik = _rel(ergebnis_dir / f"hoer_verdikt_{verdikt['block']}.json")
     anker = ", ".join(
         f"{h}: {validitaet[h]['anker_richtig']}/{validitaet[h]['anker_beantwortet']}" for h in verdikt["hoerer"]
     )
     return (
         f"# Hör-Sign-off-Entwurf — {verdikt['entscheidung']}\n\n"
-        f"- Beleg: `{pfad}` (`aurik.ab_stats/2`, Sitzung `{verdikt['sitzung_id']}`)\n"
+        f"- Beleg: `{beleg}` (`{SCHEMA_HOERBELEG}`, Sitzung `{verdikt['sitzung_id']}`, "
+        f"Gegenprobe `{verdikt['block']}{SUFFIX_GEGENPROBE}` beigelegt)\n"
+        f"- Beschreibende Statistik: `{statistik}` (`{SCHEMA_STATS}`, nicht flag-buchbar)\n"
         f"- Ergebnis: Kandidat {verdikt['siege_kandidat']} : Bestand {verdikt['siege_bestand']} "
         f"(Gleichstände {verdikt['gleichstaende']}, n={verdikt['n_entscheidend']}), p={verdikt['p_wert_vorzeichen_test']}, signifikant\n"
         f"- Hörer: {', '.join(verdikt['hoerer'])}; Anker richtig: {anker}\n"
-        "- Verfahren: verblindet, Position ausgewogen, p25-Pegelabgleich, Kontroll-Trials (Anker + identische Paare)\n"
-        "- Grenzen: Der Beleg gilt für diese Stichprobe von Paaren; er ist kein Mehr-Hörer-Panel und keine Aussage über andere Genres.\n"
+        "- Verfahren: verblindet, Position ausgewogen, p25-Pegelabgleich, Kontroll-Trials (Anker + identische Paare), "
+        "jedes Paar render-gebunden (Modell, Code, Parameter, Flag)\n"
+        "- Grenzen: Komponentenbeleg für diese gebundenen Hörpaare — keine Gesamtketten- und keine Panelfreigabe, "
+        "kein Mehr-Hörer-Panel, keine Aussage über andere Genres.\n"
         "- Maintainer Sign-off: AUSSTEHEND — vom Hörer nach eigener inhaltlicher Prüfung mit Name und Datum zu ergänzen.\n\n"
-        "Buchung (erst nach dem Sign-off):\n\n"
+        "Buchung (erst nach dem Sign-off; prüft Rohdaten, Gegenprobe und den exakten Neurender jedes Paares):\n\n"
         "```bash\n"
         f".venv_aurik/bin/python -B scripts/flag_freigabe.py --flag {verdikt['flag']} \\\n"
-        f"  --verdikt {pfad} --signoff <diese Datei>\n"
-        "```\n"
+        f"  --verdikt {beleg} --signoff <diese Datei>\n"
+        "```\n\n"
+        "Commit des Flag-Flips nur mit Gesamtketten-Abnahme (Abnahme-Tier 1, §G15 (copilot-instructions.md)):\n"
+        "`--commit --system-abnahme <Beleg>` ergänzen.\n"
     )
 
 
@@ -1464,8 +1592,23 @@ def _bericht(
         )
     z += [
         "",
-        "Buchbar heißt: signifikant **für den Kandidaten**, gültiger Hörer, vollständig, nicht simuliert, Flag vorhanden.",
+        "Buchbar heißt: signifikant **für den Kandidaten**, gültiger Hörer, vollständig, nicht simuliert, "
+        "Produktionsflag im Renderziel, materialunabhängige Gegenprobe ebenfalls signifikant für den Kandidaten "
+        f"und jedes Paar render-gebunden. Buchbar ist nur `hoerbeleg_<kanal>.json` (`{SCHEMA_HOERBELEG}`) über "
+        "`flag_freigabe.py`, das zusätzlich jedes Paar exakt neu rendert — ein Komponentenbeleg, keine "
+        "Gesamtketten- oder Panelfreigabe.",
     ]
+    offen = {
+        b: v["buchungs_luecken"]
+        for b, v in verdikte.items()
+        if v["signifikant"]
+        and v["richtung"] == "kandidat"
+        and v.get("buchungs_luecken")
+        and not b.endswith(SUFFIX_GEGENPROBE)  # Beilage des Hauptblocks, keine eigene Lücke
+    }
+    if offen:
+        z += ["", "## Signifikant für den Kandidaten, aber nicht buchbar", ""]
+        z += [f"- **{b}**: {'; '.join(luecken)}" for b, luecken in offen.items()]
     if schluessel["zurueckgestellt"]:
         z += ["", "## Zurückgestellt — statistisch nicht entscheidbar (zu wenige Paare)", ""]
         for r in schluessel["zurueckgestellt"]:

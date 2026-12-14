@@ -3,7 +3,7 @@
 > **Zweck:** Der Mensch bekommt den EIN-Befehl-Weg von den erzeugten Hörpaaren
 > bis zum Flag-Flip (oder zur Ablehnung). Nichts hier flippt ohne Sign-off —
 > `flag_freigabe.py` ist fail-closed (verifiziert 2026-11-14, siehe unten).
-> Stand: 2026-11-14. Quellen: `docs/reports/current/2026-11-14_hoerpaket_declip_evidenz.md`,
+> Stand: 2026-12-14 (gebundener Weg seit 10.15.3; Abschnitt 0 unverändert vom 2026-11-14). Quellen: `docs/reports/current/2026-11-14_hoerpaket_declip_evidenz.md`,
 > Handover-Punkte 17–19/23.
 
 ## 0. Was schon belegt ist (objektiv, ohne Hören)
@@ -16,50 +16,65 @@
 | Produktionspfad-Erreichbarkeit | 6/6 Skip-Schichten gefixt; Probe v11: Phase läuft, Flag-Wirkung delta 1,86 |
 | Hörpaket | 3 blinde A/B-Paare, 10 s, 48 kHz, p25-Pegelmatching (rel. Delta 0,00 %), Schlüssel getrennt — NEU RENDERN nach dem 48-kHz-Erkenntnis-Fix (`python3 -B scripts/erstelle_aspade_hoerpaare.py --produktionspfad`), sobald die GPU frei ist (M9-Retrain läuft) |
 
-## 1. Hörpaket prüfen
+## 1. Gebundenes Hörpaket erzeugen (seit 10.15.3 Pflicht)
+
+Das alte 3-Paar-Paket (`declip_produktionspfad/`, `aurik.hoerpaare/1`) ist eine
+Komponentenprobe ohne Renderbeleg — es ist **nicht buchbar** und strukturell
+nicht signifikant (3 Paare ⇒ kleinstmögliches p = 0,25). Buchbar ist nur ein
+render-gebundener Block (`aurik.hearing_render/1` je Paar: Datei-/PCM-Hash,
+Quell-Hash, Renderziel mit Modell, Code und Flag `use_aspade_declipper`) plus eine
+Gegenprobe auf fremdem Material (Spec 07 §8.8):
 
 ```bash
 cd "/media/michael/Software 4TB/Aurik_Standalone"
-ls study_stimuli/hoerproben/declip_produktionspfad/
-# erwartet: 3 Paare × {A,B}.wav (Boogie/Träumer/Jets) + manifest.json + schluessel.json
-
-# Code-Stand prüfen (2026-12-13): das Manifest trägt code_rev — das Paket ist
-# nur gültig, wenn es mit dem aktuellen HEAD gerendert wurde. MISMATCH ⇒ neu rendern.
-python3 -c "
-import json, subprocess
-m = json.load(open('study_stimuli/hoerproben/declip_produktionspfad/manifest.json'))
-head = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-print('Paket code_rev:', m.get('code_rev', 'FEHLT'), '| HEAD:', head)
-print('OK — Paket ist aktuell' if m.get('code_rev') == head else 'MISMATCH — Paket neu rendern!')"
+.venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden declip \
+  --ausgang study_stimuli/hoerproben/declip_gebunden --anzahl 6
+.venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden declip --gegenprobe \
+  --ausgang study_stimuli/hoerproben/declip_gebunden --anzahl 6
 ```
 
-> **Code-Stand-Regel (D-K3-159-Lehre):** Hörpakete sind versions-/commit-gebunden.
-> Nach jeder Code-Änderung am Produktionspfad (Phase, Witness, Export) muss das
-> Paket neu gerendert werden; `code_rev` im Manifest macht das prüfbar statt
-> glaubensabhängig. Gleiches gilt für die Witness-Kanal-Pakete
-> (`docs/reports/current/*_hoerproben_witness_kopf.json`, Feld `code_rev`).
+Der zweite Aufruf filtert bereits belegte Titel aus und bricht ab, wenn
+Haupt- und Gegenprobe gemeinsames Material hätten. Ändert sich der Produktionspfad
+(Phase, Modell, Code), schlägt der Neurender-Check beim Buchen fehl ⇒ Block neu
+erzeugen (D-K3-159-Lehre: Hörpakete sind code-/modellgebunden, jetzt maschinell
+statt per `code_rev`-Vergleich).
 
 ## 2. Blind hören + Urteil
 
-Empfohlen: `python3 -B scripts/hoersitzung.py --hoerer NAME` (verblindet, automatische
-Auswertung zu `aurik.ab_stats/2`, siehe `HOERSITZUNG.md`). Hinweis: Declip hat nur 3 Paare
-(kleinstmögliches p = 0,25) und ist so strukturell nicht signifikant — erst mit ≥ 6 Paaren
-entscheidbar (Spec 07 §8.8). Manuell: `aurik.ab_stats/1` ist nur mit `--kandidat-seite A|B`
-buchbar (Richtung des Votums), `/2` trägt die Richtung selbst.
+```bash
+.venv_aurik/bin/python -B scripts/hoersitzung.py --hoerer NAME \
+  --sitzung output_audio/hoersitzung/declip_gebunden \
+  --proben study_stimuli/hoerproben/declip_gebunden
+```
 
-**Ablehnung (nicht signifikant):** kein Flip — `flag_freigabe.py` bricht mit
-`ABBRUCH: Verdikt nicht buchbar` ab (Exit 2), das Flag bleibt AUS. Genau
-dieser Pfad ist unten als Dry-Run belegt.
+Die Sitzung prüft je Paar den Renderbeleg (defekter Beleg ⇒ nur dieses Paar
+ausgeschlossen) und wertet verblindet aus. `hoer_verdikt_*.json`
+(`aurik.ab_stats/2`) ist beschreibende Statistik; buchbar ist allein
+`output_audio/hoersitzung/declip_gebunden/ergebnis/hoerbeleg_declip.json`
+(`aurik.hoerbeleg/1`). Fehlt eine Voraussetzung
+(Gegenprobe, Renderbindung, Signifikanz), nennt das Verdikt die
+`buchungs_luecken`, und es entsteht kein Sign-off-Entwurf (siehe `HOERSITZUNG.md`).
 
-## 3. Sign-off buchen (nur bei signifikantem Vorteil)
+**Ablehnung (nicht signifikant oder nicht buchbar):** kein Flip —
+`flag_freigabe.py` bricht mit `ABBRUCH: Verdikt nicht buchbar` ab (Exit 2), das
+Flag bleibt AUS.
+
+## 3. Sign-off buchen (nur bei signifikantem, buchbarem Vorteil)
 
 ```bash
+# Trockenlauf: prüft Hörbeleg, Neurender und Register, ändert nichts.
 .venv_aurik/bin/python -B scripts/flag_freigabe.py \
   --flag use_aspade_declipper \
-  --verdikt <beleg-aurik.ab_stats.json> \
+  --verdikt output_audio/hoersitzung/declip_gebunden/ergebnis/hoerbeleg_declip.json \
   --signoff docs/reports/current/<datum>_declip_hoer_signoff.md
-# prüfen: Ausgabe "Register gebucht, Flag geflippt …" + Nach-Gates grün
-git add -A && git commit -m "feat(ml-sota): Flag-Flip use_aspade_declipper — Hör-Sign-off"
+# Buchung: zusätzlich --commit und der Beleg der Gesamtketten-Abnahme.
+.venv_aurik/bin/python -B scripts/flag_freigabe.py \
+  --flag use_aspade_declipper \
+  --verdikt output_audio/hoersitzung/declip_gebunden/ergebnis/hoerbeleg_declip.json \
+  --signoff docs/reports/current/<datum>_declip_hoer_signoff.md \
+  --commit --system-abnahme <beleg-der-gesamtketten-abnahme>
+# Danach nur die geänderten Dateien gezielt stagen (kein `git add -A`):
+git status --short
 ```
 
 ## 4. Rollback (falls das Ohr später kippt)

@@ -18,13 +18,20 @@ k398-LOO 3/3 (Boogie +15,6 dB SDR). Hörpaare in
 
 ```bash
 cd "/media/michael/Software 4TB/Aurik_Standalone"
+# 0. Seit 10.15.3: render-gebundener Block + Gegenprobe (fremdes Material) erzeugen;
+#    das alte 3-Paar-Paket ist nicht buchbar (DECLIP_SIGNOFF_RUNBOOK.md §1)
+.venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden declip --ausgang <neu> --anzahl 6
+.venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden declip --gegenprobe --ausgang <neu> --anzahl 6
 # 1. Ein Befehl: verblindet hören + automatische Auswertung (docs/guides/HOERSITZUNG.md)
-python3 -B scripts/hoersitzung.py --hoerer DEINNAME
-# 2. Beleg: output_audio/hoersitzung/sitzung_s42/ergebnis/hoer_verdikt_<block>.json (aurik.ab_stats/2)
-# 3. Nur bei "buchbar" (signifikant FÜR den Kandidaten, gültiger Hörer):
+python3 -B scripts/hoersitzung.py --hoerer DEINNAME --proben <neu>
+# 2. Statistik: …/ergebnis/hoer_verdikt_<block>.json (aurik.ab_stats/2, nicht buchbar)
+#    Buchbarer Beleg: …/ergebnis/hoerbeleg_declip.json (aurik.hoerbeleg/1)
+# 3. Nur bei "buchbar" (signifikant FÜR den Kandidaten, gültiger Hörer, Gegenprobe,
+#    Renderbindung); --commit verlangt den Beleg der Gesamtketten-Abnahme:
 .venv_aurik/bin/python -B scripts/flag_freigabe.py \
   --flag use_aspade_declipper \
-  --verdikt <beleg.json> --signoff <signoff.md> --commit
+  --verdikt <hoerbeleg_declip.json> --signoff <signoff.md> \
+  --commit --system-abnahme <gesamtketten-beleg>
 ```
 
 Detail-Ablauf inkl. Rollback und Ablehnung: `docs/guides/DECLIP_SIGNOFF_RUNBOOK.md`.
@@ -59,11 +66,13 @@ A/B-Paare in `study_stimuli/hoerproben/witness_kopf/<klasse>/probeNN_*.wav`
 
 ```bash
 cd "/media/michael/Software 4TB/Aurik_Standalone"
-# Je Kanal: scripts/hoersitzung.py (HOERSITZUNG.md) liefert aurik.ab_stats/2;
-# nur bei signifikantem Vorteil FÜR den Kandidaten:
+# Je Kanal: gebundener Block + Gegenprobe (erstelle_hoerproben.py --gebunden <klasse>
+# [--gegenprobe]), dann scripts/hoersitzung.py (HOERSITZUNG.md); buchbar ist nur
+# hoerbeleg_<klasse>.json (aurik.hoerbeleg/1), nur bei signifikantem Vorteil FÜR den Kandidaten:
 .venv_aurik/bin/python -B scripts/flag_freigabe.py \
   --flag use_witness_kopf_<klasse> \
-  --verdikt <beleg.json> --signoff <signoff.md> --commit
+  --verdikt <hoerbeleg_<klasse>.json> --signoff <signoff.md> \
+  --commit --system-abnahme <gesamtketten-beleg>
 ```
 
 ## Entscheidung 5 — Stereo-Sinn-Beweis (Balance-Richtungs-Fix, §III.15)

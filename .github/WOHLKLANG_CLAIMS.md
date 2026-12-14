@@ -126,8 +126,12 @@ Erbringung (fail-closed — **alle** Bedingungen Pflicht):
 **Hör-Vorbehalt:** Die Stufe läuft danach als „Ausnahme (Objektivbeschluss)“.
 Die Hör-Abnahme hebt sie auf „aktiv“; ein Hör-Widerspruch setzt sie auf
 „gesperrt“ zurück (Rollback, §V7 (copilot-instructions.md)).
-Automatisierte Abwicklung (eine Zeile): `python3 -B scripts/flag_freigabe.py
---flag <use_x> --objektivbeschluss <report.json>`.
+Automatisierte Abwicklung: `python3 -B scripts/flag_freigabe.py --flag <use_x>
+--verdikt <ergebnis/hoerbeleg_<kanal>.json> --objektivbeschluss <report.json>`.
+Der Beschluss ersetzt den Hör-**Sign-off**, nicht den perzeptiven
+Never-worsen-Beleg: `--verdikt` bleibt Pflicht und muss ein render-gebundener
+`aurik.hoerbeleg/1` mit Gegenprobe sein (Zielformel-Vertrag Punkte 1, 2 und 5;
+Spec 07 §8.8). `--commit` verlangt zusätzlich `--system-abnahme <Beleg>`.
 
 ## Ziel-Koordinate der Hör-Instanz (Block C, 2026-11-05)
 

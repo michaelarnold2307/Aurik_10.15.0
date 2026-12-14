@@ -1265,9 +1265,16 @@ bearbeitet werden“; Bericht `docs/reports/current/2026-12-03_sota_pfad_inventu
 Nur zwei legale Wege (fail-closed, `scripts/flag_freigabe.py`):
 
     # Weg A: Hör-Abnahme (menschlich)
-    python3 -B scripts/flag_freigabe.py --flag use_x --verdikt <fit.json> --signoff <signoff.md> --commit
+    python3 -B scripts/flag_freigabe.py --flag use_x --verdikt <ergebnis/hoerbeleg_<kanal>.json> \
+        --signoff <signoff.md> --commit --system-abnahme <gesamtketten-beleg>
     # Weg B: Formeller Objektivmetrik-Beschluss (Wohlklang-Vertrag B3)
-    python3 -B scripts/flag_freigabe.py --flag use_x --verdikt <messung.json> --objektivbeschluss <beschluss.json> --commit
+    python3 -B scripts/flag_freigabe.py --flag use_x --verdikt <ergebnis/hoerbeleg_<kanal>.json> \
+        --objektivbeschluss <beschluss.json> --commit --system-abnahme <gesamtketten-beleg>
+
+`--verdikt` ist auf beiden Wegen ein render-gebundener `aurik.hoerbeleg/1` mit
+Gegenprobe aus `scripts/hoersitzung.py` (seit 10.15.2/10.15.3; `fit.json` und
+`aurik.ab_stats` sind nicht flag-buchbar, Spec 07 §8.8). Der Objektivbeschluss
+ersetzt den Hör-Sign-off, nicht den perzeptiven Never-worsen-Beleg.
 
 Beschluss-JSON (Schema `aurik.objektivbeschluss/1`) MUSS enthalten:
 `flag`, `referenz_songs` ≥ 3, `never_worsen: true`, `signifikant: true`,

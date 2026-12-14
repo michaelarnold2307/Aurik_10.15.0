@@ -1,6 +1,6 @@
 # 🎵 Aurik 10 — Intelligentes Musik-Restaurierungs- und Rekonstruktionssystem
 
-**Version:** 10.15.2 | **Stand:** 2026-12-14 — Hörstimuli-Gesundheit: Lade-/Rezept-Fehler der Hörproben behoben, ungültige Urteile markiert
+**Version:** 10.15.3 | **Stand:** 2026-12-14 — Hörbeleg-Vertrag: Hörsitzung führt render-gebunden mit Gegenprobe bis zur Buchung
 
 > Normativer Ist-Stand: `.github/specs/`, `.github/copilot-instructions.md`, `CHANGELOG.md`, `denker/README.md`.
 

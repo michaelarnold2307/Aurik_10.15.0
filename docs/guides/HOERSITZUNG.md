@@ -41,25 +41,53 @@ und identische Paare); sie entscheiden, ob dein Urteil gültig ist.
 ## Ergebnis lesen
 
 `ergebnis/bericht.md` (Übersicht), `ergebnis/hoer_verdikt_<block>.json`
-(`aurik.ab_stats/2`, direkt für `flag_freigabe.py`), `ergebnis/signoff_entwurf_<block>.md`
+(`aurik.ab_stats/2`, **beschreibende Statistik**, nicht flag-buchbar),
+`ergebnis/hoerbeleg_<kanal>.json` (`aurik.hoerbeleg/1`, Hauptblock mit beigelegter
+Gegenprobe — der einzige buchbare Beleg) und `ergebnis/signoff_entwurf_<block>.md`
 (nur bei buchbaren Blöcken; **Maintainer Sign-off: AUSSTEHEND** — der Maintainer füllt ihn aus).
 
 Buchbar ist ein Block nur, wenn alles zutrifft: signifikant **für den Kandidaten**
 (exakter Vorzeichentest, p < 0,05), gültiger Hörer (Anker-Quote ≥ 0,75), alle Paare
-beurteilt, kein simulierter Lauf, Flag vorhanden. Ein signifikantes Votum für den Bestand
-bucht nichts.
+beurteilt, kein simulierter Lauf, Flag vorhanden **und** (seit 10.15.3, Befund 2026-12-14):
+
+- eine eigene, ebenfalls signifikante **Gegenprobe** `<block>_gegenprobe` auf fremdem
+  Material (andere Titel, anderes Audio, andere Renderquellen; D-K3-161),
+- **Renderbindung** jedes Paars beider Blöcke: ein `aurik.hearing_render/1`-Beleg aus
+  einem frisch gestarteten Interpreter, derselbe Kanal, dasselbe Renderziel und dasselbe
+  Flag wie der Block. Alt-WAVs ohne Renderbeleg (z. B. `witness_kopf/`, Declip-Altpaket)
+  bleiben hörbar, sind aber kein Modellbeleg und nie buchbar.
+
+Die strukturellen Gründe gegen eine Buchung stehen je Block in `buchungs_luecken` und im
+Bericht unter „Signifikant für den Kandidaten, aber nicht buchbar“. Ein signifikantes
+Votum für den Bestand bucht nichts. Auch ein buchbarer Block ist nur ein
+Komponentenbeleg für die gehörten Paare — keine Gesamtketten- und keine Panelfreigabe.
+
+## Gebundene Hörblöcke erzeugen
+
+```bash
+.venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden <kanal> --ausgang <neu> --anzahl 6
+.venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden <kanal> --gegenprobe --ausgang <neu> --anzahl 6
+```
+
+`<kanal>` ist `cantus`, `m9`, `bigvgan_d3`, `declip` oder eine registrierte Witness-Klasse.
+Jedes Paar entsteht in einem neuen Interpreter aus einer vollständigen Quelldatei; die
+Gegenprobe wählt automatisch nur Titel, die der Hauptblock nicht belegt (der Erzeuger
+lehnt gemeinsames Material ab). Die Sitzung liest gebundene Sets aus `manifest.json`
+(`--proben <neu>`); ein gebundener Block ersetzt ein gleichnamiges Alt-Paket (Warnung im Log).
 
 ## Buchen (nur wenn der Bericht „buchbar“ ausweist)
 
 ```bash
 .venv_aurik/bin/python -B scripts/flag_freigabe.py \
   --flag <flag-aus-dem-bericht> \
-  --verdikt output_audio/hoersitzung/sitzung_s42/ergebnis/hoer_verdikt_<block>.json \
-  --signoff <ausgefüllter-signoff.md> --commit
+  --verdikt output_audio/hoersitzung/sitzung_s42/ergebnis/hoerbeleg_<kanal>.json \
+  --signoff <ausgefüllter-signoff.md>
 ```
 
-`aurik.ab_stats/2` trägt die Richtung selbst. Ältere `ab_stats/1`-Belege sind nur mit
-`--kandidat-seite A|B` buchbar (richtungsblinde Belege sind abgewiesen).
+`flag_freigabe.py` rendert jedes Paar erneut gegen den Produktionsvertrag und vergleicht
+exakt; erst dann gilt der Hörbeleg. Der Commit des Flag-Flips verlangt zusätzlich
+`--commit --system-abnahme <Beleg>` (Gesamtketten-Abnahme, Abnahme-Tier 1,
+§G15 (copilot-instructions.md)). `aurik.ab_stats/1|2`-Belege sind nur noch Statistik.
 
 ## Zurückgestellte Blöcke
 

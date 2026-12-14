@@ -1,4 +1,13 @@
-# Changelog — Aurik 10.15.2
+# Changelog — Aurik 10.15.3
+
+## 10.15.3 (2026-12-14)
+
+> Unfreigegebener Integrationskandidat: Gesamtketten-, Budget- und menschliche Hörabnahme stehen aus. Keine Flag-Flips, keine Schwellen- oder Gewichtsänderungen, keine Signalpfad-Änderung.
+
+* **fix(evidence):** Die Hörsitzung führte nicht zur Buchung: `hoersitzung.py` lud nur ungebundene WAV-Pakete, `buchbar` verlangte weder Gegenprobe noch Renderbindung, und der Sign-off-Entwurf verwies auf `ab_stats/2`, das `flag_freigabe.py` seit 10.15.2 ablehnt. Gebundene Sets (`erstelle_hoerproben.py --gebunden`) werden jetzt geladen und ersetzen gleichnamige Alt-Pakete (Warnung); jedes Paar wird mit `check_hearing_render` geprüft, ein defekter Renderbeleg schließt nur dieses Paar aus. Buchbar ist nur `hoerbeleg_<kanal>.json` (`aurik.hoerbeleg/1`) mit Hauptblock, render-gebundener Gegenprobe auf fremdem Material, einheitlichem Renderziel und unabhängigen Renderquellen; fehlende Voraussetzungen stehen als `buchungs_luecken` im Verdikt (Spec 07 §8.8).
+* **fix(hoerproben):** `erstelle_hoerproben.py` erzeugt keine Gegenprobe aus Quelltiteln des Hauptblocks mehr (Prüfung vor dem Render und unter dem Manifest-Lock); `--gebunden` überspringt bereits belegte Titel.
+* **docs(evidence):** Runbook, Hörsitzungs- und Declip-Leitfaden, Wohlklang-Claims und SOTA-Handover beschreiben den gebundenen Weg. Auch der Objektivbeschluss-Weg braucht `--verdikt <hoerbeleg>`: Der Beschluss ersetzt den Hör-Sign-off, nicht den perzeptiven Never-worsen-Beleg. `ab_stats/1|2` gelten nur noch als Statistik.
+* **chore(drift):** Spec-Drift-Baseline für Spec 07, `FILE_REGISTRY.md` und `AGENTS.md` nachgezogen (AGENTS.md war seit `a8182d6b` — Modellzählung 62/38 — ohne Baseline-Update; RELEASE_MUST-Abdeckung 4/4).
 
 ## 10.15.2 (2026-12-14)
 

@@ -479,7 +479,8 @@ def test_hoerer_kennung_wird_validiert(proben: Path, tmp_path: Path, name: str) 
 # ── Auswertung: Richtung, Validität, Vollständigkeit, Schnittstelle zu flag_freigabe ──
 
 
-def test_aufmerksamer_hoerer_fuer_den_kandidaten_ist_buchbar(proben: Path, tmp_path: Path) -> None:
+def test_signifikanz_ohne_gegenprobe_und_renderbindung_ist_nicht_buchbar(proben: Path, tmp_path: Path) -> None:
+    """Befund 2026-12-14: Alt-WAVs ohne Renderziel und ohne Gegenprobe sind kein buchbarer Hörbeleg."""
     ziel = tmp_path / "s"
     _plan(proben, ziel)
     _hoere(ziel, "ich", "kandidat")
@@ -487,14 +488,176 @@ def test_aufmerksamer_hoerer_fuer_den_kandidaten_ist_buchbar(proben: Path, tmp_p
     assert erg["gueltige_hoerer"] == ["ich"] and not erg["simuliert"]
     v = erg["verdikte"]["witness_clicks"]
     assert (v["siege_kandidat"], v["siege_bestand"], v["gleichstaende"]) == (6, 0, 0)
-    assert v["p_wert_vorzeichen_test"] == pytest.approx(0.03125) and v["signifikant"] and v["buchbar"]
-    assert erg["verdikte"]["c4_vocos"]["buchbar"] is False  # signifikant, aber kein Flag zu buchen
-    beleg = json.loads((ziel / "ergebnis" / "hoer_verdikt_witness_clicks.json").read_text())
-    assert beleg["schema"] == "aurik.ab_stats/2" and beleg["flag"] == "use_witness_kopf_clicks"
-    assert verdikt_ok(beleg)[0]  # direkt von flag_freigabe konsumierbar
+    assert v["p_wert_vorzeichen_test"] == pytest.approx(0.03125) and v["signifikant"] and not v["buchbar"]
+    assert v["buchungs_luecken"] and v["buchungs_luecken"][0].startswith("Gegenprobe fehlt")
+    assert erg["verdikte"]["c4_vocos"]["buchungs_luecken"] == ["kein Produktionsflag am Hörblock"]
+    statistik = json.loads((ziel / "ergebnis" / "hoer_verdikt_witness_clicks.json").read_text())
+    assert statistik["schema"] == "aurik.ab_stats/2" and statistik["buchungs_luecken"] == v["buchungs_luecken"]
+    assert not list((ziel / "ergebnis").glob("signoff_entwurf_*.md"))
+    bericht = (ziel / "ergebnis" / "bericht.md").read_text(encoding="utf-8")
+    assert "aber nicht buchbar" in bericht and "**witness_clicks**: Gegenprobe fehlt" in bericht
+
+
+def _gebundenes_set(proben: Path, set_name: str, kanal: str, parameter: dict, seed0: int, n: int = 6) -> list[dict]:
+    """Render-gebundenes Set im Layout von ``erstelle_hoerproben.py --gebunden`` (echte Hashes)."""
+    from scripts.beleg_identity import pcm_sha256, stable_file_sha256
+
+    target = {"schema": "aurik.hearing_render_target/1", "channel": kanal, "parameters": parameter}
+    eintraege = []
+    for i in range(n):
+        ordner = proben / "gebunden" / set_name / f"paar_{i:03d}"
+        quelle = _wav(proben / "quellen" / set_name / f"{set_name}-{i}.wav", _ton(seed0 + i, klick=True))
+        bestand = _wav(ordner / "bestand.wav", _ton(seed0 + i, klick=True))
+        kandidat = _wav(ordner / "kandidat.wav", _ton(seed0 + i))
+        quelle_pcm, _ = sf.read(quelle, dtype="float64")
+        receipt = {
+            "schema": "aurik.hearing_render/1",
+            "execution": "fresh_spawned_interpreter",
+            "target": target,
+            "source": {
+                "path": str(quelle),
+                "sha256": stable_file_sha256(quelle),
+                "pcm_sha256": pcm_sha256(quelle_pcm, SR),
+            },
+        }
+        for rolle, pfad in (("bestand", bestand), ("kandidat", kandidat)):
+            daten, sr = sf.read(pfad, dtype="float64")
+            receipt[f"sha256_{rolle}"] = stable_file_sha256(pfad)
+            receipt[f"pcm_sha256_{rolle}"] = pcm_sha256(daten, sr)
+        (ordner / "render.json").write_text(json.dumps(receipt), encoding="utf-8")
+        eintraege.append(
+            {"stamm": quelle.stem, "a": str(bestand), "b": str(kandidat), "render_beleg": str(ordner / "render.json")}
+        )
+    manifest_pfad = proben / "manifest.json"
+    manifest = json.loads(manifest_pfad.read_text(encoding="utf-8"))
+    manifest["sets"][set_name] = {"entscheidung": f"{kanal}: gebundener Komponentenvergleich", "proben": eintraege}
+    manifest_pfad.write_text(json.dumps(manifest), encoding="utf-8")
+    return eintraege
+
+
+_CLICKS_ZIEL = {"class": "clicks", "stage": "phase_07", "flag": "use_witness_kopf_clicks"}
+
+
+@pytest.fixture
+def gebunden(proben: Path) -> Path:
+    _gebundenes_set(proben, "clicks", "clicks", _CLICKS_ZIEL, 100)
+    _gebundenes_set(proben, "clicks_gegenprobe", "clicks", _CLICKS_ZIEL, 200)
+    return proben
+
+
+def test_gebundene_sets_ersetzen_alt_pakete_mit_dem_flag_des_renderziels(
+    gebunden: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("WARNING", logger=hs.logger.name):
+        bloecke = {b.id: b for b in hs.lade_bloecke(gebunden)}
+    haupt, gegen = bloecke["witness_clicks"], bloecke["witness_clicks_gegenprobe"]
+    assert all(p.render_beleg is not None for p in (*haupt.paare, *gegen.paare))
+    assert haupt.flag == "use_witness_kopf_clicks" and gegen.flag is None
+    assert "--gebunden clicks --gegenprobe" in gegen.nachbau
+    assert bloecke["witness_jitter_artifacts"].paare[0].render_beleg is None  # nicht überdeckt: bleibt
+    assert "Alt-Paket witness_clicks verworfen" in caplog.text
+
+
+def test_gebundener_kandidat_mit_gegenprobe_ist_buchbar(gebunden: Path, tmp_path: Path) -> None:
+    from scripts.perzeptive_schranke import pruefe_hoerbeleg
+
+    ziel = tmp_path / "s"
+    _plan(gebunden, ziel)
+    _hoere(ziel, "ich", "kandidat")
+    erg = hs.auswerten(ziel)
+    v, gp = erg["verdikte"]["witness_clicks"], erg["verdikte"]["witness_clicks_gegenprobe"]
+    assert v["buchbar"] and v["buchungs_luecken"] == []
+    assert gp["signifikant"] and not gp["buchbar"]
     entwurf = (ziel / "ergebnis" / "signoff_entwurf_witness_clicks.md").read_text(encoding="utf-8")
-    assert "Maintainer Sign-off: AUSSTEHEND" in entwurf and "use_witness_kopf_clicks" in entwurf
-    assert not (ziel / "ergebnis" / "signoff_entwurf_c4_vocos.md").exists()
+    assert "hoerbeleg_clicks.json" in entwurf and "--flag use_witness_kopf_clicks" in entwurf
+    assert "--system-abnahme" in entwurf and "keine Gesamtketten- und keine Panelfreigabe" in entwurf
+    assert not (ziel / "ergebnis" / "signoff_entwurf_witness_clicks_gegenprobe.md").exists()
+    ok, status = pruefe_hoerbeleg(ziel / "ergebnis" / "hoerbeleg_clicks.json", "clicks")
+    assert ok, status
+    bericht = (ziel / "ergebnis" / "bericht.md").read_text(encoding="utf-8")
+    assert "- **witness_clicks**:" not in bericht and "- **witness_clicks_gegenprobe**:" not in bericht
+
+
+def test_renderbindung_mit_fremdem_flag_ist_nicht_buchbar(proben: Path, tmp_path: Path) -> None:
+    fremd = {**_CLICKS_ZIEL, "flag": "use_witness_kopf_crackle"}
+    _gebundenes_set(proben, "clicks", "clicks", fremd, 100)
+    _gebundenes_set(proben, "clicks_gegenprobe", "clicks", fremd, 200)
+    bloecke = [b for b in hs.lade_bloecke(proben) if b.id.startswith("witness_clicks")]
+    bloecke[0] = hs.Block(bloecke[0].id, bloecke[0].name, "use_witness_kopf_clicks", bloecke[0].paare)
+    ziel = tmp_path / "s"
+    _plan(proben, ziel, bloecke=bloecke)
+    _hoere(ziel, "ich", "kandidat")
+    v = hs.auswerten(ziel)["verdikte"]["witness_clicks"]
+    assert v["signifikant"] and not v["buchbar"]
+    assert v["buchungs_luecken"] == ["Renderziel trägt nicht das Flag use_witness_kopf_clicks"]
+
+
+@pytest.mark.parametrize("fall", ["gemischt", "ziel", "kanal"])
+def test_uneinheitliches_gebundenes_set_wird_abgelehnt(proben: Path, fall: str) -> None:
+    eintraege = _gebundenes_set(proben, "clicks", "clicks", _CLICKS_ZIEL, 100)
+    manifest_pfad = proben / "manifest.json"
+    manifest = json.loads(manifest_pfad.read_text(encoding="utf-8"))
+    if fall == "gemischt":
+        del manifest["sets"]["clicks"]["proben"][0]["render_beleg"]
+    elif fall == "ziel":
+        receipt_pfad = Path(eintraege[0]["render_beleg"])
+        receipt = json.loads(receipt_pfad.read_text(encoding="utf-8"))
+        receipt["target"]["parameters"] = {**_CLICKS_ZIEL, "stage": "phase_08"}
+        receipt_pfad.write_text(json.dumps(receipt), encoding="utf-8")
+    else:
+        manifest["sets"]["crackle"] = manifest["sets"].pop("clicks")
+    manifest_pfad.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match={"gemischt": "mischt", "ziel": "weichen", "kanal": "Renderkanal"}[fall]):
+        hs.lade_bloecke(proben)
+
+
+def test_defekter_renderbeleg_schliesst_nur_das_paar_aus(gebunden: Path, tmp_path: Path) -> None:
+    receipt_pfad = gebunden / "gebunden" / "clicks" / "paar_000" / "render.json"
+    receipt = json.loads(receipt_pfad.read_text(encoding="utf-8"))
+    receipt["pcm_sha256_kandidat"] = "0" * 64
+    receipt_pfad.write_text(json.dumps(receipt), encoding="utf-8")
+    r = _plan(gebunden, tmp_path / "s")
+    grund = next(a["grund"] for a in r["ausgeschlossen"] if a["block"] == "witness_clicks")
+    assert grund.startswith("Renderbindung ungültig: Render-Audio verändert")
+    assert "witness_clicks_gegenprobe" in r["bloecke"]
+
+
+@pytest.mark.parametrize(
+    ("haupt", "gegen", "grund"),
+    [
+        ("ab", "cd", None),
+        ("aa", "cd", "keine unabhängigen Hörpaare"),
+        ("ab", "bc", "dieselbe Renderquelle"),
+    ],
+)
+def test_renderbindung_verlangt_unabhaengige_quellen(haupt: str, gegen: str, grund: str | None) -> None:
+    from scripts.perzeptive_schranke import renderbindung_luecke
+
+    ziel = {"channel": "clicks", "parameters": {"flag": "use_witness_kopf_clicks"}}
+
+    def arm(quellen: str) -> list[dict]:
+        return [{"render_evidence": {"target": ziel, "source": {"pcm_sha256": q * 64}}} for q in quellen]
+
+    luecke = renderbindung_luecke(arm(haupt), arm(gegen), "clicks", flag="use_witness_kopf_clicks")
+    if grund is None:
+        assert luecke is None
+    else:
+        assert luecke is not None and grund in luecke
+
+
+def test_gegenprobe_mit_material_des_hauptblocks_wird_nicht_erzeugt(tmp_path: Path, monkeypatch) -> None:
+    from scripts import erstelle_hoerproben as generator
+
+    ausgang = tmp_path / "out"
+    ausgang.mkdir()
+    manifest = {"sets": {"clicks": {"proben": [{"stamm": "lied-1"}]}}}
+    (ausgang / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(generator, "hearing_render_spec", lambda *a, **kw: None)
+    monkeypatch.setattr("scripts.beleg_identity.hearing_render_identity", lambda _spec: {})
+    with pytest.raises(ValueError, match="verschiedenes Material.*lied-1"):
+        generator.erzeuge_gebundene_proben(
+            "clicks", [tmp_path / "lied-1.wav", tmp_path / "lied-2.wav"], ausgang, counterprobe=True
+        )
 
 
 def test_votum_fuer_den_bestand_ist_nie_buchbar(proben: Path, tmp_path: Path) -> None:

@@ -621,11 +621,24 @@ effizient nutzen und darf **nie** Evidenz erzeugen, die keine ist.
 - **Verblindung:** Der Hörer sieht nie Bestand/Kandidat, Blocknamen oder Dateinamen.
   Schlüssel liegt versiegelt (`versiegelt/`), der öffentliche Plan (`plan.json`) enthält
   nur Nummer, neutrale ID, Dauer und Runde.
-- **Richtung explizit:** Beleg-Schema `aurik.ab_stats/2` trägt `siege_kandidat` und
-  `siege_bestand`; `scripts/flag_freigabe.py` bucht nur bei `siege_kandidat >
-  siege_bestand`. `aurik.ab_stats/1` ist nur mit `kandidat_seite` buchbar. Ein
-  signifikantes Votum für den Bestand schaltet nie ein Flag frei (Befund 2026-11-22:
-  `/1` wurde zuvor richtungsblind akzeptiert).
+- **Richtung explizit:** Die Statistik `aurik.ab_stats/2` trägt `siege_kandidat` und
+  `siege_bestand`. Ein signifikantes Votum für den Bestand schaltet nie ein Flag frei
+  (Befund 2026-11-22: `/1` wurde zuvor richtungsblind akzeptiert).
+- **Buchbar ist nur der render-gebundene Hörbeleg (seit 10.15.3):** `ab_stats/1|2` sind
+  beschreibende Statistik. `scripts/flag_freigabe.py` bucht ausschließlich
+  `hoerbeleg_<kanal>.json` (`aurik.hoerbeleg/1`) und prüft ihn über
+  `perzeptive_schranke.pruefe_hoerbeleg(..., render_spec=…)`. Voraussetzungen:
+  (a) jedes Paar trägt einen gültigen `aurik.hearing_render/1`-Beleg (Datei- und
+  PCM-Hash, Quell-Hash, Renderziel inkl. Flag) — ein defekter Beleg schließt nur dieses
+  Paar aus; (b) ein Hauptblock eines Produktionsflags plus eine render-gebundene
+  Gegenprobe desselben Kanals auf **fremdem** Material (kein gemeinsamer Quelltitel;
+  der Generator `erstelle_hoerproben.py --gebunden … --gegenprobe` bricht sonst ab);
+  (c) beide Blöcke einheitlich an dasselbe Renderziel gebunden, jede Renderquelle
+  höchstens einmal (unabhängige Paare). Gebundene Sets
+  ersetzen gleichnamige ungebundene Alt-Pakete (Warnung im Log). Fehlt eine
+  Voraussetzung, nennt das Verdikt die `buchungs_luecken`; der Sign-off-Entwurf
+  entfällt (Befund 2026-12-14: ungebundene WAVs belegten kein Modell, und ein
+  signifikanter Block galt ohne Gegenprobe als buchbar).
 - **Machbarkeit vor dem Hören:** Der exakte Vorzeichentest erreicht bei n Paaren höchstens
   p = 2/2ⁿ; Signifikanz (α = 0,05) braucht n ≥ 6. Blöcke mit weniger Paaren werden
   zurückgestellt und mit Nachbau-Hinweis ausgewiesen, statt Menschenzeit ohne mögliches
@@ -650,8 +663,9 @@ effizient nutzen und darf **nie** Evidenz erzeugen, die keine ist.
 - **Grenze:** Ein Hörer ist ein Zeuge, kein MUSHRA-Panel (n ≥ 30, §8.1.5 bleibt offen).
 
 **Enforcement (maschinell):** `tests/unit/test_hoersitzung.py` (Verblindung, Balance,
-Machbarkeit, Kontrollen, Richtung, Gültigkeit, Simulationssperre) und
-`tests/unit/test_flag_freigabe.py` (Richtungsregel). Bedienung: `docs/guides/HOERSITZUNG.md`.
+Machbarkeit, Kontrollen, Richtung, Gültigkeit, Simulationssperre, Renderbindung,
+Gegenprobe auf fremdem Material) und `tests/unit/test_flag_freigabe.py`
+(Richtungsregel, nur `aurik.hoerbeleg/1` buchbar). Bedienung: `docs/guides/HOERSITZUNG.md`.
 
 ---
 

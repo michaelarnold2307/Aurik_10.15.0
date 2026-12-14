@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -93,6 +93,62 @@ def mos_volltitel_median(welle: np.ndarray, sr: int = 48000) -> float | None:
         except Exception as exc:
             logger.warning("§V6 (copilot-instructions.md): Teacher-Fenster übersprungen (%s)", exc)
     return float(np.median(werte)) if werte else None
+
+
+def materialunabhaengigkeit_luecke(haupt_paare: Iterable[dict], gegen_paare: Iterable[dict]) -> str | None:
+    """Grund, warum Haupt- und Gegenprobe nicht materialunabhängig sind, sonst ``None`` (D-K3-161)."""
+    haupt, gegen = list(haupt_paare), list(gegen_paare)
+    titel = {p.get("titel") for p in haupt}
+    gp_titel = {p.get("titel") for p in gegen}
+    if not titel or not gp_titel or not all(isinstance(t, str) and t.strip() for t in titel | gp_titel):
+        return "Materialnachweis fehlt: Titelkennungen sind leer"
+    if titel & gp_titel:
+        return "Gegenprobe nicht materialunabhängig: gleiche Titel"
+    pcm = {p.get(k) for p in haupt for k in ("pcm_sha256_bestand", "pcm_sha256_kandidat")}
+    gp_pcm = {p.get(k) for p in gegen for k in ("pcm_sha256_bestand", "pcm_sha256_kandidat")}
+    if None in pcm | gp_pcm:
+        return "Materialnachweis fehlt: PCM-Kennung eines Paares fehlt"
+    if pcm & gp_pcm:
+        return "Gegenprobe nicht materialunabhängig: identisches Audio"
+    return None
+
+
+def renderbindung_luecke(
+    haupt_paare: Iterable[dict], gegen_paare: Iterable[dict], kanal: str, *, flag: str | None = None
+) -> str | None:
+    """Grund, warum die Paare nicht vollständig render-gebunden sind, sonst ``None``.
+
+    Prüft nur die Belegstruktur (jedes Paar trägt ein Renderziel desselben Kanals, beide Arme
+    dasselbe Ziel, unabhängige Renderquellen). Den exakten Neurender prüft ``pruefe_hoerbeleg``
+    mit ``render_spec``; diese Funktion ersetzt ihn nicht.
+    """
+    ziele: list[dict] = []
+    source_sets: list[set[str]] = []
+    for arm in (haupt_paare, gegen_paare):
+        source_ids: set[str] = set()
+        for pair in arm:
+            evidence = pair.get("render_evidence")
+            if not isinstance(evidence, dict):
+                return "Modell-/Renderbindung fehlt; Alt-WAVs sind keine Modellfreigabe"
+            target = evidence.get("target")
+            if not isinstance(target, dict) or target.get("channel") != kanal:
+                return "Renderziel gehört nicht zum angefragten Kanal"
+            if flag is not None and (target.get("parameters") or {}).get("flag") != flag:
+                return f"Renderziel trägt nicht das Flag {flag}"
+            if ziele and target != ziele[0]:
+                return "Haupt- und Gegenprobe stammen aus verschiedenen Renderzielen"
+            ziele.append(target)
+            source = evidence.get("source")
+            source_id = source.get("pcm_sha256") if isinstance(source, dict) else None
+            if not isinstance(source_id, str):
+                return "Renderquelle ohne PCM-Kennung"
+            if source_id in source_ids:
+                return "Mehrere Render derselben Quelle sind keine unabhängigen Hörpaare"
+            source_ids.add(source_id)
+        source_sets.append(source_ids)
+    if source_sets[0] & source_sets[1]:
+        return "Gegenprobe nicht materialunabhängig: dieselbe Renderquelle"
+    return None
 
 
 def pruefe_hoerbeleg(
@@ -166,44 +222,27 @@ def pruefe_hoerbeleg(
                 return False, f"Beleg widerspricht neu berechneter Rohdaten-Auswertung: {key}"
         if erwartet["kanal"] != kanal:
             return False, "Sitzungsblock gehört nicht zum angefragten Kanal"
-        haupt_paare = daten["paar_belege"].values()
-        gegen_paare = gegenprobe["paar_belege"].values()
-        titel = {p["titel"] for p in haupt_paare}
-        gp_titel = {p["titel"] for p in gegen_paare}
-        if not titel or not gp_titel or not all(isinstance(t, str) and t.strip() for t in titel | gp_titel):
-            return False, "Materialnachweis fehlt: Titelkennungen sind leer"
-        if titel & gp_titel:
-            return False, "Gegenprobe nicht materialunabhängig: gleiche Titel"
-        pcm = {p[k] for p in haupt_paare for k in ("pcm_sha256_bestand", "pcm_sha256_kandidat")}
-        gp_pcm = {p[k] for p in gegen_paare for k in ("pcm_sha256_bestand", "pcm_sha256_kandidat")}
-        if pcm & gp_pcm:
-            return False, "Gegenprobe nicht materialunabhängig: identisches Audio"
+        haupt_paare = list(daten["paar_belege"].values())
+        gegen_paare = list(gegenprobe["paar_belege"].values())
+        luecke = materialunabhaengigkeit_luecke(haupt_paare, gegen_paare)
+        if luecke:
+            return False, luecke
         if render_spec is not None:
             from scripts.beleg_identity import check_hearing_render
             from scripts.hoersitzung import ROOT, _pfad
 
             if render_spec.channel != kanal:
                 return False, "Renderziel gehört nicht zum angefragten Kanal"
-            source_sets: list[set[str]] = []
-            for arm in (haupt_paare, gegen_paare):
-                source_ids: set[str] = set()
-                for pair in arm:
-                    evidence = pair.get("render_evidence")
-                    if not isinstance(evidence, dict):
-                        return False, "Modell-/Renderbindung fehlt; Alt-WAVs sind keine Modellfreigabe"
-                    check_hearing_render(
-                        evidence,
-                        _pfad(pair["bestand_path"], ROOT),
-                        _pfad(pair["kandidat_path"], ROOT),
-                        render_spec,
-                    )
-                    source_id = evidence["source"]["pcm_sha256"]
-                    if source_id in source_ids:
-                        return False, "Mehrere Render derselben Quelle sind keine unabhängigen Hörpaare"
-                    source_ids.add(source_id)
-                source_sets.append(source_ids)
-            if source_sets[0] & source_sets[1]:
-                return False, "Gegenprobe nicht materialunabhängig: dieselbe Renderquelle"
+            luecke = renderbindung_luecke(haupt_paare, gegen_paare, kanal)
+            if luecke:
+                return False, luecke
+            for pair in (*haupt_paare, *gegen_paare):
+                check_hearing_render(
+                    pair["render_evidence"],
+                    _pfad(pair["bestand_path"], ROOT),
+                    _pfad(pair["kandidat_path"], ROOT),
+                    render_spec,
+                )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         logger.warning("Hörbeleg-Rohdaten nicht nachprüfbar: %s", exc)
         return False, f"Hörbeleg-Rohdaten nicht nachprüfbar: {exc}"

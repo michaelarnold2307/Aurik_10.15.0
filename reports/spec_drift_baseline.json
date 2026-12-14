@@ -7,7 +7,7 @@
   ".github/specs/04_dsp_standards.md": "e8df9bdd7ec7f3005b5fa113fcdb62a42a0c340d30616bdcbf095bfb42f15435",
   ".github/specs/05_material_system.md": "d814317279ca4663c24882aa6434f7985b136417b3541b502e3a817338b5dd55",
   ".github/specs/06_phases_system.md": "39a83d806f8fe69187e4d0d3a30690f29008255156cf28b187fd40d475102bd0",
-  ".github/specs/07_quality_and_tests.md": "8d02e5c95ae3c823893e232ce241cac70bb04b11597c1e148c32aa416c8e7d20",
+  ".github/specs/07_quality_and_tests.md": "3ba7c08e744e5062a507651e9434cd57d77188a4f26e5d11eb04eac89dfa71cf",
   ".github/specs/08_architecture_and_distribution.md": "016bb109c9d9560c996dd01d5e810ef643a9589ddd569458ec07616bbc7771d4",
   "tests/normative/test_amrb_ci_gate.py": "4cd7885e519c0c00ae3bdf228d33b2d3b9371d086067f836d0b0ebf42b6deb52",
   "tests/normative/test_competitive_ci_gate.py": "958e0ded5d0f87b27de67c477e7541c63edd4a61fd0306ae39aeb17b356677ea",
@@ -18,10 +18,10 @@
   "scripts/compliance_check.py": "efe57ada79418b2c60154383b5bd1c57a37e65a9600b516bbd36690e6ed77866",
   "scripts/check_musical_goals.py": "2a2665955188401c25d457cd5e1a40255c28d92b8a2f510ebf1a3e1689b3241b",
   ".github/ID_REGISTRY.md": "1570d62da1d7935333195514be275571ec8ce50f253d16bb6964b5bbbefb5e33",
-  ".github/FILE_REGISTRY.md": "a59a83023da85452909b3b6079536a290f7fc1da96416d3c6c865c210ebaf14e",
+  ".github/FILE_REGISTRY.md": "39d5df3558a2317935146cd71d68d60dc94a4f2cf358ba8512256053f9f6cb82",
   ".github/GEBOTE_INTEGRATION_MATRIX.md": "bfa4f6a0bf5364b4f4a40128a32d310f60bad83ab1217a89f8b4a70de8f91f11",
   ".github/specs/00_SPEC_INDEX.md": "c8c404f34ca556673b9718dfb567eb9c7d580763ee580b591957085e0fb5c534",
   "scripts/gen_integration_matrix.py": "629740944935b08e3079d70dde8c86ee193ca33ea8161ea5eef6809241bb5dd3",
   "docs/ID_COLLISION_MAP.md": "44b8be2c56e87cb768bc4d67b1fd76c39358f2d59752982f05839dd58390a136",
-  "AGENTS.md": "5586fd24e345b1e690f81261e73a62b68879ffc1882fc2481cbef1bc60bbb514"
+  "AGENTS.md": "a4fc5fd485e8af2bc787d56f7f597249d32b508d2f966b9e4f9fee3ce86a0610"
 }

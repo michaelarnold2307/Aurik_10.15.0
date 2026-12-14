@@ -3,8 +3,9 @@
 
 Spielt die von `erstelle_hoerproben.py` erzeugten 10-s-Proben VERBLINDET ab
 (ffplay/aplay/paplay, links → rechts), sammelt die Urteile und schreibt einen
-`aurik.ab_stats/1`-Beleg, den `scripts/flag_freigabe.py` direkt als
-Hör-Sign-off konsumiert (signifikant + siege_a ≠ siege_b).
+`aurik.ab_stats/1`-Beleg als **beschreibende Statistik**. Flag-buchbar ist seit
+10.15.3 allein ein render-gebundener `aurik.hoerbeleg/1` mit Gegenprobe aus
+`scripts/hoersitzung.py` (Befund 2026-12-14: ungebundene WAVs belegen kein Modell).
 
 Subkommandos:
   --status                     zeigt offene B3/C4-Entscheidungen + vorhandene Proben
@@ -44,7 +45,7 @@ OFFENE_ENTSCHEIDUNGEN = [
         "name": "C4 Studio-Finisher (Teil): vocos-Base vs. Musik-Finetune",
         "bezug": "D-K2-3",
         "verfuegbar": "jetzt (CPU-ONNX-Proben)",
-        "folge": "flag_freigabe.py --verdikt docs/reports/current/hoer_verdikt_c4_vocos.json --signoff …",
+        "folge": "kein Produktionsflag: Hörurteil nur als Statistik (gebundener Block über hoersitzung.py)",
     },
     {
         "id": "m5_rekonstruktion",
@@ -312,7 +313,8 @@ def hoeren(set_name: str, seed: int, wiederholen: bool = False) -> int:
             print("  → Kandidat A (Referenz/Bestand) signifikant bevorzugt — KEIN Flag-Flip nötig.")
             print(f"    Der Bestandspfad ist der bestätigte SOTA-Zustand (Beleg: {verdikt_pfad.name}).")
         else:
-            print(f"  → Kandidat B (Challenger) signifikant bevorzugt — flag_freigabe: --verdikt {verdikt_pfad}")
+            print(f"  → Kandidat B (Challenger) signifikant bevorzugt — Statistik: {verdikt_pfad}")
+            print("    Buchbar erst mit render-gebundenem Block + Gegenprobe über scripts/hoersitzung.py.")
     else:
         print("  → noch nicht signifikant — nächster Lauf spielt nur die noch unbeurteilten Proben.")
     return 0

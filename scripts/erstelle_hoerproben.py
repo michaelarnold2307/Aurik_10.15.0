@@ -213,6 +213,12 @@ def _render_witness(
     return before, after
 
 
+def _belegte_titel(manifest: dict[str, Any], channel: str, counterprobe: bool) -> set[str]:
+    """Titel des Gegenstück-Blocks — die Gegenprobe braucht fremdes Material (D-K3-161)."""
+    gegenstueck = channel if counterprobe else channel + "_gegenprobe"
+    return {str(p.get("stamm")) for p in (manifest["sets"].get(gegenstueck) or {}).get("proben", [])}
+
+
 def erzeuge_gebundene_proben(
     channel: str,
     sources: list[Path],
@@ -237,6 +243,9 @@ def erzeuge_gebundene_proben(
     block = channel + ("_gegenprobe" if counterprobe else "")
     if block in manifest["sets"]:
         raise FileExistsError(f"Hörblock {block} existiert bereits; neues Ausgabe-Verzeichnis verwenden")
+    doppelt = sorted(_belegte_titel(manifest, channel, counterprobe) & {s.stem for s in sources})
+    if doppelt:
+        raise ValueError(f"Haupt- und Gegenprobe brauchen verschiedenes Material; bereits belegt: {doppelt}")
     pairs = []
     for number, source in enumerate(sources, start=1):
         pair = write_hearing_render(spec, source, output / block / f"paar_{number:03d}")
@@ -252,6 +261,8 @@ def erzeuge_gebundene_proben(
         manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"sets": {}}
         if block in manifest["sets"]:
             raise FileExistsError(f"Hörblock {block} wurde zwischenzeitlich veröffentlicht")
+        if _belegte_titel(manifest, channel, counterprobe) & {p["stamm"] for p in pairs}:
+            raise ValueError("Gegenstück-Block wurde zwischenzeitlich mit demselben Material veröffentlicht")
         manifest["sets"][block] = entry
         with tempfile.TemporaryDirectory(prefix=".hearing-manifest-", dir=output) as temporary:
             pending = Path(temporary) / "manifest.json"
@@ -438,8 +449,14 @@ def main(argv: list[str] | None = None) -> int:
 
         count = args.anzahl if args.anzahl is not None else n_fuer_signifikanz()
         sources = args.dateien or _audio_dateien(Path(args.verzeichnis))
+        manifest_path = ausgang / "manifest.json"
+        if manifest_path.is_file():
+            belegt = _belegte_titel(
+                json.loads(manifest_path.read_text(encoding="utf-8")), args.gebunden, args.gegenprobe
+            )
+            sources = [s for s in sources if s.stem not in belegt]
         if count < n_fuer_signifikanz() or len(sources) < count:
-            ap.error("Gebundener Hörblock benötigt mindestens sechs verschiedene Quelldateien")
+            ap.error("Gebundener Hörblock benötigt mindestens sechs verschiedene, noch nicht belegte Quelldateien")
         rng = np.random.default_rng(args.seed)
         selected = [sources[i] for i in rng.permutation(len(sources))[:count]]
         bound_manifest = erzeuge_gebundene_proben(
