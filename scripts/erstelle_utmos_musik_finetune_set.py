@@ -133,7 +133,11 @@ def main(argv: list[str] | None = None) -> int:
             continue
         df = df.sort_values("utt_id").head(args.max_je_quelle)
         csv_pfad = AUSGANG / f"mos_list_{name}.csv"
-        df.to_csv(csv_pfad, index=False)
+        # UTMOSv2-Upstream-Konvention (models/utmosv2/utmosv2/utils/_task_dependents/
+        # initializers.py liest header=None): mos-Listen sind KOPFLOS. Eine Kopfzeile
+        # wird sonst zur ersten Datenzeile und macht die mos-Spalte zum String
+        # (pandas agg mean auf object ⇒ Kette-5-Crash, Befund 2026-12-14).
+        df.to_csv(csv_pfad, index=False, header=False)
         data_entries.append(
             {
                 "name": f"aurik_{name}",
