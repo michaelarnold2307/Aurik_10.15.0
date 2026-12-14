@@ -18,7 +18,11 @@
 #   * Beide Erstlaeufe sind DATEI-GESCHUETZT (A-SPADE-Muster): ohne Guard
 #     begann jeder Kettenstart bei Epoche 0 und ueberschrieb den Anker
 cd "$(dirname "$0")/.." || exit 1
-while pgrep -f "gpu_kette1_welle_c\.sh" >/dev/null; do echo "warte auf Kette 1..."; sleep 600; done
+while pgrep -f "gpu_kette1_welle_c\.sh( |$)" >/dev/null; do echo "warte auf Kette 1..."; sleep 600; done
+# ( |$)-Verankerung: der Wellen-Elternprozess, der diese Kette mitstartet, trägt
+# "gpu_kette1_welle_c.sh" zwar in seiner Kommandozeile, aber gefolgt von ";" —
+# sonst matcht pgrep den Elternprozess und die Schleife wartet ewig (Befund
+# 2026-12-14: 3,7 h Stillstand zwischen Kette 1 und Kette 2).
 PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
 export PYTHONPATH=.
 R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
