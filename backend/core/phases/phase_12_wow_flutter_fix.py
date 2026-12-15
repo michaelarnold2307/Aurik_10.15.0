@@ -3862,7 +3862,7 @@ class WowFlutterFix(PhaseInterface):
 
         from scipy.ndimage import label as nd_label
 
-        labeled, n_dips_raw = nd_label(dip_mask_rms)  # type: ignore[misc]  # type: ignore[misc]
+        labeled, n_dips_raw = nd_label(dip_mask_rms)  # type: ignore[misc]
 
         if n_dips_raw == 0:
             return audio, 0

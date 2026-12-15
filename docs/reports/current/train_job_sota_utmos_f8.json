@@ -1,0 +1,42 @@
+{
+  "schema": "aurik.train_job/1",
+  "run_id": "sota_utmos_f8-20261214T210527Z-f0fb39",
+  "name": "sota_utmos_f8",
+  "phase": "sota_utmos_f8",
+  "seed": null,
+  "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42",
+  "resume_befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42",
+  "timeout_s": 18000.0,
+  "retries": 2,
+  "versuche": [
+    {
+      "exit_code": 1,
+      "sekunden": 57.4,
+      "timed_out": false,
+      "output_tail": "d in v5 Transformers. Using `model.gradient_checkpointing_enable()` instead, or if you are using the `Trainer` API, pass `gradient_checkpointing=True` in your `TrainingArguments`.\n  warnings.warn(\nSome weights of Wav2Vec2Model were not initialized from the model checkpoint at facebook/wav2vec2-base and are newly initialized: ['wav2vec2.encoder.pos_conv_embed.conv.parametrizations.weight.original0', 'wav2vec2.encoder.pos_conv_embed.conv.parametrizations.weight.original1']\nYou should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.\n                                           file_path  ... sys_mos\n0  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.2\n1  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     4.0\n2  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.8\n3  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.4\n4  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     2.4\n\n[5 rows x 6 columns]\nDevice: cuda\nUsing split: sgkf_kind\nUsing dataset: ssl_multispec_ext\nUsing dataset: ssl_multispec_ext\nUsing model: ssl_multispec_ext_v2\nTraceback (most recent call last):\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/train.py\", line 147, in <module>\n    main(cfg)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/train.py\", line 60, in main\n    model = get_model(cfg, device)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/utmosv2/utils/_task_dependents/initializers.py\", line 106, in get_model\n    model.load_state_dict(torch.load(weight_path))\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 2639, in load_state_dict\n    raise RuntimeError(\nRuntimeError: Error(s) in loading state_dict for SSLMultiSpecExtModelV2:\n\tsize mismatch for fc.weight: copying a param with shape torch.Size([1, 6686]) from checkpoint, the shape in current model is torch.Size([1, 6668]).\n",
+      "versuch": 1,
+      "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42"
+    },
+    {
+      "exit_code": 1,
+      "sekunden": 11.2,
+      "timed_out": false,
+      "output_tail": "d in v5 Transformers. Using `model.gradient_checkpointing_enable()` instead, or if you are using the `Trainer` API, pass `gradient_checkpointing=True` in your `TrainingArguments`.\n  warnings.warn(\nSome weights of Wav2Vec2Model were not initialized from the model checkpoint at facebook/wav2vec2-base and are newly initialized: ['wav2vec2.encoder.pos_conv_embed.conv.parametrizations.weight.original0', 'wav2vec2.encoder.pos_conv_embed.conv.parametrizations.weight.original1']\nYou should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.\n                                           file_path  ... sys_mos\n0  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.2\n1  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     4.0\n2  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.8\n3  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.4\n4  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     2.4\n\n[5 rows x 6 columns]\nDevice: cuda\nUsing split: sgkf_kind\nUsing dataset: ssl_multispec_ext\nUsing dataset: ssl_multispec_ext\nUsing model: ssl_multispec_ext_v2\nTraceback (most recent call last):\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/train.py\", line 147, in <module>\n    main(cfg)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/train.py\", line 60, in main\n    model = get_model(cfg, device)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/utmosv2/utils/_task_dependents/initializers.py\", line 106, in get_model\n    model.load_state_dict(torch.load(weight_path))\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 2639, in load_state_dict\n    raise RuntimeError(\nRuntimeError: Error(s) in loading state_dict for SSLMultiSpecExtModelV2:\n\tsize mismatch for fc.weight: copying a param with shape torch.Size([1, 6686]) from checkpoint, the shape in current model is torch.Size([1, 6668]).\n",
+      "versuch": 2,
+      "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42"
+    },
+    {
+      "exit_code": 1,
+      "sekunden": 11.5,
+      "timed_out": false,
+      "output_tail": "d in v5 Transformers. Using `model.gradient_checkpointing_enable()` instead, or if you are using the `Trainer` API, pass `gradient_checkpointing=True` in your `TrainingArguments`.\n  warnings.warn(\nSome weights of Wav2Vec2Model were not initialized from the model checkpoint at facebook/wav2vec2-base and are newly initialized: ['wav2vec2.encoder.pos_conv_embed.conv.parametrizations.weight.original0', 'wav2vec2.encoder.pos_conv_embed.conv.parametrizations.weight.original1']\nYou should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.\n                                           file_path  ... sys_mos\n0  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.2\n1  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     4.0\n2  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.8\n3  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     3.4\n4  /media/michael/Software 4TB/Aurik_Standalone/d...  ...     2.4\n\n[5 rows x 6 columns]\nDevice: cuda\nUsing split: sgkf_kind\nUsing dataset: ssl_multispec_ext\nUsing dataset: ssl_multispec_ext\nUsing model: ssl_multispec_ext_v2\nTraceback (most recent call last):\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/train.py\", line 147, in <module>\n    main(cfg)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/train.py\", line 60, in main\n    model = get_model(cfg, device)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/utmosv2/utils/_task_dependents/initializers.py\", line 106, in get_model\n    model.load_state_dict(torch.load(weight_path))\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 2639, in load_state_dict\n    raise RuntimeError(\nRuntimeError: Error(s) in loading state_dict for SSLMultiSpecExtModelV2:\n\tsize mismatch for fc.weight: copying a param with shape torch.Size([1, 6686]) from checkpoint, the shape in current model is torch.Size([1, 6668]).\n",
+      "versuch": 3,
+      "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42"
+    }
+  ],
+  "quelle": "scripts/train_job_runner.py",
+  "checkpoint_hashes": {
+    "utmosv2_ssl_encoder.onnx": "cfabccf4a06da9723bc1bef9c2b88bc575bca080628187953c4b78dca6dddd1e"
+  },
+  "ergebnis": "fehlgeschlagen"
+}

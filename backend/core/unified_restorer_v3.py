@@ -8293,6 +8293,7 @@ class UnifiedRestorerV3:
             try:
                 import psutil as _ps746
 
+                # NOTFALL: Notbremse vor GPU-Übertragung — RAM-Engpass verhindert OOM-Absturz (nur Überlebens-Entscheidung).
                 _avail746 = float(_ps746.virtual_memory().available / (1024**3))
                 _need746 = 4.0 + 0.12 * _ws_sec
                 if _avail746 < _need746:
@@ -8847,6 +8848,7 @@ class UnifiedRestorerV3:
         try:
             import psutil as _psutil_guard
 
+            # NOTFALL: RAM-Notbremse vor der Pipeline — Engpass-Erkennung, keine Klang-Entscheidung.
             _avail_mb = float(_psutil_guard.virtual_memory().available / (1024 * 1024))
             _needed_mb = max(3072.0, (_audio_bytes * 5) / (1024 * 1024))
             if _avail_mb < _needed_mb:
@@ -8863,6 +8865,7 @@ class UnifiedRestorerV3:
                 except Exception as _evict_exc:
                     logger.debug("PLM-Eviction vor Pipeline fehlgeschlagen: %s", _evict_exc)
                 _avail_after = float(_psutil_guard.virtual_memory().available / (1024 * 1024))
+                # NOTFALL: Post-Eviction-Kontrolle der RAM-Notbremse — Überlebens-Entscheidung.
                 if _avail_after < _needed_mb * 0.7:
                     raise MemoryError(
                         f"Nicht genügend RAM: {_avail_after:.0f} MB frei, "
@@ -14570,8 +14573,9 @@ class UnifiedRestorerV3:
                 import psutil as _ps_gate
 
                 _sw_gate = _ps_gate.swap_memory()
+                # NOTFALL: Swap-Notbremse vor dem Verarbeitungsstart — Thrash-Schutz, keine Klang-Entscheidung.
                 if _sw_gate.percent > 95.0:
-                    _vm_gate = _ps_gate.virtual_memory()
+                    _vm_gate = _ps_gate.virtual_memory()  # NOTFALL: RAM-Zustand für die Notbremse.
                     logger.critical(
                         "§MEM-GATE: Pipeline-Start verweigert — Swap %.0f%%. "
                         "Bitte System neu starten (Swap leeren) oder Swap vergrößern "
@@ -38773,6 +38777,10 @@ class UnifiedRestorerV3:
                 """Extrahiert audio array from PhaseResult or raw ndarray."""
                 out = result.audio if hasattr(result, "audio") else result
                 if not isinstance(out, np.ndarray) or out.ndim != 1:
+                    logger.warning(
+                        "Phase-Ergebnis ohne 1-D-Audio (Typ %s) — Fallback auf den Eingang statt Stillstand (§V6 (copilot-instructions.md)).",
+                        type(out).__name__,
+                    )
                     return fallback.copy()
                 out = np.nan_to_num(out, nan=0.0, posinf=0.0, neginf=0.0)
                 # Ensure same length after phase processing
@@ -39004,6 +39012,7 @@ class UnifiedRestorerV3:
             import psutil as _ps_drain
 
             _swap_pre_pipeline = _ps_drain.swap_memory()
+            # NOTFALL: Swap-Drain-Vorabkontrolle — nur Überlebens-Entscheidung.
             if _swap_pre_pipeline.percent > 40.0:
                 logger.info(
                     "§OOM-PrePipeline-Drain: Swap %.0f%% vor Pipeline-Start — aggressive Reklamation",
@@ -39020,6 +39029,7 @@ class UnifiedRestorerV3:
                     logger.debug("unified_restorer_v3.py:33250: Silent exception absorbed", exc_info=True)
                 _aggressive_memory_reclaim()
                 _swap_post_drain = _ps_drain.swap_memory()
+                # NOTFALL: Drain-Erfolgskontrolle der Swap-Notbremse.
                 logger.info(
                     "§OOM-PrePipeline-Drain: Swap %.0f→%.0f%%",
                     _swap_pre_pipeline.percent,
@@ -39667,6 +39677,7 @@ class UnifiedRestorerV3:
 
                     _proc = _ps_oom.Process(os.getpid())
                     _vm = _ps_oom.virtual_memory()
+                    # NOTFALL: OOM-Monitoring — Beobachtung, keine Verarbeitungs-Entscheidung.
                     _event.update(
                         {
                             "rss_gb": round(_proc.memory_info().rss / (1024**3), 3),
@@ -39677,6 +39688,7 @@ class UnifiedRestorerV3:
                     )
                     with contextlib.suppress(Exception):
                         _swap = _ps_oom.swap_memory()
+                        # NOTFALL: Swap-Anteil im OOM-Monitoring.
                         _event["swap_percent"] = float(_swap.percent)
                 except Exception as _exc:
                     logger.debug("OOM probe psutil collection fehlgeschlagen: %s", _exc)
@@ -42410,6 +42422,7 @@ class UnifiedRestorerV3:
                     import psutil as _ps_pre
 
                     _vm_pre = _ps_pre.virtual_memory()
+                    # NOTFALL: RAM-Vorabmessung der Notbremse — Überlebens-Entscheidung.
                     _avail_pre = _vm_pre.available / (1024**3)
                     _ram_pct_pre = _vm_pre.percent
                     # Deep-Flush: wenn RAM > 72 % (bzw. 68 % nach FlashSR) →
@@ -42428,6 +42441,7 @@ class UnifiedRestorerV3:
                         except Exception:
                             logger.debug("_ausfuehren_pipeline: silent except suppressed", exc_info=True)
                         _avail_pre = _ps_pre.virtual_memory().available / (1024**3)
+                        # NOTFALL: RAM-Recheck nach Eviction-Fehler — Notbremse.
                         _ram_pct_pre = _ps_pre.virtual_memory().percent
                         logger.info(
                             "§OOM-DeepFlush vor %s: RAM nach GC+trim=%.1f%% (%.1f GB frei)",
@@ -42479,6 +42493,7 @@ class UnifiedRestorerV3:
                     # stattdessen wird Speicher maximal rek lam iert.
                     try:
                         _swap_pre = _ps_pre.swap_memory()
+                        # NOTFALL: Swap-Vorabkontrolle der Reklamierungs-Notbremse.
                         if _swap_pre.percent > 60.0:
                             _swap_free_pre_gb = _swap_pre.free / (1024**3)
                             logger.warning(
@@ -42502,6 +42517,7 @@ class UnifiedRestorerV3:
                                 logger.debug("unified_restorer_v3.py:36311: Silent exception absorbed", exc_info=True)
                             _aggressive_memory_reclaim()
                             _swap_post = _ps_pre.swap_memory()
+                            # NOTFALL: Post-Reklamierungs-Kontrolle der Swap-Notbremse.
                             _swap_free_post_gb = _swap_post.free / (1024**3)
                             logger.info(
                                 "§OOM-SwapGuard: Drain — Swap %.0f→%.0f%% (%.1f→%.1f GB frei)",
@@ -45076,6 +45092,7 @@ class UnifiedRestorerV3:
                     import psutil as _psutil_phase
 
                     _vm_phase = _psutil_phase.virtual_memory()
+                    # NOTFALL: Phasen-RAM-Notbremse — Engpass-Erkennung, keine Klang-Entscheidung.
                     _avail_gb_phase = _vm_phase.available / (1024**3)
                     _ram_pct_phase = _vm_phase.percent
                     # Swap-Thrashing-Check: hoher Swap ODER niedriger RAM = System kurz vor Crash.
@@ -45087,6 +45104,7 @@ class UnifiedRestorerV3:
                     _swap_thrashing = False
                     try:
                         _swap = _psutil_phase.swap_memory()
+                        # NOTFALL: Thrashing-Erkennung der Phasen-Notbremse.
                         _swap_pct = float(_swap.percent)
                         _ram_free_ratio = _vm_phase.available / max(_vm_phase.total, 1)
                         _swap_thrashing = (
@@ -45128,6 +45146,7 @@ class UnifiedRestorerV3:
                         # glibc-Arenen) den Großteil des RAM belegt.
                         try:
                             _vm_post = _psutil_phase.virtual_memory()
+                            # NOTFALL: Post-Phasen-RAM-Kontrolle der Notbremse.
                             if _vm_post.percent > 90.0:
                                 _avail_post_gb = _vm_post.available / (1024**3)
                                 logger.warning(
@@ -45146,6 +45165,7 @@ class UnifiedRestorerV3:
                                         )
                                     time.sleep(0.5)  # Kernel-Paging-Fenster
                                 _vm_final = _psutil_phase.virtual_memory()
+                                # NOTFALL: Abschlusskontrolle der RAM-Notbremse.
                                 _avail_final_gb = _vm_final.available / (1024**3)
                                 logger.warning(
                                     "§OOM-CriticalGuard: RAM %.0f→%.0f%% (%.1f→%.1f GB frei) nach Reclamation",

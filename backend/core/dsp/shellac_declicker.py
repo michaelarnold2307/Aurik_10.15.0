@@ -36,7 +36,7 @@ class ShellacDeclicker:
         self.sensitivity = sensitivity
         self.model_path = model_path
         self.model, self.backend = (
-            load_declick_model(model_path, "shellac_declicker_onnx") if model_path else (None, None)  # type: ignore[var-annotated]  # type: ignore[var-annotated]  # type: ignore[var-annotated]  # type: ignore[var-annotated]
+            load_declick_model(model_path, "shellac_declicker_onnx") if model_path else (None, None)  # type: ignore[var-annotated]
         )
 
     def process(self, audio: np.ndarray, sr: int, audit_log: bool = True) -> np.ndarray:

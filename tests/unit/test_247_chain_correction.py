@@ -333,8 +333,15 @@ class TestPhase29TransferChainSkip:
             f"Erwartet skipped_digital, got {result.metadata.get('processing')}"
         )
 
+    @pytest.mark.timeout(60)
     def test_mp3_with_tape_chain_does_not_skip(self):
-        """mp3_low mit transfer_chain=['vinyl','tape','mp3_low'] → Phase 29 läuft (processing != skipped_digital)."""
+        """mp3_low mit transfer_chain=['vinyl','tape','mp3_low'] → Phase 29 läuft (processing != skipped_digital).
+
+        Timeout 60 s statt Hook-Default 20 s: ONNX-Kaltstart + Inferenz brauchen
+        solo bereits ~19,3 s; unter Parallel-Last (Sweep/Training) lief der Test
+        reproduzierbar in den 20-s-Timeout (Befund 2026-12-15). Kein
+        Regressionsfehler — Budget-Kalibrierung.
+        """
         from backend.core.defect_scanner import MaterialType
 
         phase = self._make_phase29()

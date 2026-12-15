@@ -80,7 +80,7 @@ class AutomaticDeclicker:
         self.threshold = threshold
         self.model_path = model_path
         self.model, self.backend = (
-            load_declick_model(model_path, "automatic_declicker_model") if model_path else (None, None)  # type: ignore[var-annotated]  # type: ignore[var-annotated]  # type: ignore[var-annotated]  # type: ignore[var-annotated]
+            load_declick_model(model_path, "automatic_declicker_model") if model_path else (None, None)  # type: ignore[var-annotated]
         )
 
     def declick(
