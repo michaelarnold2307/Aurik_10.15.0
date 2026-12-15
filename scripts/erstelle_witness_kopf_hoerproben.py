@@ -363,23 +363,21 @@ def main(argv: list[str] | None = None) -> int:
                 # Qualitäts-Filter (Befund 2026-12-13, tape_head-Validierung):
                 # nur der REGIONEN-Anteil zählt — Pad-Änderungen am 1-s-Polster
                 # erzeugen sonst A=B-Duds (max|delta| auf der Region bleibt
-                # Pflicht). Lokalitäts-Guard: eine Reparatur, die den größten
-                # Teil einer LANGEN Region umschreibt, ist kein chirurgischer
-                # Eingriff; kurze Regionen (≤ 0,5 s, z. B. ein tape_head-
-                # Level-Dip) dürfen per Konstruktion vollständig repariert
-                # werden — Lokalität im 5-s-Kontext garantiert die
-                # Splice-Architektur (nur _reg_len Samples ändern sich; Befund
-                # 2026-12-14: anteil 0,995 auf einer 0,25-s-Dip-Region war ein
-                # korrekter Reparatur-Fall und wurde fälschlich verworfen).
+                # Pflicht).
                 _delta = np.abs(repariert[:_reg_len] - region[:_reg_len])
                 if float(_delta.max()) < 1e-4:
-                    continue
-                _anteil = float(np.mean(_delta > 1e-4))
-                if _anteil > 0.9 and _reg_len > SR // 2:
                     continue
                 # Splice: nur der Regionen-Anteil (ohne Trainings-Pad) ersetzt das
                 # Regionen-Fenster im Kontext (10-ms-Crossfade).
                 b = _splice(fenster, repariert[:_reg_len], von, int(CROSSFADE_S * SR))
+                # Lokalitäts-Guard auf dem KONTEXT (Befund 2026-12-15, wow):
+                # eine Warp-/Dip-Reparatur darf die ganze DEFEKT-Region
+                # umschreiben (wow-Regionen sind ~1,6 s lang) — chirurgisch ist
+                # der Eingriff, solange er den 5-s-Kontext nicht überwiegend
+                # ändert. > 50 % Kontext-Änderung = Voll-Umschreibung ⇒ verwerfen.
+                _delta_kontext = np.abs(b - fenster)
+                if float(np.mean(_delta_kontext > 1e-4)) > 0.5:
+                    continue
             else:
                 # Fallback (2026-12-07, D-K3-151): Manifest-Offsets liegen
                 # außerhalb der Quelle (Quelle kürzer als die Region, z. B. ein
