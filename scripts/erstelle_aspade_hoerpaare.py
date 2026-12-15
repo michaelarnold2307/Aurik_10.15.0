@@ -218,6 +218,25 @@ def main(argv: list[str] | None = None) -> int:
     if anzahl == 0:
         print("FEHLER: keine Clipping-Proben gefunden", file=sys.stderr)
         return 2
+    # Fail-closed Stimuli-Gesundheitsprüfung (D-K3-180-Lehre): keine Hörvorlage
+    # ohne Rechteck-/Plateau-Signatur-Check der eigenen A/B-WAVs.
+    wavs = sorted(out.glob("*.wav"))
+    gesund = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(ROOT / "scripts" / "pruefe_stimuli_gesundheit.py"),
+            "--dateien",
+            *[str(w) for w in wavs],
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if gesund.returncode != 0:
+        ausgabe = (gesund.stdout or "")[-500:] + "\n" + (gesund.stderr or "")[-500:]
+        print(f"FEHLER: Stimuli-Gesundheit fehlgeschlagen (Exit {gesund.returncode}): {ausgabe}", file=sys.stderr)
+        return 3
     manifest = {
         "schema": "aurik.hoerpaare/1",
         "zweck": (

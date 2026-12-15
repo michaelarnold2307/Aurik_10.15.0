@@ -29,6 +29,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 SR_QUELLE = 48000
+# Pegel-Boden statt Normalisierung (Befund 2026-12-15): Eine p25-Normalisierung auf
+# −20 dBFS kippte die MediumDetector-Entscheidung von shellac/vinyl nach mp3_high
+# (digital_clip als Primärursache) — phase_68 lief dann nie. Der Detektor arbeitet
+# auf natürlichen Pegeln; zu leise Fenster (−37 dBFS) lösen dagegen den
+# UV3-Qualitäts-Guard (v10.709 EMERGENCY-STOP) aus. Deshalb: nur Fenster mit
+# p25 ≥ _P25_BODEN verwenden, Pegel unangetastet lassen.
+_P25_BODEN = 10 ** (-34 / 20)  # ≈ 0,02 ≙ −34 dBFS
 
 
 def _code_rev() -> str:
@@ -67,16 +74,67 @@ def _ausgabe_pfad(out: Path, dateiname: str) -> Path:
     return out / dateiname
 
 
-def _fenster_schlimmstes(x: np.ndarray, fenster: int, schwelle: float, schritt: int) -> np.ndarray:
-    """Deterministisches Worst-Fenster: Argmax der Sample-Anzahl über der Schwelle."""
+def _fenster_kandidaten(x: np.ndarray, fenster: int, schwelle: float, schritt: int, k: int) -> list[int]:
+    """Top-k Fenster-Startindizes nach Klick-Dichte (deterministisch, absteigend)."""
     anzahl: list[int] = []
     for start in range(0, max(1, len(x) - fenster + 1), schritt):
         anzahl.append(int(np.sum(np.abs(x[start : start + fenster]) >= schwelle)))
     if not anzahl:
-        return x[:fenster]
-    best = int(np.argmax(anzahl))
-    start = best * schritt
-    return x[start : start + fenster]
+        return [0]
+    order = sorted(range(len(anzahl)), key=lambda i: anzahl[i], reverse=True)[:k]
+    return [i * schritt for i in order]
+
+
+def _phase68_fenster(audio: np.ndarray, sr: int, fenster: int, schwelle: float, k: int = 4) -> np.ndarray | None:
+    """Wählt das erste pegel-normalisierte Fenster, das die phase_68-Auslöse-
+    bedingungen erfüllt — crackle > 0,15 ODER clicks > 0,25, gemessen mit dem
+    Produktions-DefectScanner auf dem normalisierten Fenster (dieselben
+    Bedingungen wie `unified_restorer_v3._select_phases`, Z. ~29902).
+
+    Befund 2026-12-15: der klick-dichteste Fenster-Kandidat kann vom Scanner als
+    speed_error/shellac klassifiziert werden und löst phase_68 nie aus — die
+    Paar-Erzeugung lief dann ins Leere (kein VinylNet in beiden Seiten).
+    None = kein Fenster dieses Files tauglich (§V6 (copilot-instructions.md): Scanner-Fehler ⇒ skip)."""
+    from backend.core.defect_scanner import DefectScanner, DefectType, MaterialType
+    from forensics.medium_detector import detect_medium_chain
+
+    # Spiegelt `_DISC_MATERIALS_CRACKLE` aus unified_restorer_v3._select_phases
+    # (Z. ~29857): phase_68 verlangt die SCANNER-Materialklassifikation als Disc.
+    # Die Pipeline übergibt dem Scanner das MediumDetector-Ergebnis als
+    # forensic_medium_result (§2.46f: MediumDetector ist autoritativ) — der
+    # Scanner folgt dann dessen Material statt der Feature-Heuristik. Befund
+    # 2026-12-15: ohne Forensic-Übergabe sagte der Auto-Scan SHELLAC (crackle
+    # 0,39), die Pipeline aber MP3_HIGH → phase_68 lief nie. Deshalb hier
+    # dieselbe Kette: MediumDetector → Scanner.
+    _disc_materialien = {
+        MaterialType.VINYL,
+        MaterialType.SHELLAC,
+        MaterialType.LACQUER_DISC,
+        MaterialType.UNKNOWN,
+    }
+    scanner = DefectScanner(sample_rate=int(sr))
+    for start in _fenster_kandidaten(audio, fenster, schwelle, sr // 2, k):
+        seg = np.asarray(audio[start : start + fenster], dtype=np.float32)
+        if _p25(seg) < _P25_BODEN:
+            continue  # zu leise → EMERGENCY-STOP-Risiko in der Pipeline
+        try:
+            fmd = detect_medium_chain(seg, int(sr))
+            res = scanner.scan(seg, sample_rate=int(sr), forensic_medium_result=fmd)
+            scores = res.scores
+        except Exception as exc:  # pragma: no cover - §V6 (copilot-instructions.md)
+            print(f"WARNUNG: Scanner-Fehler auf Fenster @{start}: {exc}", file=sys.stderr)
+            continue
+        if getattr(res, "material_type", None) not in _disc_materialien:
+            continue  # Pipeline sähe _is_disc=False ⇒ phase_68 nie eingeplant
+        crackle = float(getattr(scores.get(DefectType.CRACKLE), "severity", 0.0) or 0.0)
+        clicks = float(getattr(scores.get(DefectType.CLICKS), "severity", 0.0) or 0.0)
+        if crackle > 0.15 or clicks > 0.25:
+            print(
+                f"  phase68-Fenster @{start}: crackle={crackle:.3f} clicks={clicks:.3f} mat={res.material_type}",
+                file=sys.stderr,
+            )
+            return seg
+    return None
 
 
 def _p25(x: np.ndarray) -> float:
@@ -120,6 +178,27 @@ def _vinylnet_ladestand() -> str | None:
     return get_vinylnet_decrackle_plugin().loaded_checkpoint
 
 
+def _pruefe_gesundheit(out: Path) -> None:
+    """Fail-closed Stimuli-Gesundheitsprüfung (D-K3-180-Lehre): jede Paketerzeugung
+    prüft ihre A/B-WAVs, bevor das Paket als Hörvorlage freigegeben wird."""
+    wavs = sorted(out.glob("*.wav"))
+    ergebnis = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(ROOT / "scripts" / "pruefe_stimuli_gesundheit.py"),
+            "--dateien",
+            *[str(w) for w in wavs],
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if ergebnis.returncode != 0:
+        ausgabe = (ergebnis.stdout or "")[-500:] + "\n" + (ergebnis.stderr or "")[-500:]
+        raise SystemExit(f"Stimuli-Gesundheit fehlgeschlagen (Exit {ergebnis.returncode}): {ausgabe}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Blinde A/B-Hörpaare für den VinylNet-Retrain (D-K3-178)")
     ap.add_argument("--schaden-dir", default=str(Path.home() / "Musik" / "schadens_proben_ganz"))
@@ -153,9 +232,12 @@ def main(argv: list[str] | None = None) -> int:
         fenster = int(args.sekunden * sr)
         if len(audio) < fenster:
             continue
-        # Worst-Fenster: die klick-dichteste 10-s-Stelle (Schwelle 0,4 — Vinyl-Klicks
-        # sind transient, nicht gesättigt wie beim Clipping-Rezept).
-        segment = _fenster_schlimmstes(audio, fenster, 0.4, sr // 2)
+        # Fenster-Wahl über die phase_68-Auslösebedingungen des Produktions-
+        # Scanners (crackle > 0,15 ∨ clicks > 0,25) statt blindem Klick-Argmax.
+        segment = _phase68_fenster(audio, sr, fenster, 0.4)
+        if segment is None:
+            # Kein Fenster würde phase_68 einplanen ⇒ kein Basis/Retrain-Vergleich möglich.
+            continue
         basis = _produktionspfad_lauf(segment, sr, retrain=False)
         if _vinylnet_ladestand() not in _BASIS_CHECKPOINTS:
             # Phase 68 lief auf der Basis-Seite nicht (RAM-Deferral o. ä.) —
@@ -182,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(schluessel) < args.paare:
         print(f"FEHLER: nur {len(schluessel)} wirksame Paare erzeugt (< {args.paare})", file=sys.stderr)
         return 2
+    _pruefe_gesundheit(out)
     manifest: dict[str, Any] = {
         "schema": "aurik.hoerpaare/1",
         "zweck": "D-K3-178-Hörpaket: UV3-Produktionspfad use_vinylnet_retrain AUS (Basis) vs. AN (Retrain), blindes A/B",

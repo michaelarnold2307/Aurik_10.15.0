@@ -29,6 +29,15 @@ C. **B3-/Release-Kandidaten** — jeder Flag, der in einem Mess-/Freigabe-
    Skript (`scripts/b3_*.py`, `scripts/release_candidate_pipeline.py`) als
    Kandidat genannt wird, MUSS Stufe B erfüllen. Sonst misst die Stufe
    nichts (genau die M12-WF4/TP-V2-Lehre).
+D. **Flip-Nachweis-Pflicht (Lehre D-K3-178, 2026-12-15)** — jeder Schalter
+   in `FLIP_NACHWEIS_PFLICHT` (Registry im Flag-Modul) MUSS einen
+   Gleich-Prozess-Flip-Test besitzen: Die registrierte Testdatei muss den
+   Flag im selben Prozess zuweisen (Name-/Attribut-Zuweisung, `setattr` oder
+   `monkeypatch.setattr`) und die Wirkung am Produktions-Konsumenten prüfen.
+   Statische Lesestellen allein genügen nicht — ein gecachter Singleton kann
+   den Flip verschlucken, obwohl alle Stufen A–C grün sind (Befund:
+   `use_vinylnet_retrain` lief A/B bit-identisch). Fail-closed: Eintrag ohne
+   Flip-Test in der genannten Datei = Verstoß.
 
 `tests/` zählt in keiner Stufe als Lesestelle: ein Flag, den nur ein Test
 liest, ist im Produktionspfad tot.
@@ -324,6 +333,89 @@ def _mess_kandidaten(wurzel: Path) -> dict[str, set[str]]:
     return kandidaten
 
 
+def _flip_nachweis_pflicht(flag_datei: Path) -> dict[str, str]:
+    """Liest die Stufe-D-Registry `FLIP_NACHWEIS_PFLICHT` aus dem Flag-Modul."""
+    baum = ast.parse(flag_datei.read_text(encoding="utf-8"))
+    for knoten in baum.body:
+        if not isinstance(knoten, (ast.Assign, ast.AnnAssign)):
+            continue
+        wert = knoten.value
+        if not isinstance(wert, ast.Dict):
+            continue
+        ziele = knoten.targets if isinstance(knoten, ast.Assign) else [knoten.target]
+        if not any(isinstance(z, ast.Name) and z.id == "FLIP_NACHWEIS_PFLICHT" for z in ziele):
+            continue
+        ergebnis: dict[str, str] = {}
+        for schluessel, element in zip(wert.keys, wert.values):
+            if (
+                isinstance(schluessel, ast.Constant)
+                and isinstance(schluessel.value, str)
+                and isinstance(element, ast.Constant)
+                and isinstance(element.value, str)
+            ):
+                ergebnis[schluessel.value] = element.value
+        return ergebnis
+    return {}
+
+
+def _flip_stellen(datei: Path) -> dict[str, list[int]]:
+    """use_*-Zuweisungen in einer Testdatei: Flag → Zeilennummern.
+
+    Gezählt werden Name-/Attribut-Zuweisungen (`mmf.use_x = ...`, `use_x = ...`),
+    `setattr(..., "use_x", ...)` und `monkeypatch.setattr(..., "use_x", ...)` —
+    genau die Muster eines Gleich-Prozess-Flip-Tests.
+    """
+    try:
+        baum = ast.parse(datei.read_text(encoding="utf-8", errors="replace"))
+    except (SyntaxError, OSError):
+        return {}
+    stellen: dict[str, list[int]] = {}
+
+    def merke(flag: str, knoten: ast.AST) -> None:
+        stellen.setdefault(flag, []).append(getattr(knoten, "lineno", 0))
+
+    for knoten in ast.walk(baum):
+        if isinstance(knoten, ast.Assign):
+            for ziel in knoten.targets:
+                if isinstance(ziel, ast.Attribute) and ziel.attr.startswith("use_"):
+                    merke(ziel.attr, knoten)
+                elif isinstance(ziel, ast.Name) and ziel.id.startswith("use_"):
+                    merke(ziel.id, knoten)
+        elif (isinstance(knoten, ast.Call) and isinstance(knoten.func, ast.Name) and knoten.func.id == "setattr") or (
+            isinstance(knoten, ast.Call) and isinstance(knoten.func, ast.Attribute) and knoten.func.attr == "setattr"
+        ):
+            arg = knoten.args[1] if len(knoten.args) >= 2 else None
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value.startswith("use_"):
+                merke(arg.value, knoten)
+    return stellen
+
+
+def flip_verstoesse(wurzel: Path, befunde: list[Befund]) -> list[str]:
+    """Stufe D: Flip-Nachweis-Pflicht prüfen (fail-closed)."""
+    flag_datei = wurzel / FLAG_DATEI
+    registry = _flip_nachweis_pflicht(flag_datei)
+    meldungen: list[str] = []
+    produktiv = {b.flag: b for b in befunde if b.hat_produktionswirkung}
+    for flag, test_pfad in sorted(registry.items()):
+        if flag not in produktiv:
+            meldungen.append(
+                f"{flag}: in FLIP_NACHWEIS_PFLICHT registriert, aber ohne Produktions-Lesestelle "
+                "(Stufe B) — Registry-Eintrag ist ein Phantom"
+            )
+            continue
+        datei = wurzel / test_pfad
+        if not datei.is_file():
+            meldungen.append(f"{flag}: registrierte Flip-Testdatei fehlt: {test_pfad}")
+            continue
+        stellen = _flip_stellen(datei).get(flag, [])
+        if not stellen:
+            meldungen.append(
+                f"{flag}: kein Gleich-Prozess-Flip in {test_pfad} — der Schalter wird dort "
+                "nie umgeschaltet (Stufe D, Lehre D-K3-178)"
+            )
+    return meldungen
+
+
 def pruefe(
     wurzel: Path = ROOT,
     *,
@@ -447,6 +539,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     meldungen = verstoesse(befunde, kandidaten=kandidaten)
+    meldungen += flip_verstoesse(wurzel, befunde)
 
     if args.json:
         print(

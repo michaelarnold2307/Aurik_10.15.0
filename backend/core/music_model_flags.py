@@ -371,3 +371,19 @@ def rezept_global_scalar(rezept: str | None) -> float:
         )
         return 1.0
     return float(min(_SCALAR_MAX, max(_SCALAR_MIN, wert_f)))
+
+
+# Stufe-D-Registry für `scripts/flag_wirkung_gate.py` (Lehre D-K3-178, 2026-12-15):
+# Jeder hier genannte Schalter MUSS einen Gleich-Prozess-Flip-Test besitzen, der den
+# Flag im selben Prozess auf beide Werte setzt und die Wirkung am Produktions-
+# Konsumenten prüft — statische Lesestellen allein genügen nicht, ein gecachter
+# Singleton kann den Flip verschlucken (Befund: use_vinylnet_retrain lief A/B
+# bit-identisch, obwohl das Gate „alle wirksam" meldete).
+# Neue klangwirksame Schalter gehören bei Verdrahtung hier hinein; das Gate ist
+# fail-closed (Eintrag ohne Flip-Test = Verstoß).
+FLIP_NACHWEIS_PFLICHT: dict[str, str] = {
+    "use_vinylnet_retrain": "tests/unit/test_phase_68_vinylnet_decrackle.py",
+    "use_bmld_audibility": "tests/normative/test_audibility_gate_bmld.py",
+    "use_clean_region_freeze": "tests/unit/test_freeze_blend.py",
+    "use_aspade_declipper": "tests/unit/test_erstelle_aspade_hoerpaare.py",
+}

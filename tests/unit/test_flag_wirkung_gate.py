@@ -38,7 +38,9 @@ def _repo(tmp_path: Path, *, flags: str, dateien: dict[str, str]) -> Path:
 
 def _status(wurzel: Path, *, ausnahmen: dict[str, str] | None = None) -> list[str]:
     befunde = fwg.pruefe(wurzel, ausnahmen=ausnahmen or {})
-    return fwg.verstoesse(befunde, kandidaten=fwg._mess_kandidaten(wurzel))
+    meldungen = fwg.verstoesse(befunde, kandidaten=fwg._mess_kandidaten(wurzel))
+    meldungen += fwg.flip_verstoesse(wurzel, befunde)
+    return meldungen
 
 
 FLAGS = "use_alpha: bool = False\nuse_beta: bool = False\n"
@@ -271,6 +273,7 @@ def test_echtes_repo_ist_gruen() -> None:
     """Die Invariante gilt für den echten Bestand — ohne Ausnahmen (D-K3-92)."""
     befunde = fwg.pruefe(_WURZEL)
     meldungen = fwg.verstoesse(befunde, kandidaten=fwg._mess_kandidaten(_WURZEL))
+    meldungen += fwg.flip_verstoesse(_WURZEL, befunde)
     assert meldungen == [], "\n".join(meldungen)
     assert len(befunde) >= 20
     ausnahmen = {b.flag for b in befunde if b.ausnahme}
@@ -278,6 +281,101 @@ def test_echtes_repo_ist_gruen() -> None:
     bw = next(b for b in befunde if b.flag == "use_bw_v5")
     assert any("plugins/bw_reconstructor_plugin.py" in stelle for stelle in bw.produktionsstellen)
     assert any("resolve_model_path" in stelle for stelle in bw.produktionsstellen)
+
+
+_REGISTRY_FLAGS = (
+    "use_alpha: bool = False\n"
+    "FLIP_NACHWEIS_PFLICHT: dict[str, str] = {\n"
+    '    "use_alpha": "tests/unit/test_flip.py",\n'
+    "}\n"
+)
+
+
+def test_stufe_d_flip_nachweis_erfuellt(tmp_path: Path) -> None:
+    wurzel = _repo(
+        tmp_path,
+        flags=_REGISTRY_FLAGS,
+        dateien={
+            "backend/core/plugin.py": (
+                "from backend.core.music_model_flags import use_alpha\n\ndef lade() -> bool:\n    return use_alpha\n"
+            ),
+            "tests/unit/test_flip.py": (
+                "import backend.core.music_model_flags as mmf\n\n"
+                "def test_flip():\n"
+                "    mmf.use_alpha = True\n"
+                "    mmf.use_alpha = False\n"
+            ),
+        },
+    )
+    assert _status(wurzel) == []
+
+
+def test_stufe_d_flip_ohne_umsetzung_ist_verstoss(tmp_path: Path) -> None:
+    """Die Lehre D-K3-178: eine Lesestelle genügt nicht — der Test muss den
+    Flag im selben Prozess tatsächlich umschalten."""
+    wurzel = _repo(
+        tmp_path,
+        flags=_REGISTRY_FLAGS,
+        dateien={
+            "backend/core/plugin.py": (
+                "from backend.core.music_model_flags import use_alpha\n\ndef lade() -> bool:\n    return use_alpha\n"
+            ),
+            "tests/unit/test_flip.py": (
+                "from backend.core.music_model_flags import use_alpha\n\n"
+                "def test_lesen():\n"
+                "    assert use_alpha is False\n"
+            ),
+        },
+    )
+    meldungen = _status(wurzel)
+    assert any("kein Gleich-Prozess-Flip" in m for m in meldungen)
+
+
+def test_stufe_d_registry_datei_fehlt_ist_verstoss(tmp_path: Path) -> None:
+    wurzel = _repo(
+        tmp_path,
+        flags=_REGISTRY_FLAGS,
+        dateien={
+            "backend/core/plugin.py": (
+                "from backend.core.music_model_flags import use_alpha\n\ndef lade() -> bool:\n    return use_alpha\n"
+            ),
+        },
+    )
+    meldungen = _status(wurzel)
+    assert any("registrierte Flip-Testdatei fehlt" in m for m in meldungen)
+
+
+def test_stufe_d_registry_phantom_ist_verstoss(tmp_path: Path) -> None:
+    """Ein registrierter Flag ohne Produktions-Lesestelle ist ein Phantom-Eintrag."""
+    wurzel = _repo(
+        tmp_path,
+        flags=_REGISTRY_FLAGS,
+        dateien={
+            "scripts/hilfe.py": ("from backend.core.music_model_flags import use_alpha\n\nprint(use_alpha)\n"),
+            "tests/unit/test_flip.py": ("import backend.core.music_model_flags as mmf\n\nmmf.use_alpha = True\n"),
+        },
+    )
+    meldungen = _status(wurzel)
+    assert any("Phantom" in m for m in meldungen)
+
+
+def test_stufe_d_monkeypatch_setattr_zaehlt(tmp_path: Path) -> None:
+    """Das bmld-Muster `monkeypatch.setattr(mod, "use_x", True)` ist ein gültiger Flip."""
+    wurzel = _repo(
+        tmp_path,
+        flags=_REGISTRY_FLAGS,
+        dateien={
+            "backend/core/plugin.py": (
+                "from backend.core.music_model_flags import use_alpha\n\ndef lade() -> bool:\n    return use_alpha\n"
+            ),
+            "tests/unit/test_flip.py": (
+                "import backend.core.music_model_flags as mmf\n\n"
+                "def test_flip(monkeypatch):\n"
+                '    monkeypatch.setattr(mmf, "use_alpha", True)\n'
+            ),
+        },
+    )
+    assert _status(wurzel) == []
 
 
 @pytest.mark.parametrize("arg", ["--ci", "--json"])

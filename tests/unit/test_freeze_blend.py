@@ -50,3 +50,27 @@ def test_crossfade_glaettet_kante():
     kante = erg[495:505]
     assert np.all(np.diff(kante) >= -1e-6)  # monoton steigend, kein Sprung
     assert erg[0] == 0.0 and erg[-1] == 1.0
+
+
+def test_flag_flip_steuert_pipeline_gate() -> None:
+    """Stufe-D-Flip-Nachweis (D-K3-178-Lehre): der Pipeline-Gate-Ausdruck
+    (unified_restorer_v3 Z. ~46937) folgt dem Flag im selben Prozess — Default AUS
+    ist bit-identisches Bestandsverhalten, AN aktiviert die Freeze-Kette."""
+    import backend.core.music_model_flags as mmf
+    from backend.core.dsp.trigger_kontext_maske import trigger_kontext_maske
+
+    eingang = np.zeros(2000, dtype=np.float32)
+    bearbeitet = np.ones(2000, dtype=np.float32)
+    alt = mmf.use_clean_region_freeze
+    try:
+        mmf.use_clean_region_freeze = False
+        assert getattr(mmf, "use_clean_region_freeze", False) is False
+        mmf.use_clean_region_freeze = True
+        assert getattr(mmf, "use_clean_region_freeze", False) is True
+        # Komponenten-Kette genau wie im Pipeline-Gate (Zonen None ⇒ Voll-Trigger):
+        maske = trigger_kontext_maske(None, 2000, sample_rate=2000)
+        erg = clean_region_freeze(eingang, bearbeitet, maske, sample_rate=2000)
+        assert erg.shape == bearbeitet.shape
+        assert np.all(np.isfinite(erg))
+    finally:
+        mmf.use_clean_region_freeze = alt

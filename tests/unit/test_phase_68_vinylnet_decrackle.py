@@ -223,6 +223,31 @@ def test_vinylnet_retrain_preference_setter() -> None:
     assert p._PREFER_RETRAIN is False
 
 
+def test_vinylnet_flag_flip_wirkt_im_produktionskonsument() -> None:
+    """Stufe-D-Flip-Nachweis (D-K3-178-Lehre): der Flag-Flip erreicht den
+    Phasen-Konsumenten im selben Prozess — genau die Eigenschaft, die 2026-12-15
+    fehlte (A/B liefen bit-identisch, weil der Singleton cachete)."""
+    import backend.core.music_model_flags as mmf
+    import plugins.vinylnet_decrackle_plugin as p
+    from backend.core.phases.phase_68_vinylnet_decrackle import VinylNetDeCracklePhase
+
+    phase = VinylNetDeCracklePhase()
+    alt = mmf.use_vinylnet_retrain
+    try:
+        phase._plugin = None  # Lazy-Load-Zustand erzwingen
+        mmf.use_vinylnet_retrain = True
+        assert phase._get_plugin() is not None
+        assert p._PREFER_RETRAIN is True
+        phase._plugin = None
+        mmf.use_vinylnet_retrain = False
+        assert phase._get_plugin() is not None
+        assert p._PREFER_RETRAIN is False
+    finally:
+        mmf.use_vinylnet_retrain = alt
+        phase._plugin = None
+        p.set_vinylnet_retrain_preference(False)
+
+
 def test_vinylnet_retrain_preference_invalidiert_singleton() -> None:
     """Wertänderung invalidiert den geladenen Singleton, sonst wäre der Flag-Flip
     im laufenden Prozess wirkungslos (Befund D-K3-178 Hörpaar-Erzeugung 2026-12-15)."""
