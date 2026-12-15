@@ -64,9 +64,23 @@ def _vinylnet_candidates(prefer_retrain: bool) -> tuple[str, ...]:
 
 
 def set_vinylnet_retrain_preference(enabled: bool) -> None:
-    """Setzt die Deploy-Präferenz; der Flag-Wert kommt aus dem Core (D-K3-90-Muster)."""
+    """Setzt die Deploy-Präferenz; der Flag-Wert kommt aus dem Core (D-K3-90-Muster).
+
+    Eine Wertänderung invalidiert den bereits geladenen Singleton, damit ein
+    Flag-Flip deterministisch neu lädt (§G5, copilot-instructions.md). Ohne
+    Invaliderung griffe der Schalter im laufenden Prozess ins Leere (Befund
+    D-K3-178 Hörpaar-Erzeugung 2026-12-15: A/B liefen bit-identisch)."""
     global _PREFER_RETRAIN
-    _PREFER_RETRAIN = bool(enabled)
+    neu = bool(enabled)
+    if neu == _PREFER_RETRAIN:
+        return
+    _PREFER_RETRAIN = neu
+    with _lock:
+        if _instance is not None:
+            _instance._model = None
+            _instance._det = None
+            _instance._load_attempted = False
+            _instance._vinylnet_path_name = None
 
 
 def _dc_dir() -> Path:
@@ -98,6 +112,7 @@ class VinylNetDeCracklePlugin:
         self._det: Any = None  # ClickNet (oder None)
         self._device: str = "cpu"
         self._load_attempted = False
+        self._vinylnet_path_name: str | None = None  # Name des geladenen Checkpoints
 
     # ------------------------------------------------------------------ Laden
     def _import_dc(self, name: str) -> Any:
@@ -139,7 +154,9 @@ class VinylNetDeCracklePlugin:
                     "VinylNetDeCrackle: kein Checkpoint gefunden (Preset-Priorität: %s)",
                     ", ".join(_VINYLNET_CANDIDATES),
                 )
+                self._vinylnet_path_name = None
                 return False
+            self._vinylnet_path_name = vinylnet_path.name
             ck = torch.load(vinylnet_path, map_location=self._device)
             preset = _preset_name(model_mod, dict(ck["config"]))
             self._model = model_mod.VinylNet(**ck["config"]).to(self._device)
@@ -173,11 +190,20 @@ class VinylNetDeCracklePlugin:
         except Exception as exc:  # pragma: no cover - Fallback-Pfad
             logger.warning("VinylNetDeCrackle: Torch-Ladefehler -> Passthrough (§V6, copilot-instructions.md): %s", exc)
             self._model = None
+            self._vinylnet_path_name = None
             return False
 
     @property
     def available(self) -> bool:
         return self._load() and self._model is not None
+
+    @property
+    def loaded_checkpoint(self) -> str | None:
+        """Name des zuletzt geladenen VinylNet-Checkpoints (None = nicht geladen).
+
+        Transparenz-Schnittstelle für den Hörpaar-Erzeuger: erlaubt den Nachweis,
+        dass ein Lauf tatsächlich Basis bzw. Retrain geladen hat (D-K3-178)."""
+        return self._vinylnet_path_name
 
     # ------------------------------------------------------------- Verarbeitung
     def process(

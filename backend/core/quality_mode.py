@@ -108,7 +108,7 @@ def validate_mode(mode: Any, fallback: str = MODE_FALLBACK) -> str:
     """
     if mode is None or not isinstance(mode, str):
         logger.warning(
-            "QualityMode: invalid type %s, Ersatzpfad to '%s'",
+            "QualityMode: invalid type %s → verwende '%s'",
             type(mode).__name__ if mode is not None else "None",
             fallback,
         )
@@ -126,7 +126,7 @@ def validate_mode(mode: Any, fallback: str = MODE_FALLBACK) -> str:
     for known in QUALITY_MODES:
         if mode_lower in known or known in mode_lower:
             logger.warning(
-                "QualityMode: '%s' is not a valid Betriebsart. Did you mean '%s'? Falling back to '%s'.",
+                "QualityMode: '%s' ist keine gültige Betriebsart — meinten Sie '%s'? → verwende '%s'.",
                 mode,
                 known,
                 fallback,
@@ -134,7 +134,7 @@ def validate_mode(mode: Any, fallback: str = MODE_FALLBACK) -> str:
             return fallback
 
     logger.warning(
-        "QualityMode: '%s' is not a valid Betriebsart. Valid: %s. Ersatzpfad to '%s'.",
+        "QualityMode: '%s' ist keine gültige Betriebsart. Gültig: %s → verwende '%s'.",
         mode,
         sorted(QUALITY_MODES),
         fallback,

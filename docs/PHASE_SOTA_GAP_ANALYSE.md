@@ -52,18 +52,23 @@ deterministisch und mit DSP-Fallback (§V6 (copilot-instructions.md)).
 
 ### 1.5 Wow/Flutter — phase_12 (Ausbaustufen WF-V1…V4, s. Todos)
 
-- Ist: pYIN + FCPE/CREPE-Hybrid, np.interp-Resampling, Authentizitäts-Guard.
-- **WF-V1** bandbegrenztes Spline/Sinc-Resampling statt np.interp.
-- **WF-V2** harmonische Spektralkorrelations-Warp-Schätzung (Capstan-Prinzip,
-  F0-unabhängig) als dritter Schätzer + Konsens-Gate; Cassette: breitere
-  Warp-Bandbreite.
-- **WF-V3** Kalman-Glättung der Warp-Trajektorie (Cassette: driftende
-  Hub-Wow-Frequenz).
-- **WF-V4** neuronaler Warp-Schätzer (2025/26-Checkpoint) mit Never-worsen-Gate.
+- Ist: pYIN + FCPE/CREPE-Hybrid, Authentizitäts-Guard.
+- **WF-V1** ✅ IMPLEMENTIERT (2026-12-15 verifiziert): bandbegrenztes
+  Fenster-Sinc-Resampling (`backend/core/dsp/bandlimited_resampler.py`,
+  Fallback np.interp §V6 (copilot-instructions.md)).
+- **WF-V2** ✅ IMPLEMENTIERT (2026-12-15 verifiziert): harmonische
+  Spektralkorrelations-Warp-Schätzung (Capstan-Prinzip, F0-unabhängig,
+  `backend/core/dsp/warp_estimator.py`) als dritter Schätzer + Konsens-Gate
+  (Amplituden-Gate ±2 %, Wow-Band-Dominanz ≥0,6, Qualitäts-Gate 0,55);
+  Cassette: breitere Warp-Bandbreite OFFEN.
+- **WF-V3** ✅ IMPLEMENTIERT: Kalman-Glättung der Warp-Trajektorie
+  (`backend/core/dsp/warp_kalman.py`; Cassette: driftende Hub-Wow-Frequenz
+  OFFEN).
+- **WF-V4** neuronaler Warp-Schätzer (2025/26-Checkpoint) mit Never-worsen-Gate — OFFEN.
 - **WF-Cassette** Scrape-Flutter-Restpfad (Breitband-Modulations-Kompensation/
-  Denoise) separat für Cassette.
+  Denoise) separat für Cassette — teilweise (Reasoner-Routing vorhanden).
 - **SP-V1 (phase_31):** dasselbe bandbegrenzte Resampling wie WF-V1 auch im
-  Speed/Pitch-Korrektur-Pfad verwenden (geteilte Komponente).
+  Speed/Pitch-Korrektur-Pfad verwenden (geteilte Komponente) — OFFEN.
 
 ### 1.6 Frequenz-/Harmonik-Restaurierung — phase_06/07_harmonic
 

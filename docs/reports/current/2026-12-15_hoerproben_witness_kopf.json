@@ -1,0 +1,17 @@
+{
+  "schema": "aurik.hoerproben_witness_kopf/1",
+  "datum": "2026-12-15",
+  "seed": 42,
+  "code_rev": "d3cb226ef06b20ab4e94e12fa7a9c9eb3319bbbd",
+  "aurik_version": "10.15.4",
+  "klassen": {
+    "wow": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/wow"
+    },
+    "hum": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/hum"
+    }
+  }
+}

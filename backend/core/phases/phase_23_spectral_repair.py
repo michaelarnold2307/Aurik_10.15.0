@@ -524,7 +524,7 @@ class SpectralRepair(PhaseInterface):
         required_gb = min(required_gb, 22.0)  # sanity cap
         # Note: n_channels multiplier removed — _repair_with_flashsr processes mono channels
         # individually (M/S in _repair_channel), so each call is always mono.
-
+        # NOTFALL: RAM-Notbremse vor FlashSR — Engpass-Erkennung, keine Klang-Entscheidung.
         available_gb = float(psutil.virtual_memory().available / (1024**3)) if _PSUTIL_OK else 4.0
         if available_gb < required_gb + 1.5:
             try:
@@ -536,6 +536,7 @@ class SpectralRepair(PhaseInterface):
                 ctypes.CDLL("libc.so.6").malloc_trim(0)
             except Exception as _exc:
                 logger.debug("Operation fehlgeschlagen (unkritisch): %s", _exc)
+            # NOTFALL: RAM-Recheck nach Eviction — Notbremse.
             available_gb = float(psutil.virtual_memory().available / (1024**3)) if _PSUTIL_OK else 4.0
 
         if available_gb < required_gb:
@@ -569,6 +570,7 @@ class SpectralRepair(PhaseInterface):
         forcing immediate Single-STFT fallback on every transient pressure spike.
         """
         try:
+            # NOTFALL: RAM-/Swap-Zustand für die Thrashing-Relax-Entscheidung — Überlebens-Entscheidung.
             vm = psutil.virtual_memory() if _PSUTIL_OK else None
             swap = psutil.swap_memory() if _PSUTIL_OK else None
             avail_gb = float(vm.available / (1024**3))  # type: ignore[union-attr]
@@ -883,6 +885,7 @@ class SpectralRepair(PhaseInterface):
             # Swap-Prozent auf wenn nach großen Vorphasen (SGMSE+/MDX) wenig RAM verfügbar ist.
             if not _apollo_swap_blocked:
                 try:
+                    # NOTFALL: RAM-Notbremse vor Apollo — Engpass-Erkennung, keine Klang-Entscheidung.
                     _avail_ram_p23 = psutil.virtual_memory().available / (1024**3) if _PSUTIL_OK else 4.0
                     if _avail_ram_p23 < 6.0:
                         logger.warning(
@@ -1000,9 +1003,8 @@ class SpectralRepair(PhaseInterface):
             # Only abort to inpainting as a last resort when < 1.5 GB free (hard-crash zone).
             _admm_ram_ok = True
             try:
-                _admm_avail_gb = (
-                    psutil.virtual_memory().available / (1024**3) if _PSUTIL_OK else 4.0 if _PSUTIL_OK else 4.0
-                )
+                # NOTFALL: RAM-Notbremse vor ADMM — Engpass-Erkennung, keine Klang-Entscheidung.
+                _admm_avail_gb = psutil.virtual_memory().available / (1024**3) if _PSUTIL_OK else 4.0
                 if _admm_avail_gb < 1.5:
                     logger.warning(
                         "Verarbeitungsschritt_23: ADMM-OOM-Guard (Notfall) — nur %.1f GB frei, < 1.5 GB "
@@ -1979,6 +1981,7 @@ class SpectralRepair(PhaseInterface):
                 )
             try:
                 if _mrsa_ok:
+                    # NOTFALL: RAM-Notbremse vor MRSA — Engpass-Erkennung, keine Klang-Entscheidung.
                     _avail_gb = psutil.virtual_memory().available / (1024**3) if _PSUTIL_OK else 4.0
                     if _avail_gb < 4.0:
                         logger.warning(
@@ -2226,9 +2229,8 @@ class SpectralRepair(PhaseInterface):
             # If RAM is critically low, treat zone as passthrough rather than risk a crash.
             if not _mrsa_budget_exceeded:
                 try:
-                    _mrsa_avail_gb = (
-                        psutil.virtual_memory().available / (1024**3) if _PSUTIL_OK else 4.0 if _PSUTIL_OK else 4.0
-                    )
+                    # NOTFALL: RAM-Notbremse der MRSA-Zonen — Engpass-Erkennung, keine Klang-Entscheidung.
+                    _mrsa_avail_gb = psutil.virtual_memory().available / (1024**3) if _PSUTIL_OK else 4.0
                     if _mrsa_avail_gb < 1.0:
                         logger.warning(
                             "Verarbeitungsschritt_23 MRSA: OOM-Guard — nur %.1f GB frei (< 1.0 GB) — Zone %d/%d als Passthrough",

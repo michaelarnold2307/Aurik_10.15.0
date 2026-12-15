@@ -221,3 +221,33 @@ def test_vinylnet_retrain_preference_setter() -> None:
     assert p._PREFER_RETRAIN is True
     p.set_vinylnet_retrain_preference(False)
     assert p._PREFER_RETRAIN is False
+
+
+def test_vinylnet_retrain_preference_invalidiert_singleton() -> None:
+    """Wertänderung invalidiert den geladenen Singleton, sonst wäre der Flag-Flip
+    im laufenden Prozess wirkungslos (Befund D-K3-178 Hörpaar-Erzeugung 2026-12-15)."""
+    import plugins.vinylnet_decrackle_plugin as p
+
+    inst = p.VinylNetDeCracklePlugin()
+    inst._model = object()  # simuliert geladenes Modell — kein Torch-Import nötig
+    inst._det = object()
+    inst._load_attempted = True
+    inst._vinylnet_path_name = "vinylnet_base_best.pt"
+    alt_inst = p._instance
+    p._instance = inst
+    try:
+        p.set_vinylnet_retrain_preference(True)
+        assert p._PREFER_RETRAIN is True
+        assert inst._model is None
+        assert inst._det is None
+        assert inst._load_attempted is False
+        assert inst.loaded_checkpoint is None
+        # Gleicher Wert erneut: keine Wertänderung ⇒ keine erneute Invaliderung.
+        inst._model = object()
+        inst._load_attempted = True
+        p.set_vinylnet_retrain_preference(True)
+        assert inst._model is not None
+        p.set_vinylnet_retrain_preference(False)
+        assert p._PREFER_RETRAIN is False
+    finally:
+        p._instance = alt_inst

@@ -106,6 +106,20 @@ def _produktionspfad_lauf(audio: np.ndarray, sr: int, retrain: bool) -> np.ndarr
         mmf.use_vinylnet_retrain = alt
 
 
+_BASIS_CHECKPOINTS: frozenset[str] = frozenset({"vinylnet_base_best.pt", "vinylnet_small_best.pt", "best_infer.pt"})
+
+
+def _vinylnet_ladestand() -> str | None:
+    """Zuletzt geladener VinylNet-Checkpoint (None = Phase 68 lief in diesem Lauf nicht).
+
+    Beweis-Schritt für die Paar-Validität (Befund 2026-12-15): RAM-Deferrals können
+    phase_68 in genau einem der beiden Läufe überspringen — ein solches Fenster
+    wäre ein on/off-Vergleich, KEIN Basis/Retrain-Vergleich, und wird verworfen."""
+    from plugins.vinylnet_decrackle_plugin import get_vinylnet_decrackle_plugin
+
+    return get_vinylnet_decrackle_plugin().loaded_checkpoint
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Blinde A/B-Hörpaare für den VinylNet-Retrain (D-K3-178)")
     ap.add_argument("--schaden-dir", default=str(Path.home() / "Musik" / "schadens_proben_ganz"))
@@ -143,7 +157,14 @@ def main(argv: list[str] | None = None) -> int:
         # sind transient, nicht gesättigt wie beim Clipping-Rezept).
         segment = _fenster_schlimmstes(audio, fenster, 0.4, sr // 2)
         basis = _produktionspfad_lauf(segment, sr, retrain=False)
+        if _vinylnet_ladestand() not in _BASIS_CHECKPOINTS:
+            # Phase 68 lief auf der Basis-Seite nicht (RAM-Deferral o. ä.) —
+            # kein valider Basis/Retrain-Vergleich für dieses Fenster.
+            continue
         retrain_out = _produktionspfad_lauf(segment, sr, retrain=True)
+        if _vinylnet_ladestand() != "final_infer.pt":
+            # Retrain-Seite lud nicht den Retrain — Vergleich wäre on/off statt Basis/Retrain.
+            continue
         # Gemeinsamer Gain (Befund 2026-12-14): je-Seite-Matching erzeugt einen
         # Gain-Versatz — EIN Faktor, vom Bestand abgeleitet, für beide Seiten.
         _g_v = _p25(segment) / max(_p25(basis), 1e-9)

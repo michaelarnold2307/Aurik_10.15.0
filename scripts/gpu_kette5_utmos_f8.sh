@@ -41,8 +41,8 @@ fi
 R --name sota_utmos_f8 \
   --ckpt-dir models/utmosv2 \
   --phase sota_utmos_f8 \
-  --cmd "env PYTHONPATH=. $PY -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42" \
-  --resume-cmd "env PYTHONPATH=. $PY -B models/utmosv2/train.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42" \
+  --cmd "env PYTHONPATH=. $PY -B scripts/train_utmos_finetune.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42 --device cuda" \
+  --resume-cmd "env PYTHONPATH=. $PY -B scripts/train_utmos_finetune.py --config fusion_stage3_wo_somos --data_config data/utmos_musik_finetune/data_config.json --weight models/utmosv2/fold0_s42_best_model.pth --fold 0 --seed 42 --device cuda" \
   --timeout-s 18000
 
 echo "KETTE5-ENDE"
