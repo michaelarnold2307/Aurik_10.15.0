@@ -9,9 +9,10 @@ Musikwiederherstellung mit deterministischer Reproduzierbarkeit und natürlichem
 > Behauptung erreichter Gesamtparität und kein
 > pauschales Release-Gate. Pflichtlektüre: `.github/WETTBEWERBS_PARITAET.md` (Status je
 > Disziplin, Evidenz-Pflicht, Schritt-Pflicht) — gepinnt durch das
-> Pre-Commit-Gate `aurik-wettbewerbs-paritaet`. Für echte RX-12-
-> Ergebnisparität sind die externe Vergleichs- und Belegpflicht aus
-> Spec 26 DRT-16 sowie die Statusgrenze `GESICHERT` ≠ `PARITAET` maßgeblich.
+> Pre-Commit-Gate `aurik-wettbewerbs-paritaet`. Für echte Wettbewerbs-
+> Ergebnisparität gilt weiter die externe Vergleichs- und Belegpflicht aus
+> Spec 26 DRT-16 (die RX-12-Beschaffungsmaßnahme wurde 2026-12-16 gestrichen)
+> sowie die Statusgrenze `GESICHERT` ≠ `PARITAET` maßgeblich.
 >
 > Diese Datei ist der verbindliche Einstieg für jeden Agenten (Kun, Claude Code, GPT,
 > Codex, GitHub Copilot, Cursor, …). Sie definiert keine eigenen Regeln, sondern
@@ -188,7 +189,7 @@ Details immer in der normativen Kette (§1) nachlesen.
   selben Push einen ausgefüllten Bericht unter `docs/reports/spec_evidence/`
   enthalten. Die PR-Body-Pflicht und der eingecheckte Bericht sind getrennte
   Nachweise; Enforcement: `scripts/spec_evidence_gate.py`.
-- Eine DRT-16/RX-12-Paritätsbehauptung braucht den kanonischen JSON-Beleg unter
+- Eine DRT-16-Paritätsbehauptung braucht den kanonischen JSON-Beleg unter
   `docs/reports/current/` und muss die maschinelle Prüfung des
   Wettbewerbs-Paritäts-Gates bestehen. Ein Spec-Evidenzbericht allein ist kein
   Klang- oder Paritätsnachweis.
@@ -241,9 +242,10 @@ Kollisions-Karte und Bereinigungsplan `docs/ID_COLLISION_MAP.md`.
   `.github/copilot-instructions.md`): `docs/reports/current/2026-12-10_sota_restaurations_prinzipien.md`
   (Literatur-Synthese 2026 + Hör-Befund 24:7) +
   `docs/reports/spec_evidence/2026-12-10_s0b_sota_restaurations_prinzipien.md`
-- RX-12-Wettbewerbsparität: `.github/WETTBEWERBS_PARITAET.md` +
+- Wettbewerbsparität: `.github/WETTBEWERBS_PARITAET.md` +
   `.github/specs/26_defekt_reparatur_trainingsvertrag.md` (DRT-16: gepaarter
-  Referenzvergleich, Holdout, Nichtunterlegenheit, Panel und Belegvertrag)
+  Referenzvergleich, Holdout, Nichtunterlegenheit, Panel und Belegvertrag;
+  RX-12-Beschaffungsmaßnahme gestrichen 2026-12-16)
 - Ressourcennutzung und realistische Laufzeitziele:
   `.github/specs/07_quality_and_tests.md` §9 +
   `.github/copilot-instructions.md` (qualifizierte Pfade, sichere Auslastung,

@@ -36,9 +36,11 @@ Wohlklang-Lücken systematisch und strebt langfristig Wettbewerbsniveau in
 jeder Restaurierungs-Disziplin an. Das ist keine Behauptung bereits erreichter
 Gesamtparität und kein pauschales Release-Gate. Interner Fortschritt
 (`GESICHERT`) ist von externer Ergebnisparität (`PARITAET`) getrennt. Für eine
-RX-12-Paritätsaussage gilt Spec 26 DRT-16: gepaarter Referenzlauf,
-Nichtunterlegenheit und §4-Sign-off. Ziel ist perzeptuelle Qualität, nicht
-sample-identische Bearbeitung oder eine Kopie der RX-Bedienung.
+Referenz-Paritätsaussage gilt Spec 26 DRT-16: gepaarter Referenzlauf,
+Nichtunterlegenheit und §4-Sign-off. Die RX-12-Beschaffungsmaßnahme wurde
+2026-12-16 gestrichen; bis eine externe Referenz wieder verfügbar ist, bleibt
+`PARITAET` unvergebbar. Ziel ist perzeptuelle Qualität, nicht
+sample-identische Bearbeitung oder eine Kopie interaktiver Editoren.
 Nicht erreichbare bzw. nicht messbare Belege bleiben offen und werden mit
 konkretem nächsten Schritt geführt. Das
 `.github/WETTBEWERBS_PARITAET.md`-Register ist Pflichtlektüre; sein
@@ -567,7 +569,7 @@ trainingsfreien Fenster, menschliche Sign-offs parallel nach Verfügbarkeit.
    echte CC0-Vinyl-Leerrillen statt Schellack — **FERTIG 2026-11-20** (100/100
    Epochen, SI-SDR 14,66→19,55 dB, §3-48(b)); **Never-worsen-Re-Eval gegen die
    Basis BESTANDEN 2026-11-23** (alle 4 Schweregrade besser, Clean 14,91→19,54 dB,
-   §3-48(g)); offen: Deployment (§4, nicht autonom) + RX-12-Vergleich.
+   §3-48(g)); offen: Deployment (§4, nicht autonom).
 8. ✅ **D-K3-13-UAT-Neulauf FERTIG 2026-11-23** (GPU frei, §3-48(f)) —
    `audit/uat_report_generator.py` → 29/30 PASSED (14/15 Restoration + 15/15
    Studio), 6/6 Release-Gates, Empfehlung NO-GO wegen R5-MUST-FAIL
@@ -1060,7 +1062,7 @@ bearbeitet werden“; Bericht `docs/reports/current/2026-12-03_sota_pfad_inventu
 - **Aktueller Fahrplan zur Produktreife (2026-11-24, beschleunigt — Strategie: `docs/reports/current/2026-11-24_beschleunigungsstrategie.md`):**
   1. **D-K3-GoNoGo-Determinismus-Fix** — **UMGESETZT 2026-11-24** (PLM-Song-Plan-Pin, §G196 (GEBOTE.md)); offen: Determinisums-Probe unter RAM-Druck als End-Verifikation + der gepaarte A/B auf dem finalen 17er-Satz.
   2. **Kanalsatz-Evidenz** — Trennung **17 WEIZEN / 0 SPREU** erreicht; gepaarte 45-Paar-A/B auf dem finalen Satz läuft (B1/K/B2); danach §4-Pakete + Hör-Sitzung.
-  3. **DRT-16/RX-12-Externvergleich** — **1–2 Wochen**, sofern RX-Werkzeug verfügbar; sonst extern blockiert (Statusgrenze GESICHERT ≠ PARITAET bleibt).
+  3. **DRT-16-Externvergleich** — **gestrichen 2026-12-16** (RX-12-Maßnahme per User-Entscheid eingestellt; bis eine externe Referenz wieder verfügbar ist, bleibt die Statusgrenze GESICHERT ≠ PARITAET bestehen).
   4. **Rest-Register K0–K4** nach Priorität des SOTA-Defizit-Registers.
 - **Wiederaufnahme:** Messung ist jetzt REPO-KANONISCH (`scripts/gepaarte_messung.py`, UTF-8, kein /tmp-Skript mehr) — nach Reboot: `pgrep -af gepaarte_messung` prüfen (alte Läufe killen!), dann denselben Befehl neu starten; fertige Paare werden über `data/gepaarte_messung.jsonl` übersprungen. Fortschritt: Zeilen der JSONL; Log `/tmp/gepaarte_repo_kind.log`. Bericht der Kampagne: `docs/reports/current/2026-11-25_d_k3_gonogo_drt12_bericht.md` §7.
 
@@ -1197,7 +1199,7 @@ bearbeitet werden“; Bericht `docs/reports/current/2026-12-03_sota_pfad_inventu
     Dieser bereits laufende Parent hat den Aggregat-Fix nicht geladen; der
     nächste Start wird den Aggregat-Fortschritt sofort nachführen.
     E2E-Device-Nachweis und vollständiges 45-Paar-Ergebnis sind noch offen.
-    Kein Klangvorteil oder RX-12-Parität belegt.
+    Kein Klangvorteil oder externe Referenz-Parität belegt.
 
 47. **Lokale Snyk-Befunde gehärtet (2026-11-21):** B3-/Witness-CLIs verwenden
     validierte Allow-Lists und feste Importpfade; URL-Downloads binden jede

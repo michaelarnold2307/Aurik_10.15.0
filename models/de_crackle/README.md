@@ -95,5 +95,5 @@ python infer.py platte.wav out.wav --ckpt vinylnet_base_best.pt --detector detec
   Val SI-SDR +0,48 dB; Best = ep 52 mit +0,58 dB → neu deployt, s. o.). Testsplit-Re-Eval mit dem neuen
   Artefakt ausstehend (§3 des Reports gilt für den Vor-Besten).
 - Nicht auf echten Platten verifiziert; SI-SDR auf Simulation ist nur Indikator — Abschlussmaßstab bleibt
-  der Hörtest gegen iZotope RX 12 (Hörordnung Ebene 4).
+  der Hörtest auf echten Platten (Hörordnung Ebene 4; externe RX-Referenz gestrichen 2026-12-16).
 - Erwartet 44,1 kHz (Inferenz resampelt automatisch, deterministisch polyphase).
