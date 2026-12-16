@@ -31,6 +31,25 @@ if pgrep -f train_job_runner > /dev/null 2>&1; then
   echo "ABBRUCH: anderes Training aktiv (train_job_runner läuft) — Kette 5 wartet."
   exit 2
 fi
+# Pflicht-Check: keine Hörpaar-Erzeugung aktiv (Lehre 2026-12-15): 5 DataLoader-
+# Worker ≈ 5 GB RAM drückten die phase_68-RAM-Prüfung der VinylNet-Paar-Erzeugung
+# unter ihr Budget (Deferral → wertloser Lauf). Hörpaare haben Vorrang.
+if pgrep -f "erstelle_.*hoerpaare" > /dev/null 2>&1; then
+  echo "ABBRUCH: Hörpaar-Erzeugung aktiv — deren phase_68 braucht das volle RAM; Kette 5 wartet."
+  exit 2
+fi
+
+# Preflight vor dem Stunden-Job (Lehre der 4 UTMOS-Fehlanläufe 2026-12-15):
+# Modell-Bau + Checkpoint-Ladung + ein echter Dataset-Forward-Pass in <1 min —
+# Signatur-/Geometrie-/VRAM-Fehler fallen hier statt nach Stunden im Training auf.
+env PYTHONPATH=. $PY -B scripts/train_utmos_finetune.py \
+  --config fusion_stage3_wo_somos \
+  --data_config data/utmos_musik_finetune/data_config.json \
+  --weight models/utmosv2/fold0_s42_best_model.pth \
+  --fold 0 --seed 42 --device cuda --preflight || {
+    echo "ABBRUCH: Preflight fehlgeschlagen — Training nicht gestartet."
+    exit 3
+  }
 
 # ── R1: UTMOSv2-Musik-MOS-Finetune (F8, D-K4-4) ─────────────────────────────
 # Offizieller Feintuning-Modus (models/utmosv2/docs/training.md):

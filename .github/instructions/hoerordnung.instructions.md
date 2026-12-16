@@ -516,6 +516,28 @@ Trennung 2026-11-24 (17/17 Witness-Kanäle), Belege
    0 Scanner-Treffer; die 112 realen Regionen + clean-gewicht-Witness trugen
    den Kanal (q 0,5849→1,0732).
 
+## 8d. Hörpaket-Wahrheit — Pakete, die das Ohr beurteilt (2026-12-15, normativ)
+
+Ein Hörurteil ist nur so gut wie sein Paket. Für jedes §4-Hörpaket gilt:
+
+1. **Ausführungs-Nachweis je Seite.** Ein Flag-Vergleich (AUS vs. AN) verlangt
+   den Nachweis, dass der zu prüfende Produktionspfad in **beiden** Seiten
+   tatsächlich ausgeführt wurde (z. B. geladenes Modell/Checkpoint je Seite).
+   Eine Seite, deren Pfad übersprungen oder RAM-deferiert wurde, macht das Paar
+   ungültig — ein Skip-Vergleich ist kein Flag-Vergleich (Lehre D-K3-178,
+   2026-12-15: A/B liefen bit-identisch, weil der Singleton cachete).
+2. **Paketgröße und Anker.** n ≥ 6 Paare, identische Anker (SHA-gepinnt),
+   Anker-Trefferquote ≥ 0,75. Kleinere Pakete oder ratend beantwortete
+   Sitzungen (Antwort schneller als die Probe dauert) sind ungültig.
+3. **Stimuli-Gesundheit fail-closed.** Jede Paketerzeugung prüft ihre A/B-WAVs
+   mit `scripts/pruefe_stimuli_gesundheit.py` (Rechteck-/Plateau-Signatur,
+   D-K3-180) — ungesunde Pakete werden nie als Hörvorlage freigegeben.
+4. **Natürlicher Pegel.** Der Eingangspegel wird NICHT normalisiert, bevor die
+   Analysen laufen — eine Pegel-Anhebung kann die Träger-Klassifikation kippen
+   (Befund 2026-12-15: shellac→mp3_high, der zu prüfende Pfad lief dadurch nie).
+   Zu leise Fenster (EMERGENCY-STOP-Risiko) werden verworfen, nicht angehoben;
+   Pegel-Matching (§7) betrifft nur die Ausgabeseite.
+
 ## 9. Verhältnis zur normativen Kette
 
 - Kein Widerspruch zu den Mess-Definitionen in `musical_goals.instructions.md`,

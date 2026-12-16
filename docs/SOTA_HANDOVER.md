@@ -1309,6 +1309,11 @@ vorrangig (Widerspruch ⇒ Rollback). Vertrag: `.github/WOHLKLANG_CLAIMS.md`.
   „Regeländerung ⇒ Skript nachziehen" (AGENTS.md §2).
 - Laufende Ketten/Hintergrund-Läufe nicht stören; Trainings sequenziell
   (Job-Locks); Host-Schutz (nice, Thread-Caps, RAM-Guard) respektieren.
+- **GPU-Training nie parallel zur Hörpaar-Erzeugung** (Lehre 2026-12-15):
+  5 DataLoader-Worker ≈ 5 GB RAM drückten die phase_68-RAM-Prüfung der
+  VinylNet-Paar-Erzeugung unter ihr Budget (Deferral → wertloser Lauf).
+  Alle `gpu_kette*.sh` prüfen fail-closed auf laufende `erstelle_*_hoerpaare`-
+  Prozesse und warten — Hörpaare haben Vorrang.
 - Keine Funktion ohne adäquaten Ersatz entfernen (User-Vorgabe 2026-10-28).
 
 ## 6. Verifikations-Befehle

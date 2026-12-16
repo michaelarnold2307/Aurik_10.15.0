@@ -136,10 +136,14 @@ def test_leeres_audio_fallback_warnung(caplog) -> None:
 
 
 def test_fehlendes_artefakt_warnung(caplog) -> None:
-    """Kein trainiertes Artefakt: §V6-Warnung + Heuristik-Gewichte (kein stiller Fallback)."""
+    """Kein trainiertes Artefakt: §V6-Warnung + Heuristik-Gewichte (kein stiller Fallback).
+
+    `checkpoint=None` bedeutet seit dem 2026-12-11-Durchbruch AUTO-Load des
+    Produktions-Artefakts — Heuristik wird über einen explizit fehlenden Pfad
+    erzwungen."""
     with caplog.at_level(logging.WARNING):
-        r = rr.Rt60Regressor(checkpoint=None)
-    assert r.source in ("heuristic", "heuristic_fallback")
+        r = rr.Rt60Regressor(checkpoint=Path("/__nicht_vorhanden__/rt60_regressor.npz"))
+    assert r.source == "heuristic"
     assert any("ohne trainiertes Artefakt" in rec.message for rec in caplog.records)
 
 
@@ -199,3 +203,95 @@ def test_fassade_estimate_rt60_regression() -> None:
     assert est is not None
     assert isinstance(est, float)
     assert rr.RT60_MIN_S <= est <= rr.RT60_MAX_S
+
+
+# ── Real-RIR-Beschaffung (2026-12-16, SOTA-M15) ──────────────────────────────
+
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _lade_train_script():
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("train_rt60", _ROOT / "scripts" / "train_rt60_regressor.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["train_rt60"] = mod  # dataclasses-Annotationen brauchen den Modul-Namespace
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _lade_manifest_script():
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location(
+        "rir_manifest_real", _ROOT / "scripts" / "erstelle_rir_manifest_real.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["rir_manifest_real"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _schreibe_test_wav(path: Path, x: np.ndarray, sr: int) -> None:
+    import wave
+
+    pcm = (np.clip(x, -1.0, 1.0) * 32767.0).astype(np.int16)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm.tobytes())
+
+
+def test_lade_real_rir_paare_ohne_manifest(tmp_path, monkeypatch) -> None:
+    """Ohne Manifest: leere Rückgabe (Datenlücke wird ehrlich gemeldet, kein Crash)."""
+    mod = _lade_train_script()
+    monkeypatch.setattr(mod, "_REAL_MANIFEST", tmp_path / "fehlt.json")
+    monkeypatch.setattr(mod, "_RIR_WAV_DIR", tmp_path)
+    pfade, gts = mod.lade_real_rir_paare()
+    assert pfade == []
+    assert gts == []
+
+
+def test_lade_real_rir_paare_mit_manifest(tmp_path, monkeypatch) -> None:
+    """Manifest + WAV ⇒ Paar wird geladen (GT aus Manifest, nicht aus Dateiname)."""
+    import json
+
+    mod = _lade_train_script()
+    monkeypatch.setattr(mod, "_RIR_WAV_DIR", tmp_path)
+    manifest = tmp_path / "rir_real_manifest.json"
+    monkeypatch.setattr(mod, "_REAL_MANIFEST", manifest)
+    x = _synth_reverb(0.7, seed=7)
+    _schreibe_test_wav(tmp_path / "real_01.wav", x, SR)
+    manifest.write_text(
+        json.dumps({"entries": [{"file": "real_01.wav", "gt_rt60_s": 0.71, "quelle": "t", "lizenz": "CC-BY-4.0"}]}),
+        encoding="utf-8",
+    )
+    pfade, gts = mod.lade_real_rir_paare()
+    assert [p.name for p in pfade] == ["real_01.wav"]
+    assert gts == [0.71]
+
+
+def test_gt_rt60_s_rekonstruiert_exponentiell() -> None:
+    """GT-Schätzer (Schroeder/T30) rekonstruiert ein sauberes Exponential ≈ ±25 %."""
+    mod = _lade_manifest_script()
+    for soll in (0.3, 0.8, 1.8):
+        t = np.arange(int(SR * max(2.5, soll * 3.0)), dtype=np.float64) / SR
+        env = np.exp(-6.9078 * t / soll)
+        rng = np.random.default_rng(int(soll * 100))
+        x = (rng.standard_normal(t.size) * env).astype(np.float32)
+        gt = mod.gt_rt60_s(x, SR)
+        assert np.isfinite(gt), f"soll={soll} gt={gt}"
+        assert abs(gt - soll) / soll < 0.25, f"soll={soll} gt={gt}"
+
+
+def test_gt_rt60_s_rauschboden_liefert_kein_unendlich() -> None:
+    """Reines Rauschen (kein Abkling) ⇒ endliches Ergebnis oder Skip — nie Explosion."""
+    mod = _lade_manifest_script()
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal(SR * 2).astype(np.float32)
+    gt = mod.gt_rt60_s(x, SR)
+    if gt is not None:
+        assert np.isfinite(gt)

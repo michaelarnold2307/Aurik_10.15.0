@@ -178,6 +178,25 @@ def _vinylnet_ladestand() -> str | None:
     return get_vinylnet_decrackle_plugin().loaded_checkpoint
 
 
+def _vinylnet_maske_aktiv(segment: np.ndarray, sr: int) -> bool:
+    """Masken-Nachweis: findet der VinylNet-Detektor auf dem Fenster überhaupt
+    etwas (mask_samples > 0)? Sonst wäre VinylNet auf beiden Seiten Passthrough
+    (A==B) und das Fenster kein hörbarer Vergleich (Befund 2026-12-15)."""
+    from plugins.vinylnet_decrackle_plugin import (
+        get_vinylnet_decrackle_plugin,
+        set_vinylnet_retrain_preference,
+    )
+
+    set_vinylnet_retrain_preference(False)  # Basis; der A-Run lädt ohnehin frisch
+    plugin = get_vinylnet_decrackle_plugin()
+    try:
+        _, meta = plugin.process(np.asarray(segment, dtype=np.float32), int(sr))
+    except Exception as exc:  # pragma: no cover - §V6 (copilot-instructions.md)
+        print(f"WARNUNG: VinylNet-Masken-Test fehlgeschlagen: {exc}", file=sys.stderr)
+        return False
+    return bool(int(meta.get("mask_samples", 0)) > 0)
+
+
 def _pruefe_gesundheit(out: Path) -> None:
     """Fail-closed Stimuli-Gesundheitsprüfung (D-K3-180-Lehre): jede Paketerzeugung
     prüft ihre A/B-WAVs, bevor das Paket als Hörvorlage freigegeben wird."""
@@ -206,6 +225,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--sekunden", type=float, default=10.0)
     ap.add_argument("--paare", type=int, default=6)
+    ap.add_argument(
+        "--nur-vorauswahl",
+        action="store_true",
+        help="Nur Phase 1: Vor-Filter + Masken-Nachweis laufen lassen und die tauglichen "
+        "Kandidaten ausgeben, ohne die stundenlangen A/B-Restores — der Vorab-Check "
+        "gegen teure Fehlanläufe (Lehre 2026-12-15).",
+    )
     args = ap.parse_args(argv)
 
     rng = np.random.default_rng(args.seed)
@@ -221,9 +247,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FEHLER: nur {len(kandidaten)} Vinyl/Clicks-Proben für {args.paare} Paare", file=sys.stderr)
         return 2
     gesehen: set[tuple[str, str]] = set()
+    # Phase 1 — Vorauswahl: ALLE Vor-Filter-Scans am Anfang, solange der
+    # Prozess frisch ist (Lehre 2026-12-15: nach mehreren Restores evakuiert der
+    # PluginLifecycleManager Scanner-Modelle, die Material-Klassifikation driftet
+    # und der Vor-Filter verwirft taugliche Kandidaten). Zusätzlich Masken-Nachweis:
+    # nur Fenster, auf denen der VinylNet-Detektor wirklich etwas findet
+    # (mask_samples > 0) — sonst wären A und B bit-identisch.
+    vorauswahl: list[tuple[str, str, int, np.ndarray]] = []
     for schaden_pfad in kandidaten:
-        if len(schluessel) >= args.paare:
-            break
         rezept = schaden_pfad.name.split("(")[-1].split(")")[0].strip()
         stamm = schaden_pfad.stem.split(" (")[0][:50]
         if (stamm, rezept) in gesehen:
@@ -232,12 +263,31 @@ def main(argv: list[str] | None = None) -> int:
         fenster = int(args.sekunden * sr)
         if len(audio) < fenster:
             continue
-        # Fenster-Wahl über die phase_68-Auslösebedingungen des Produktions-
-        # Scanners (crackle > 0,15 ∨ clicks > 0,25) statt blindem Klick-Argmax.
         segment = _phase68_fenster(audio, sr, fenster, 0.4)
         if segment is None:
             # Kein Fenster würde phase_68 einplanen ⇒ kein Basis/Retrain-Vergleich möglich.
             continue
+        if not _vinylnet_maske_aktiv(segment, sr):
+            # Detektor findet nichts ⇒ VinylNet-Passthrough auf beiden Seiten ⇒ kein Hör-Unterschied.
+            continue
+        vorauswahl.append((stamm, rezept, sr, segment))
+        gesehen.add((stamm, rezept))
+    if args.nur_vorauswahl:
+        for i, (stamm, rezept, _sr, _seg) in enumerate(vorauswahl, 1):
+            print(f"{i:2d}. {stamm} ({rezept})")
+        print(f"VORAUSWAHL: {len(vorauswahl)} taugliche Kandidaten (benötigt: {args.paare})")
+        return 0
+    if len(vorauswahl) < args.paare:
+        print(
+            f"FEHLER: nur {len(vorauswahl)} taugliche Kandidaten für {args.paare} Paare "
+            "(phase_68-Auslösung + Masken-Nachweis)",
+            file=sys.stderr,
+        )
+        return 2
+    # Phase 2 — Paar-Erzeugung über die vorausgewählten Fenster.
+    for stamm, rezept, sr, segment in vorauswahl:
+        if len(schluessel) >= args.paare:
+            break
         basis = _produktionspfad_lauf(segment, sr, retrain=False)
         if _vinylnet_ladestand() not in _BASIS_CHECKPOINTS:
             # Phase 68 lief auf der Basis-Seite nicht (RAM-Deferral o. ä.) —
@@ -260,7 +310,20 @@ def main(argv: list[str] | None = None) -> int:
         _wav_schreiben(_ausgabe_pfad(out, f"{slug}_{rezept}_A.wav"), retrain_out if a_ist_retrain else basis, sr)
         _wav_schreiben(_ausgabe_pfad(out, f"{slug}_{rezept}_B.wav"), basis if a_ist_retrain else retrain_out, sr)
         schluessel[f"{slug}_{rezept}"] = "A=retrain" if a_ist_retrain else "A=basis"
-        gesehen.add((stamm, rezept))
+        # Fortschritts-Manifest: überlebt Reboot/Abbruch (Lehre 2026-12-16).
+        (out / "fortschritt.json").write_text(
+            json.dumps(
+                {
+                    "gesamt": args.paare,
+                    "fertig": len(schluessel),
+                    "paare": sorted(schluessel),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
     if len(schluessel) < args.paare:
         print(f"FEHLER: nur {len(schluessel)} wirksame Paare erzeugt (< {args.paare})", file=sys.stderr)
         return 2

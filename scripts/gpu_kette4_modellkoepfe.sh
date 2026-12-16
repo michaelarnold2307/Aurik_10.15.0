@@ -31,6 +31,14 @@ if pgrep -f "train_job_runner" > /dev/null 2>&1; then
   exit 2
 fi
 
+# ── Pflicht-Check: keine Hörpaar-Erzeugung parallel (Lehre 2026-12-15) ──────────
+# 5 DataLoader-Worker ≈ 5 GB RAM drückten die phase_68-RAM-Prüfung der
+# VinylNet-Paar-Erzeugung unter ihr Budget (Deferral → wertloser Lauf).
+if pgrep -f "erstelle_.*hoerpaare" > /dev/null 2>&1; then
+  echo "ABBRUCH: Hörpaar-Erzeugung aktiv — deren phase_68 braucht das volle RAM; Kette 4 wartet."
+  exit 2
+fi
+
 R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 
 # ── Vorbereitung: deterministische Trainingsdaten-Synthese (Seed 42, §G5) ───────

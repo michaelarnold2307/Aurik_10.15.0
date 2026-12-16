@@ -15,6 +15,17 @@ PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
 export PYTHONPATH=.
 R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 
+# Pflicht-Checks (Lehre 2026-12-15): kein anderes Training UND keine Hörpaar-
+# Erzeugung parallel — deren phase_68-RAM-Prüfung deferiert sonst (wertloser Lauf).
+if pgrep -f train_job_runner > /dev/null 2>&1; then
+  echo "ABBRUCH: anderes Training aktiv (train_job_runner läuft) — Kette 3 wartet."
+  exit 2
+fi
+if pgrep -f "erstelle_.*hoerpaare" > /dev/null 2>&1; then
+  echo "ABBRUCH: Hörpaar-Erzeugung aktiv — deren phase_68 braucht das volle RAM; Kette 3 wartet."
+  exit 2
+fi
+
 echo "=== R1: SOTA-M8 A-SPADE Echt-Training (Resume ab Epoche 4, MUSDB18-HQ) ==="
 # Bedingtes Resume: bei vorhandenem Checkpoint fortsetzen (sonst ging der
 # Stand Epoche 3 verloren), sonst frisch starten (§G5).

@@ -302,6 +302,7 @@ Jedes VERBOT definiert eine unzulässige Handlung. Verstöße sind Build-Fehler.
 **VERBOTEN: Symptombehandlung statt Ursachenbehebung.**
 - Keine phasen-individuellen Schwellwerte als Workaround.
 - Alle Stärke-Entscheidungen fließen zentral über `global_scalar`.
+- **Flag-Wirkungs-Nachweis (Lehre D-K3-178, 2026-12-15):** Ein `use_*`-Schalter gilt erst als wirksam, wenn ein **Gleich-Prozess-Flip-Test** existiert — die Registry `FLIP_NACHWEIS_PFLICHT` (`backend/core/music_model_flags.py`) nennt die Testdatei, das Pre-Commit-Gate `aurik-flag-wirkung-gate` (Stufe D) erzwingt fail-closed, dass sie den Schalter im selben Prozess umschaltet (Assign/setattr/monkeypatch-Muster). Eine statische Lesestelle genügt NICHT: ein gecachter Singleton kann den Flip verschlucken (Befund: A/B liefen bit-identisch, obwohl das Gate „alle wirksam“ meldete). Neue klangwirksame Schalter gehören bei Verdrahtung in die Registry.
 
 ### §V8 — Song-Cross-Contamination-Verbot
 **VERBOTEN: Zustand eines Songs beeinflusst die Verarbeitung eines anderen.**

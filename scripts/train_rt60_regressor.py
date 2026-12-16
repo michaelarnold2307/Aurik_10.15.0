@@ -64,9 +64,16 @@ _RIR_NAME_PATTERN = re.compile(
     r"rir_sim_(?P<id>\d+)_w(?P<w>[\d.]+)_l(?P<l>[\d.]+)_h(?P<h>[\d.]+)_rt60_(?P<rt60>[\d.]+)\.wav$",
     re.IGNORECASE,
 )
+# Echt-RIR-Konvention (scripts/erstelle_echt_rir_korpus.py): rir_sim_echt_<id>_rt60_<t30>.wav
+_RIR_ECHT_NAME_PATTERN = re.compile(
+    r"rir_sim_echt_(?P<id>\d+)_rt60_(?P<rt60>[\d.]+)\.wav$",
+    re.IGNORECASE,
+)
 
 MANIFEST_PATH = _PROJECT_ROOT / "models" / "rt60" / "rir_manifest.json"
 CHECKPOINT_PATH = _PROJECT_ROOT / "models" / "rt60" / "rt60_regressor_v1.npz"
+_REAL_MANIFEST = _PROJECT_ROOT / "models" / "rt60" / "rir_real_manifest.json"
+_RIR_WAV_DIR = _PROJECT_ROOT / "data" / "rir_korpus_real" / "wav"
 
 
 # ── Daten-Inventar ───────────────────────────────────────────────────────────
@@ -89,8 +96,8 @@ class RirEntry:
 
 
 def _parse_gt_from_name(filename: str) -> float | None:
-    """GT-RT60 aus dem Dateinamen parsen (DFN-Simulations-Konvention)."""
-    m = _RIR_NAME_PATTERN.search(filename)
+    """GT-RT60 aus dem Dateinamen parsen (Sim- und Echt-Konvention)."""
+    m = _RIR_NAME_PATTERN.search(filename) or _RIR_ECHT_NAME_PATTERN.search(filename)
     if not m:
         return None
     try:
@@ -251,6 +258,29 @@ def save_checkpoint(
 # ── Hauptprogramm ────────────────────────────────────────────────────────────
 
 
+def lade_real_rir_paare(max_n: int = 6000) -> tuple[list[Path], list[float]]:
+    """Real-RIR-Paare aus dem Beschaffungs-Manifest laden (GT per Schroeder-EDC,
+    ISO-3382-T30-Verfahren — scripts/erstelle_rir_manifest_real.py).
+
+    Leere Rückgabe = noch keine realen RIRs beschafft (Datenlücke D-K2-5-Muster,
+    ehrlich dokumentiert — kein stiller Simulations-Ersatz)."""
+    if not _REAL_MANIFEST.is_file():
+        return [], []
+    try:
+        payload = json.loads(_REAL_MANIFEST.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        logger.warning("Real-RIR-Manifest unlesbar — übersprungen (§V6 (copilot-instructions.md))")
+        return [], []
+    pfade: list[Path] = []
+    gts: list[float] = []
+    for e in payload.get("entries", [])[:max_n]:
+        p = _RIR_WAV_DIR / str(e["file"])
+        if p.is_file():
+            pfade.append(p)
+            gts.append(float(e["gt_rt60_s"]))
+    return pfade, gts
+
+
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -267,18 +297,23 @@ def main() -> None:
     p.add_argument("--inventory-only", action="store_true", help="Nur Inventar, kein Training")
     args = p.parse_args()
 
-    # 1) Inventar der lokalen RIR-Simulationen
+    # 1) Inventar der lokalen RIR-Simulationen + Real-RIR-Korpus (autonom beschafft)
     entries = inventory_rirs(_PROJECT_ROOT)
     n_gt = sum(1 for e in entries if e.gt_rt60_from_name is not None)
+    n_echt = sum(1 for e in entries if _RIR_ECHT_NAME_PATTERN.search(e.filename))
+    real_pfade, real_gts = lade_real_rir_paare()
     logger.info(
-        "Daten-Inventar: %d RIR-Simulationen gefunden, davon %d mit GT-RT60 aus Dateiname",
+        "Daten-Inventar: %d RIR-Simulationen (%d mit GT aus Dateiname) + %d Real-RIRs "
+        "(GT per Schroeder-EDC aus Messung)",
         len(entries),
         n_gt,
+        len(real_pfade),
     )
-    if n_gt == 0:
+    if n_gt == 0 and len(real_pfade) == 0:
         logger.warning(
-            "Datenlücke (D-K2-5-Muster): keine RIR-Simulationen mit GT-RT60 im Dateinamen — "
-            "Echt-Training nicht möglich. Nur Synth-Smoke-Test. (§V6 (copilot-instructions.md))"
+            "Datenlücke (D-K2-5-Muster): weder RIR-Simulationen mit GT im Dateinamen "
+            "noch Real-RIRs beschafft — Echt-Training nicht möglich. Nur Synth-Smoke-Test. "
+            "(§V6 (copilot-instructions.md))"
         )
     write_manifest(entries, args.manifest_out)
 
@@ -295,7 +330,7 @@ def main() -> None:
         )
         feats, targets = build_synth_pairs(args.n_synth, args.sr, args.seed)
     else:
-        if n_gt == 0:
+        if n_gt == 0 and len(real_pfade) == 0:
             logger.warning(
                 "Kein --smoke und keine GT-RIRs — abgebrochen (§V6 (copilot-instructions.md)). "
                 "Nutze --smoke für den deterministischen CPU-Smoke-Test."
@@ -317,25 +352,59 @@ def main() -> None:
                 targets_list.append(e.gt_rt60_from_name)
             except Exception as exc:  # pylint: disable=broad-except
                 logger.warning("RIR %s nicht lesbar (%s) — übersprungen (§V6 (copilot-instructions.md))", e.path, exc)
+        # Real-RIRs mit Manifest-GT (autonome Beschaffung 2026-12-16)
+        for pfad, gt in zip(real_pfade, real_gts):
+            try:
+                with wave.open(str(pfad), "rb") as w:
+                    sr = w.getframerate()
+                    raw = w.readframes(w.getnframes())
+                x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+                edc = schroeder_edc_db(x)
+                feats_list.append(_decay_features(edc, sr))
+                targets_list.append(gt)
+            except Exception as exc:  # pylint: disable=broad-except
+                logger.warning(
+                    "Real-RIR %s nicht lesbar (%s) — übersprungen (§V6 (copilot-instructions.md))", pfad, exc
+                )
         if not feats_list:
             logger.warning("Keine lesbaren GT-RIRs — abgebrochen (§V6 (copilot-instructions.md))")
             return
         feats = np.stack(feats_list)
         targets = np.asarray(targets_list, dtype=np.float64)
-        logger.warning(
-            "Echt-Training auf nur %d RIR(s) — statistisch nicht belastbar (Datenlücke D-K2-5-Muster). "
-            "Checkpoint nur als Platzhalter markieren, kein Flag-Flip ohne Gate.",
-            len(targets),
-        )
+        if len(real_pfade) == 0 and n_echt == 0:
+            logger.warning(
+                "Training auf %d Simulations-RIR(s) ohne Real-Anteil (kein Echt-Korpus, "
+                "kein Real-Manifest) — statistisch nicht belastbar (Datenlücke D-K2-5-Muster). "
+                "Checkpoint nur als Platzhalter markieren, kein Flag-Flip ohne Gate.",
+                len(targets),
+            )
+        else:
+            logger.info(
+                "Training auf %d RIR-Paaren: %d Echt-Messungen (GT aus Dateiname, OpenAIR/MIT) "
+                "+ %d Real-Manifest-RIRs (Schroeder-EDC) + %d Simulationen — Real-Anteil "
+                "erfüllt die D-K2-5-Anforderung.",
+                len(targets),
+                n_echt,
+                len(real_pfade),
+                len(targets) - n_echt - len(real_pfade),
+            )
 
-    weights, bias = train_ridge(feats, targets, l2=args.l2)
+    # Deterministischer Holdout-Split (20 %, Seed-gepinnt §G5 (copilot-instructions.md))
+    rng = np.random.default_rng(args.seed)
+    perm = rng.permutation(len(targets))
+    n_test = max(1, int(round(len(targets) * 0.2)))
+    idx_test, idx_train = perm[:n_test], perm[n_test:]
+    weights, bias = train_ridge(feats[idx_train], targets[idx_train], l2=args.l2)
 
-    # Plausibilitäts-Check (Bestimmtheitsmaß, deterministisch)
-    pred = feats @ weights + bias
-    ss_res = float(np.sum((pred - targets) ** 2))
-    ss_tot = float(np.sum((targets - np.mean(targets)) ** 2))
-    r2 = 1.0 - ss_res / (ss_tot + 1e-12)
-    logger.info("R² auf dem Trainingssatz: %.4f (Bestimmtheitsmaß, informativ)", r2)
+    def _r2(f: np.ndarray, t: np.ndarray) -> float:
+        pred = f @ weights + bias
+        ss_res = float(np.sum((pred - t) ** 2))
+        ss_tot = float(np.sum((t - np.mean(t)) ** 2))
+        return 1.0 - ss_res / (ss_tot + 1e-12)
+
+    r2_train = _r2(feats[idx_train], targets[idx_train])
+    r2_holdout = _r2(feats[idx_test], targets[idx_test])
+    logger.info("R² Train %.4f | Holdout %.4f (%d/%d Paare)", r2_train, r2_holdout, len(idx_train), len(idx_test))
 
     manifest = {
         "sota_measure": "SOTA-M15 (KP-10)",
@@ -343,12 +412,14 @@ def main() -> None:
         "n_features": N_FEATURES,
         "l2": args.l2,
         "seed": args.seed,
-        "r2_train": r2,
+        "r2_train": r2_train,
+        "r2_holdout": r2_holdout,
         "rt60_min_s": RT60_MIN_S,
         "rt60_max_s": RT60_MAX_S,
         "data_note": (
-            "Datenlücke dokumentiert (Muster D-K2-5): nur 1 lokale RIR-Simulation im Repo; "
-            "keine echten RIR-Aufnahmen. Smoke-Training auf synthetischen RIRs (§V6 (copilot-instructions.md))."
+            f"{len(targets)} RIR-Paare: {len(real_pfade)} Real-RIRs (Manifest-GT, Schroeder-EDC) "
+            f"+ {len(targets) - len(real_pfade)} GT-aus-Dateiname (Sim+Echt-Korpus). "
+            "Holdout deterministisch (20 %, Seed-gepinnt)."
         ),
     }
     save_checkpoint(args.out, weights, bias, seed=args.seed, manifest=manifest)

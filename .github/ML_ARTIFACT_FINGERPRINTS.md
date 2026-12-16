@@ -3,7 +3,7 @@
 > **Erzeugt von** `scripts/model_artifact_probe.py` (§III.13 (copilot-instructions.md) — Evidenzpflicht).
 > Die Tabelle nennt **gemessene** Architektur-Fingerabdrücke (Mel-Bänder, Upsample-Faktor, Kanalbreiten, Parameterzahl, Hparams, Dtype-Mix) — **keine** Domänen-Behauptung. Ob ein Artefakt Musik- oder sprach-trainiert ist, entscheidet sich an Trainings-Skript, Modell-Karte, SHA-Identität oder einem widerspruchsfreien Plugin-Header; fehlt das, gilt die Domäne als `unbekannt`.
 
-**Bestand:** 95 Verzeichnisse · 495 Artefakte · 60.0 GB.
+**Bestand:** 95 Verzeichnisse · 496 Artefakte · 61.5 GB.
 
 ## Verzeichnis-Übersicht
 
@@ -42,11 +42,11 @@
 | `fcpe` | 2 | 131.8 MB | LICENSE, README.md |
 | `flashsr` | 31 | 41.0 MB | README.md |
 | `forensics` | 1 | 491.4 KB | — |
+| `fusion_stage3_wo_somos` | 2 | 1.5 GB | — |
 | `gacela` | 3 | 533.0 MB | LICENSE, README.md |
 | `gacela_upstream` | 0 | 0 B | LICENSE, README.md |
 | `gender_head` | 2 | 1.0 MB | — |
 | `harmonic_inpainting` | 3 | 2.3 GB | — |
-| `hifi_gan` | 1 | 3.6 MB | **archiviert 2026-12-13** → `_archive_20261028/hifi_gan` |
 | `hubert` | 1 | 361.2 MB | — |
 | `kim_inst` | 1 | 63.7 MB | — |
 | `kim_vocal_2` | 1 | 63.7 MB | — |
@@ -485,6 +485,13 @@
 | --- | --- | --- | --- |
 | `clap_material_head.npz` | 491.4 KB | `f30bd29cb8d70908…` | 4 Zip-Einträge |
 
+### `fusion_stage3_wo_somos`
+
+| Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
+| --- | --- | --- | --- |
+| `fold0_s42_best_model.pth` | 780.6 MB | `6877605b2ba53bf4…` | 204.29 M Params; 440 Stubs ohne Formangabe |
+| `fold0_s42_last_model.pth` | 780.6 MB | `8a27134bc70c8747…` | 204.29 M Params; 440 Stubs ohne Formangabe |
+
 ### `gacela`
 
 **Lokale Karten/Lizenzen:**
@@ -522,21 +529,6 @@
 | `inpainting_best.onnx` | 769.2 MB | `77f3e663fbdd56ff…` | 201.50 M Params; IN ['batch', 'time', 1], ['batch']; OUT ['batch', 'time', 1]; ops: Constant×806, Mul×314, Add×239, Unsqueeze×209 |
 | `inpainting_best.pt` | 768.7 MB | `f8765d14564e65c0…` | 201.50 M Params |
 | `inpainting_mask_best.onnx` | 770.7 MB | `17e8f7e524c802bc…` | 201.89 M Params; IN ['batch', 'time', 2], ['batch']; OUT ['batch', 'time', 1]; ops: Constant×806, Mul×314, Add×239, Unsqueeze×209 |
-
-### `hifi_gan`
-
-> **ARCHIVIERT 2026-12-13** (D-K2-1-Nachtrag): kein öffentlicher 256-Kanal-Checkpoint
-> identifizierbar (`jaketae/hifigan-lj-v1` = 512 Kanäle; `ntt123/hifigan_ljs_22k` ohne
-> Modell-Artefakt); `sota_speech_superres` hat keine Produktions-Aufrufer ⇒
-> Verzeichnis nach `models/_archive_20261028/hifi_gan/` verschoben.
-> **Nutzenfrage Musik (User 2026-12-13):** ein MUSIK-trainierter HiFi-GAN hätte keine
-> marginale Rolle — HF-Rekonstruktion ist mit MUSDB-trainierten Modellen besetzt
-> (FlashSR-F4, BW-V5), die Vocoder-Kette mit jüngeren Generationen (Miipher-DiT,
-> BigVGAN-v2, vocos-48k); Zoo-Befund 2026-10-06 + K0-C-Timbre-NO-GO.
-
-| Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
-| --- | --- | --- | --- |
-| `hifi_gan.onnx` | 3.6 MB | `b36be9f4b23132ba…` | 0.93 M Params; IN [1, 80, 'seq_length']; OUT [1, 'seq_length', 2560]; ops: LeakyRelu×77, Conv×74, Add×44, ConvTranspose×4 |
 
 ### `hubert`
 
@@ -1162,7 +1154,7 @@
 
 | Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
 | --- | --- | --- | --- |
-| `witness.pt` | 2.6 MB | `a2c08175b7c9979b` | 0,67 M Params im Checkpoint; aktiver Head = 1→1-Linear (Flat-Top-Waveform-Feature, 2026-12-12 — Mel-CRNN war clipping-blind) |
+| `witness.pt` | 2.6 MB | `42d6e917352d516e…` | 0.67 M Params; 3 Stubs ohne Formangabe |
 
 ### `witness_compression_artifacts`
 

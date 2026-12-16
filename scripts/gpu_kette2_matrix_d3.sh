@@ -27,6 +27,17 @@ PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
 export PYTHONPATH=.
 R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 
+# Pflicht-Checks (Lehre 2026-12-15): kein anderes Training UND keine Hörpaar-
+# Erzeugung parallel — deren phase_68-RAM-Prüfung deferiert sonst (wertloser Lauf).
+if pgrep -f train_job_runner > /dev/null 2>&1; then
+  echo "ABBRUCH: anderes Training aktiv (train_job_runner läuft) — Kette 2 wartet."
+  exit 2
+fi
+if pgrep -f "erstelle_.*hoerpaare" > /dev/null 2>&1; then
+  echo "ABBRUCH: Hörpaar-Erzeugung aktiv — deren phase_68 braucht das volle RAM; Kette 2 wartet."
+  exit 2
+fi
+
 echo "=== D3-1: DiffWave-Vokal-Inpaint (S1 -1,7 dB Beleg) ==="
 R --name d3_diffwave_vokal --ckpt-dir models/diffwave_vocal_inpaint --phase matrix_d3 \
   --cmd "env PYTHONPATH=. $PY -B scripts/train_diffwave_vocal_inpaint.py --epochs 30" \

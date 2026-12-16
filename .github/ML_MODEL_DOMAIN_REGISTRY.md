@@ -199,6 +199,7 @@ ONNX-Artefakte (Encoder, Decoder, Ende-zu-Ende) — deckungsgleich mit
 | `wav2vec2-base` | Wav2Vec2 (Sprache) | Offline-Fallback für UTMOS | niedrig |
 | `silero` | Silero VAD **English v5** (Sprache) | Sprach-/Gesangspräsenz | VAD auf Musik unzuverlässig |
 | `utmosv2` | **VoiceMOS** Challenge (Sprache) | MOS-Proxy (Plugin „Musik-orientiert") | Modell ist sprach-trainiert; `use_utmos_music=False` |
+| `fusion_stage3_wo_somos` | UTMOS-F8-Finetune-Checkpoints (Kette 5, Training-Ausgaben auf 4-Quellen-**Musik**-Ratings, D-K4-4) | Musik-MOS-Finetune-Basis (noch nicht deployed) | Backbone sprach-vortrainiert; Finetune-Domäne Musik — Deploy erst nach §4/Gate |
 | `resemblyzer` | GE2E/LibriSpeech (Sprache) | Sprecher-Identität | `use_resemblyzer_music=False` |
 | `nvsr` | **Zwei Artefakte (Verifikation 2026-10-07, D-K2-4):** `nvsr.onnx` = byte-identisch zum FlashSR-Produktionsexport ⇒ **Musik** (BW-Extension, SBR-Kern 8–16 kHz in phase_06 verdrahtet); `nvsr.ts` = echtes NVSR (Sprache, 8→48 kHz, 132 k Par.) ohne Ladepfad | `nvsr.onnx` = bewusste Eskalationsstufe des nvsr_plugin („onnx“/„flashsr_onnx“); `hybrid_nvsr` liefert nur Status | Deployt: kein Sprache-auf-Musik-Risiko (Alias = Musik); `nvsr.ts` verwaist → D-K0-10 |
 | `aero` | slp-rl/aero SR 12→48 kHz (Sprache) | BWE-Challenger (nicht verdrahtet) | würden Musik-F4 verdrängen |
