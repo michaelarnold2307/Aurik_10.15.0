@@ -17,13 +17,17 @@ if str(PROJECT_ROOT) not in sys.path:
 from scripts.pruefe_stimuli_gesundheit import (
     DECKE_GRENZE,
     FRAC_GRENZE,
+    SCHMALBAND_DOMINANZ,
+    SCHMALBAND_STATIONAER,
     hat_pegel_loch,
+    hat_schmalband_artefakt,
     ist_uebersteuert,
     ist_zerstoert,
     main,
     pegel_loch_db,
     pruefe_sitzung,
     rechteck_signatur,
+    schmalband_artefakt,
     teile_versuch,
 )
 
@@ -118,7 +122,7 @@ def test_sitzung_ordnet_zerstoerte_seite_zu(tmp_path: Path) -> None:
     assert (befund["n"], befund["gesund"], befund["zerstoert"], befund["unbelegt"]) == (3, 1, 1, 1)
     assert befund["versuche_zerstoert"][0]["seiten"] == ["kandidat"]
     assert main(["--sitzung", str(sitzung), "--json", str(tmp_path / "out.json")]) == 3
-    assert json.loads((tmp_path / "out.json").read_text())["schema"] == "aurik.stimuli_gesundheit/2"
+    assert json.loads((tmp_path / "out.json").read_text())["schema"] == "aurik.stimuli_gesundheit/3"
 
 
 def test_sitzung_pegel_loch_nur_fuer_witness_fail_closed(tmp_path: Path) -> None:
@@ -149,3 +153,73 @@ def test_sitzung_pegel_loch_nur_fuer_witness_fail_closed(tmp_path: Path) -> None
     assert main(["--sitzung", str(sitzung)]) == 3
     assert pegel_loch_db(bestand[:, None], 0.5 * bestand[:, None], SR) == pytest.approx(0.0, abs=0.1)
     assert hat_pegel_loch(None) is False
+
+
+# ── Schmalband-Arm (D-K3-113 Folge-Schritt ②, kalibriert 2026-12-19) ──
+
+
+def test_schmalband_buzz_wird_erkannt() -> None:
+    """Injizierter stationärer Ton im Delta ohne Bestand-Gegenstück flaggt — auch leise."""
+    bestand = _musik(7, n=SR * 6)
+    t = np.arange(bestand.shape[0]) / SR
+    for db in (-32.0, -40.0):
+        buzz = (10 ** (db / 20.0)) * np.sin(2 * np.pi * 180.0 * t)
+        artef = schmalband_artefakt(bestand, bestand + buzz, SR)
+        assert artef is not None
+        assert artef["f_anteil"] >= SCHMALBAND_STATIONAER, artef
+        assert artef["s_med"] >= SCHMALBAND_DOMINANZ, artef
+        assert artef["bestand_anteil"] <= 0.10, artef
+        assert hat_schmalband_artefakt(artef)
+
+
+def test_schmalband_gesundes_musikpaar_flaggt_nicht() -> None:
+    """Verschiedene Musik = kein stationärer Einzel-Bin im Delta (Kalibrier-Nullfall)."""
+    bestand = _musik(7, n=SR * 6)
+    kandidat = _musik(8, n=SR * 6)
+    artef = schmalband_artefakt(bestand, kandidat, SR)
+    assert not hat_schmalband_artefakt(artef)
+
+
+def test_schmalband_hum_entfernung_ist_kein_artefakt() -> None:
+    """Delta = entferntes Bestand-Gegenstück (Hum) ⇒ legitim, kein Artefakt."""
+    bestand = _musik(7, n=SR * 6)
+    t = np.arange(bestand.shape[0]) / SR
+    hum = (10 ** (-26.0 / 20.0)) * np.sin(2 * np.pi * 50.0 * t)
+    artef = schmalband_artefakt(bestand + hum, bestand, SR)
+    assert artef is not None and artef["f_anteil"] >= SCHMALBAND_STATIONAER, artef
+    assert not hat_schmalband_artefakt(artef), "Bestand-Gegenstück muss den Arm unterdrücken"
+
+
+def test_schmalband_durchreichung_kein_befund() -> None:
+    """Kandidat == Bestand: Delta ist Stille ⇒ kein Fenster messbar, kein Befund."""
+    bestand = _musik(7, n=SR * 6)
+    assert schmalband_artefakt(bestand, bestand, SR) is None
+    assert hat_schmalband_artefakt(None) is False
+
+
+def test_sitzung_schmalband_nur_fuer_witness_fail_closed(tmp_path: Path) -> None:
+    """D-K3-180-Muster: Schmalband-Artefakt sperrt witness_*-Paare, sonst report-only."""
+    sitzung = tmp_path / "sitzung_z"
+    (sitzung / "versiegelt").mkdir(parents=True)
+    (sitzung / "cache").mkdir()
+    bestand = _musik(5)
+    t = np.arange(bestand.shape[0]) / SR
+    buzz = (10 ** (-32.0 / 20.0)) * np.sin(2 * np.pi * 180.0 * t)
+    luecke = np.zeros(int(0.8 * SR))
+    for tid in ("t001", "t002", "t003"):
+        sf.write(str(sitzung / "cache" / f"{tid}.wav"), np.concatenate([bestand, luecke, bestand + buzz]), SR, "PCM_24")
+    versuche = {
+        "t001": {"art": "paar", "block": "witness_wow", "erstes": "bestand"},
+        "t002": {"art": "paar", "block": "dereverb", "erstes": "bestand"},
+        "t003": {"art": "paar", "block": "witness_hum", "erstes": "bestand"},
+    }
+    (sitzung / "versiegelt" / "schluessel.json").write_text(
+        json.dumps({"sitzung_id": "ghi", "versuche": versuche}), encoding="utf-8"
+    )
+    bloecke = pruefe_sitzung(sitzung)["bloecke"]
+    wow = bloecke["witness_wow"]["versuche_schmalband"]
+    assert len(wow) == 1 and wow[0]["fail_closed"] is True
+    assert wow[0]["artefakt"]["s_med"] >= SCHMALBAND_DOMINANZ
+    assert bloecke["dereverb"]["versuche_schmalband"][0]["fail_closed"] is False  # report-only
+    assert bloecke["witness_hum"]["schmalband"] == 1
+    assert main(["--sitzung", str(sitzung)]) == 3

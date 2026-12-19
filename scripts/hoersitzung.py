@@ -594,10 +594,12 @@ def _pruefe_paar(paar: Paar) -> tuple[tuple[np.ndarray, np.ndarray, int] | None,
     from scripts.pruefe_stimuli_gesundheit import (
         PEGEL_LOCH_GRENZE_DB,
         hat_pegel_loch,
+        hat_schmalband_artefakt,
         ist_witness_block,
         ist_zerstoert,
         pegel_loch_db,
         rechteck_signatur,
+        schmalband_artefakt,
     )
 
     # D-K3-180 (SOTA_DEFICIT_REGISTER.md): Rechteck-/Dauer-Clip-Stimuli messen den Ladedefekt, nicht den Kanal.
@@ -616,6 +618,13 @@ def _pruefe_paar(paar: Paar) -> tuple[tuple[np.ndarray, np.ndarray, int] | None,
             return None, (
                 f"Kandidat mit Pegel-Loch {loch:+.1f} dB (Grenze {PEGEL_LOCH_GRENZE_DB:+.1f} dB je 0,25-s-Fenster) "
                 "— der Produktions-Guard verwirft diese Reparatur; Stimulus neu erzeugen"
+            )
+        artef = schmalband_artefakt(b, k, sr_b)
+        if hat_schmalband_artefakt(artef):
+            return None, (
+                f"Kandidat mit Schmalband-Artefakt im Reparatur-Delta (f_anteil={artef['f_anteil']:.2f}, "
+                f"Dominanz={artef['s_med']:.2f}, f={artef['f_hz']:.0f} Hz, Bestand-Anteil={artef['bestand_anteil']:.2f}) "
+                "— stationärer Ton ohne Bestand-Gegenstück; Stimulus neu erzeugen"
             )
     if paar.block == "m5_rekonstruktion":
         luecke = _luecke_ungefuellt_db(k, sr_b)

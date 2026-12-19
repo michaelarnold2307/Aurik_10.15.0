@@ -26,6 +26,18 @@ Reparaturen ≥ −4,9 dB, Witness-Gegenproben vom 09.12. −17…−42 dB, wow 
 Für Nicht-Witness-Blöcke ist der Befund report-only (Dereverb entfernt
 Nachhallfahnen legitim, gemessen −6,6 dB).
 
+Schmalband-Artefakt (2026-12-19, D-K3-113 Folge-Schritt ②, kalibriert auf den
+114 Paaren der Sitzung b50c8cd3280c + synthetischem Buzz): ein stationärer
+Schmalband-Ton im Reparatur-Delta (Kandidat − Bestand), der im Bestand KEIN
+Gegenstück hat — die gebuchte 0,35-Ton-Dominanz-Schwelle war durch die
+Messung 2026-12-19 widerlegt (Musik ist tonal: ≥ 0,35 auf 108/114 Reparatur-
+UND 107/114 Bestand-Hälften). Kalibrierte Kriterien (Beleg
+``docs/reports/current/2026-12-19_spektral_arm_kalibrierung.md``): Anteil der
+Fenster, deren lautester Bin im Modus-Bin (±2) liegt ≥ 0,8; Median der
+Modus-Bin-Energieanteile im Delta ≥ 0,25; Bestand-Anteil am selben Bin ≤ 0,10
+(darüber = vorhandener Ton, dessen Entfernung legitim ist — Hum-Fall).
+Fail-closed nur für witness_*-Blöcke (D-K3-180-Muster), sonst report-only.
+
 Kontext-Grenze: Mittlere Übersteuerung (Plateau 0,1–0,3) ist ohne Rezept-Kontext
 nicht von einem gewollten Clip-Defekt zu trennen. Sie wird am Erzeuger
 abgefangen (`erstelle_schadens_proben._warne_uebersteuerung`, D-K3-181), nicht hier.
@@ -61,7 +73,7 @@ from backend.core.dsp.witness_detektor import ENERGIE_FAKTOR, tiefstes_pegel_loc
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = "aurik.stimuli_gesundheit/2"
+SCHEMA = "aurik.stimuli_gesundheit/3"
 FRAC_GRENZE = 0.3
 CREST_GRENZE = 2.0
 MEDIAN_TOLERANZ = 0.01
@@ -72,6 +84,15 @@ DECKE_GRENZE = 0.05  # int16-Cast-Bug pinnt Samples auf ±1,0; komprimiertes Mat
 HOERBAR_MIN = 1e-4
 LUECKE_S = 0.8  # GAP_S in scripts/hoersitzung.py
 PEGEL_LOCH_GRENZE_DB = float(20.0 * np.log10(ENERGIE_FAKTOR))  # −6,02 dB, eine Quelle mit dem Produktions-Guard
+
+# Schmalband-Arm (D-K3-113 Folge-Schritt ②, kalibriert 2026-12-19):
+SCHMALBAND_NFFT = 4096
+SCHMALBAND_HOP = 1024
+SCHMALBAND_F_LO = 30.0  # DC-/Drift-Bins ausschließen (DC-Bin-Falle der Ton-Dominanz-Messung)
+SCHMALBAND_F_HI = 8000.0
+SCHMALBAND_STATIONAER = 0.8  # Anteil der Fenster, deren lautester Bin im Modus-Bin (±2) liegt
+SCHMALBAND_DOMINANZ = 0.25  # Median der Modus-Bin-Energieanteile im Reparatur-Delta
+SCHMALBAND_BESTAND_MAX = 0.10  # Bestand-Anteil am selben Bin — darüber = vorhandener Ton (Entfernung legitim)
 
 
 def rechteck_signatur(audio: np.ndarray) -> dict[str, float] | None:
@@ -130,6 +151,78 @@ def hat_pegel_loch(loch_db: float | None) -> bool:
     return loch_db is not None and loch_db < PEGEL_LOCH_GRENZE_DB
 
 
+def _schmalband_fenster(x: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Je Fenster: Index und Energieanteil des lautesten Bands (F_LO…F_HI) plus alle normierten Bins."""
+    x = np.asarray(x, dtype=np.float64).reshape(-1)
+    window = np.hanning(SCHMALBAND_NFFT)
+    freqs = np.fft.rfftfreq(SCHMALBAND_NFFT, 1.0 / float(sr))
+    band = (freqs >= SCHMALBAND_F_LO) & (freqs <= SCHMALBAND_F_HI)
+    ks: list[int] = []
+    ss: list[float] = []
+    anteile: list[np.ndarray] = []
+    for start in range(0, max(1, x.shape[0] - SCHMALBAND_NFFT + 1), SCHMALBAND_HOP):
+        seg = x[start : start + SCHMALBAND_NFFT]
+        if seg.shape[0] < SCHMALBAND_NFFT:
+            seg = np.pad(seg, (0, SCHMALBAND_NFFT - seg.shape[0]))
+        e = np.square(np.abs(np.fft.rfft(seg * window)))
+        gesamt = float(np.sum(e))
+        if gesamt <= 1e-20:
+            continue
+        e2 = e * band
+        k_idx = int(np.argmax(e2))
+        ks.append(k_idx)
+        ss.append(float(e2[k_idx] / gesamt))
+        anteile.append(e / gesamt)
+    return np.array(ks), np.array(ss), np.array(anteile), freqs
+
+
+def schmalband_artefakt(bestand: np.ndarray, kandidat: np.ndarray, sr: int) -> dict[str, float] | None:
+    """Stationärer Schmalband-Ton im Reparatur-Delta ohne Bestand-Gegenstück.
+
+    Kriterien (kalibriert 2026-12-19, Beleg docs/reports/current/2026-12-19_spektral_arm_kalibrierung.md):
+    - f_anteil: Anteil der Fenster, deren lautestes Band-Bin im Modus-Bin (±2) liegt;
+    - s_med: Median der Energieanteile des Modus-Bins im Delta;
+    - bestand_anteil: Median des Bestand-Anteils am selben Bin (vorhandener Ton ⇒ Entfernung legitim).
+    None, wenn Formen abweichen oder kein Fenster messbar ist (z. B. Kandidat == Bestand).
+    """
+    b = np.asarray(bestand, dtype=np.float64)
+    k = np.asarray(kandidat, dtype=np.float64)
+    if b.shape != k.shape:
+        return None
+    if b.ndim == 2:
+        b = b.mean(axis=1)
+        k = k.mean(axis=1)
+    b = np.nan_to_num(b, nan=0.0, posinf=0.0, neginf=0.0)
+    k = np.nan_to_num(k, nan=0.0, posinf=0.0, neginf=0.0)
+    n = min(b.shape[0], k.shape[0])
+    ks_d, ss_d, _, freqs = _schmalband_fenster(k[:n] - b[:n], int(sr))
+    if ks_d.size == 0:
+        return None
+    mode_k = int(np.argmax(np.bincount(ks_d)))
+    maske = np.abs(ks_d - mode_k) <= 2
+    f_anteil = float(np.mean(maske))
+    s_med = float(np.median(ss_d[maske]))
+    _, _, anteile_b, _ = _schmalband_fenster(b[:n], int(sr))
+    bestand_anteil = float(np.median(anteile_b[:, mode_k])) if anteile_b.size else 0.0
+    return {
+        "f_anteil": round(f_anteil, 4),
+        "s_med": round(s_med, 4),
+        "f_hz": round(float(freqs[mode_k]), 1),
+        "bestand_anteil": round(bestand_anteil, 4),
+        "n_fenster": int(ks_d.size),
+    }
+
+
+def hat_schmalband_artefakt(artefakt: dict[str, float] | None) -> bool:
+    if artefakt is None:
+        return False
+    return (
+        artefakt["f_anteil"] >= SCHMALBAND_STATIONAER
+        and artefakt["s_med"] >= SCHMALBAND_DOMINANZ
+        and artefakt["bestand_anteil"] <= SCHMALBAND_BESTAND_MAX
+    )
+
+
 def ist_witness_block(block: str) -> bool:
     return str(block).startswith("witness_")
 
@@ -178,9 +271,11 @@ def pruefe_sitzung(sitzung: Path) -> dict[str, Any]:
             "unbelegt": 0,
             "uebersteuert": 0,
             "pegel_loch": 0,
+            "schmalband": 0,
             "versuche_zerstoert": [],
             "versuche_uebersteuert": [],
             "versuche_pegel_loch": [],
+            "versuche_schmalband": [],
         }
     )
     for tid, v in sorted(schluessel.get("versuche", {}).items()):
@@ -211,6 +306,12 @@ def pruefe_sitzung(sitzung: Path) -> dict[str, Any]:
             block["pegel_loch"] += 1
             block["versuche_pegel_loch"].append(
                 {"versuch": tid, "loch_db": round(float(loch), 2), "fail_closed": ist_witness_block(v["block"])}
+            )
+        artef = schmalband_artefakt(seiten["bestand"], seiten["kandidat"], int(sr))
+        if artef is not None and hat_schmalband_artefakt(artef):
+            block["schmalband"] += 1
+            block["versuche_schmalband"].append(
+                {"versuch": tid, "artefakt": artef, "fail_closed": ist_witness_block(v["block"])}
             )
         zerstoerte = sorted(s for s, sig in befund.items() if ist_zerstoert(sig))
         if zerstoerte:
@@ -246,11 +347,14 @@ def main(argv: list[str] | None = None) -> int:
         ergebnisse: list[dict[str, Any]] = [pruefe_sitzung(s) for s in args.sitzung]
         n_zerstoert = sum(b["zerstoert"] for e in ergebnisse for b in e["bloecke"].values())
         n_loch = sum(b["pegel_loch"] for e in ergebnisse for name, b in e["bloecke"].items() if ist_witness_block(name))
+        n_schmalband = sum(
+            b["schmalband"] for e in ergebnisse for name, b in e["bloecke"].items() if ist_witness_block(name)
+        )
         for e in ergebnisse:
             logger.info("Sitzung %s (%s)", e["sitzung"], e["sitzung_id"])
             for name, b in e["bloecke"].items():
                 logger.info(
-                    "  %-40s n=%d gesund=%d zerstört=%d unbelegt=%d übersteuert=%d pegel_loch=%d",
+                    "  %-40s n=%d gesund=%d zerstört=%d unbelegt=%d übersteuert=%d pegel_loch=%d schmalband=%d",
                     name,
                     b["n"],
                     b["gesund"],
@@ -258,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
                     b["unbelegt"],
                     b["uebersteuert"],
                     b["pegel_loch"],
+                    b["schmalband"],
                 )
     else:
         ergebnisse = [pruefe_datei(p) for p in args.dateien]
@@ -280,6 +385,11 @@ def main(argv: list[str] | None = None) -> int:
                         "median_toleranz": MEDIAN_TOLERANZ,
                         "pegel_loch_grenze_db": round(PEGEL_LOCH_GRENZE_DB, 2),
                         "pegel_loch_fail_closed": "witness_*-Blöcke",
+                        "schmalband_stationaer": SCHMALBAND_STATIONAER,
+                        "schmalband_dominanz": SCHMALBAND_DOMINANZ,
+                        "schmalband_bestand_max": SCHMALBAND_BESTAND_MAX,
+                        "schmalband_f_bereich_hz": [SCHMALBAND_F_LO, SCHMALBAND_F_HI],
+                        "schmalband_fail_closed": "witness_*-Blöcke",
                     },
                     "ergebnisse": ergebnisse,
                 },
@@ -289,11 +399,13 @@ def main(argv: list[str] | None = None) -> int:
             + "\n",
             encoding="utf-8",
         )
-    if n_zerstoert or n_loch:
+    if n_zerstoert or n_loch or n_schmalband:
         logger.warning(
-            "Stimuli-Gesundheit: %d zerstörte Stimuli/Versuche, %d Witness-Versuche mit Pegel-Loch",
+            "Stimuli-Gesundheit: %d zerstörte Stimuli/Versuche, %d Witness-Versuche mit Pegel-Loch, "
+            "%d Witness-Versuche mit Schmalband-Artefakt",
             n_zerstoert,
             n_loch,
+            n_schmalband,
         )
         return 3
     return 0
