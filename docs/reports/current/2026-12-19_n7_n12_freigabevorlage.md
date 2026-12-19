@@ -27,7 +27,7 @@ Vorschläge, Beleg diese Datei + `2026-12-16_analyse_welle_b.md` §7). Bei
 teilweiser Ablehnung wird je abgelehntem Vorschlag ein begründeter
 Ablehnungs-Eintrag gebucht.
 
-**Maintainer-Freigabe:** ☐ angenommen (N7–N12) · ☐ abgelehnt/geändert (Begründung unten)
+**Maintainer-Freigabe:** ☑ angenommen (N7–N12) — vollzogen 2026-12-19 · ☐ abgelehnt/geändert (Begründung unten)
 
 _Begründung/Änderungen: _________________________________________________________
 

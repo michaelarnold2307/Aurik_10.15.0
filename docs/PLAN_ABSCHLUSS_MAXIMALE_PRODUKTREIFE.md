@@ -16,6 +16,20 @@ Legende: 🤖 = Maschine autonom · 👤 = Mensch (§4-Hör-Instanz) · 🌐 = e
 
 ---
 
+## Fortschreibung 2026-12-19 (Register ist maßgeblich — diese Zeilen sind bereits erledigt)
+
+- ✅ **D-K4-14** (72 Phasen) und ✅ **D-K4-18** (25 Infra-Module): GESCHLOSSEN 2026-12-16 (P4/P5-Gates grün).
+- ✅ **D-K3-161** (Zielformel 4+5): GESCHLOSSEN — Gegenprobe-Pflicht (12-08) + Witness-Gate-Volltitel-Arm (12-16); Rest = CPU-Messläufe nach Sweep.
+- ✅ **D-K3-169** (Audit 12.12.): TRIAGE ABGESCHLOSSEN 2026-12-16 (alle Befunde geschlossen/begründet abgelehnt); Rest = E1-Real-Audio-Läufe/Extern-Benchmarks (menschlich/extern) + Audit-Tranche 2.
+- ✅ **D-K3-113** Folge-Schritt ②: Spektral-Arm UMGESETZT 2026-12-19 (kalibriert, Schema `aurik.stimuli_gesundheit/3`, Commit `cc96c1ec`; Beleg `2026-12-19_spektral_arm_kalibrierung.md`).
+- ⏳ **D-K3-153** (N7–N12): Vorlage `docs/reports/current/2026-12-19_n7_n12_freigabevorlage.md` liegt vor — wartet nur noch auf die **Maintainer-Freigabe**.
+- ⏳ **Welle A / GPU**: Kette 1 läuft seit 2026-12-19 13:53 (R1–R3 übersprungen, R4 fine_tune aktiv; danach R5 domain_adapt, R6+, dann Kette 5 UTMOS-F8). Log `/tmp/gpu_ladder_20261219.log`.
+
+**Betriebsregel gegen Wiederhol-Schleifen:** Nur das Register ist der Stand; dieser Plan
+wird nicht mehr als Arbeitsliste benutzt, solange er nicht gegen das Register abgeglichen ist.
+
+---
+
 ## Welle A — Hörpakete, GPU und Klassifikation
 
 | Register | Aktion | Wer |
