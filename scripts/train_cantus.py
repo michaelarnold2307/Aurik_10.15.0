@@ -29,9 +29,9 @@ Determinismus (§G5 (GEBOTE.md)): Session-Master-Seed → alle Ableitungen
 und Report mitgeführt. NaN/Inf-Guard je Step (§0a (copilot-instructions.md)).
 
 Usage:
-    python3 -B scripts/train_cantus.py --phase=pretrain   --freeze-encoder  --epochs=50
-    python3 -B scripts/train_cantus.py --phase=fine_tune  --singmos-loss    --epochs=30
-    python3 -B scripts/train_cantus.py --phase=domain_adapt --data=data/real_degraded_vocals --epochs=10
+    python3 -B scripts/train_cantus.py --phase=pretrain --freeze-encoder --epochs=50 --data=data/cantus_pairs/manifest.jsonl
+    python3 -B scripts/train_cantus.py --phase=fine_tune --singmos-loss --epochs=30 --resume models/cantus/checkpoint_latest.pt --data=data/cantus_pairs/manifest.jsonl
+    python3 -B scripts/train_cantus.py --phase=domain_adapt --data=data/real_degraded_vocals --epochs=20 --resume models/cantus/checkpoint_latest.pt
     python3 -B scripts/train_cantus.py --smoke            # CPU-End-to-End-Smoke (2 Steps)
 """
 
@@ -41,6 +41,7 @@ import argparse
 import hashlib
 import json
 import logging
+import math
 import os
 import random
 import sys
@@ -107,11 +108,11 @@ class MelSpectralLoss(nn.Module):
 
     def __init__(self, sr: int = 48000, n_ffts: tuple[int, ...] = (512, 1024, 2048), n_mels: int = 80):
         super().__init__()
-        import librosa  # lokaler Import: Training-only-Abhängigkeit
+        from librosa.filters import mel
 
         self.n_ffts = n_ffts
         for n_fft in n_ffts:
-            fb = librosa.filters.mel(sr=sr, n_fft=n_fft, n_mels=n_mels, fmin=40.0, fmax=sr / 2.0)
+            fb = mel(sr=sr, n_fft=n_fft, n_mels=n_mels, fmin=40.0, fmax=sr / 2.0)
             self.register_buffer(f"mel_fb_{n_fft}", torch.from_numpy(fb).float())
 
     def _mel_fb(self, n_fft: int) -> torch.Tensor:
@@ -222,9 +223,9 @@ class TemporalConsistencyLoss(nn.Module):
 
     def __init__(self, sr: int = 48000, n_fft: int = 1024, n_mels: int = 64):
         super().__init__()
-        import librosa
+        from librosa.filters import mel
 
-        fb = librosa.filters.mel(sr=sr, n_fft=n_fft, n_mels=n_mels)
+        fb = mel(sr=sr, n_fft=n_fft, n_mels=n_mels)
         # Buffer-Typ deklarieren: mypy liest register_buffer-Attribute sonst
         # als `Tensor | Module` (P3 TYPE-SAFETY).
         self.mel_fb: torch.Tensor
@@ -257,9 +258,9 @@ class SingMOSProxy(nn.Module):
 
     def __init__(self, sr: int = 48000, n_fft: int = 1024, n_mels: int = 64):
         super().__init__()
-        import librosa
+        from librosa.filters import mel
 
-        fb = librosa.filters.mel(sr=sr, n_fft=n_fft, n_mels=n_mels)
+        fb = mel(sr=sr, n_fft=n_fft, n_mels=n_mels)
         # Buffer-Typ deklarieren (P3 TYPE-SAFETY) — siehe TemporalConsistencyLoss.
         self.mel_fb: torch.Tensor
         self.register_buffer("mel_fb", torch.from_numpy(fb).float())
@@ -495,7 +496,8 @@ class ConditionExtractor:
 
                 self._mert = MERTFeatureExtractor()
             feats = self._mert.extract(mono.astype(np.float32), self.sr)
-            return np.asarray(feats, dtype=np.float32)
+            features: np.ndarray = np.asarray(feats, dtype=np.float32)
+            return features
         except Exception as exc:
             self._mert_failed = True
             self._warn_once("MERT", exc)
@@ -515,7 +517,8 @@ class ConditionExtractor:
             f0 = np.asarray(result.f0_hz, dtype=np.float32)
             voiced = np.asarray(result.voiced_prob, dtype=np.float32)
             if f0.size == 0:
-                return np.zeros((n_frames, 2), dtype=np.float32)
+                empty: np.ndarray = np.zeros((n_frames, 2), dtype=np.float32)
+                return empty
             # Frames an die MERT-Frame-Zahl angleichen (np.interp, deterministisch)
             src = np.linspace(0.0, 1.0, num=f0.size, dtype=np.float32)
             dst = np.linspace(0.0, 1.0, num=n_frames, dtype=np.float32)
@@ -527,7 +530,8 @@ class ConditionExtractor:
             f0_norm = np.where(v_i > 0.45, f0_norm, 0.0).astype(np.float32)
             # dtype/Layout explizit: np.stack ist im Stub Any und der Rueckgabetyp
             # der Funktion ist konkret (P3 TYPE-SAFETY). Werte unveraendert (float32).
-            return np.ascontiguousarray(np.stack([f0_norm, v_i], axis=-1), dtype=np.float32)
+            pitch: np.ndarray = np.ascontiguousarray(np.stack([f0_norm, v_i], axis=-1), dtype=np.float32)
+            return pitch
         except Exception as exc:
             self._warn_once("Pitch", exc)
             return None
@@ -541,7 +545,8 @@ class ConditionExtractor:
             emb = extract_muq_mulan_embedding(mono.astype(np.float32), self.sr)
             if emb is None:
                 raise RuntimeError("MuQ-MuLan-Modell fehlt")
-            return np.asarray(emb, dtype=np.float32).reshape(-1)
+            harmonic: np.ndarray = np.asarray(emb, dtype=np.float32).reshape(-1)
+            return harmonic
         except Exception as exc:
             self._warn_once("MuQ-MuLan", exc)
             return None
@@ -583,7 +588,8 @@ def _load_mono(path: Path) -> np.ndarray:
     import librosa
 
     y, _ = librosa.load(str(path), sr=SR, mono=True)
-    return np.asarray(y, dtype=np.float32)
+    mono: np.ndarray = np.asarray(y, dtype=np.float32)
+    return mono
 
 
 def _set_seeds(seed: int) -> None:
@@ -865,6 +871,55 @@ def _phasen_lokale_resume_groessen(
 
 
 def train(args: argparse.Namespace) -> int:
+    ckpt_dir = _resolve_checkpoint_dir(args.smoke)
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    run_id = _make_run_id(args.phase)
+    run_lock = _acquire_run_lock(ckpt_dir, run_id)
+    if run_lock is None:
+        return 2
+    try:
+        logger.info("Lauf-ID: %s (Single-Writer-Lock aktiv, Pfeiler 4)", run_id)
+        latest = ckpt_dir / "checkpoint_latest.pt"
+        if not args.smoke and not args.resume and (latest.exists() or args.phase != "pretrain"):
+            logger.error("Cantus %s: kein Neustart ohne --resume, gemeinsamer Checkpoint %s", args.phase, latest)
+            return 2
+        if not args.smoke and args.resume and latest.exists() and args.resume.resolve() != latest.resolve():
+            logger.error("Cantus: fremder Resume-Stand %s würde %s überschreiben", args.resume, latest)
+            return 2
+        return _train_locked(args, ckpt_dir, run_id)
+    finally:
+        run_lock.close()
+
+
+def _pruefe_phasenwechsel(ckpt: dict, ziel: str, pfad: Path, sha256: str) -> None:
+    """D-K4-16: Fortsetzen ist kein Phasenwechsel; Übergabe nur vom belegten Vorgänger."""
+    phase = ckpt.get("phase")
+    if phase == ziel:
+        return
+    if (phase, ziel) not in (("pretrain", "fine_tune"), ("fine_tune", "domain_adapt")):
+        raise ValueError(f"Unzulässiger Cantus-Phasenwechsel {phase} → {ziel}")
+    bericht = json.loads((pfad.parent / f"train_report_{phase}.json").read_text(encoding="utf-8"))
+    epoch = ckpt.get("epoch")
+    step = ckpt.get("step")
+    val = ckpt.get("val_loss")
+    if (
+        not isinstance(bericht, dict)
+        or bericht.get("phase") != phase
+        or bericht.get("stopped_reason")
+        or bericht.get("checkpoint_sha256") != sha256
+        or type(epoch) is not int
+        or epoch < 1
+        or bericht.get("epochs_target") != epoch
+        or type(step) is not int
+        or step < 1
+        or not isinstance(val, (int, float))
+        or isinstance(val, bool)
+        or not math.isfinite(val)
+    ):
+        raise ValueError(f"Cantus {phase} → {ziel}: kein Abschlussbeleg für {pfad}")
+
+
+def _train_locked(args: argparse.Namespace, ckpt_dir: Path, run_id: str) -> int:
     # §G9 (copilot-instructions.md): genau EIN Config-Ladepfad (_load_config).
     cfg = _load_config()
     tcfg = cfg["training"]
@@ -907,6 +962,9 @@ def train(args: argparse.Namespace) -> int:
 
     batch_size = 2 if args.smoke else int(args.batch_size)
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0, drop_last=True)
+    if not len(train_loader) or args.steps_per_epoch <= 0:
+        logger.error("Cantus: keine vollständige Mikro-Batch pro Epoche — kein Trainingslauf")
+        return 2
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0, drop_last=False)
 
     model = create_cantus(**_model_kwargs(model_cfg)).to(device)
@@ -938,13 +996,20 @@ def train(args: argparse.Namespace) -> int:
     opt_proxy = torch.optim.AdamW(loss_fn.singmos.proxy.parameters(), lr=1e-3) if use_singmos else None
 
     start_epoch, global_step, best_val = 0, 0, float("inf")
+    resume_sha256 = None
     if args.resume:
         try:
-            # mmap: der 2,45-GB-Checkpoint wird nicht mehr voll in den RAM
-            # geholt (Host-Schutz, Pfeiler 6).
-            ckpt = torch.load(args.resume, map_location=device, weights_only=True, mmap=True)
+            # Nicht benötigte Optimizer-Tensoren beim Phasenwechsel nicht auf die GPU laden.
+            ckpt = torch.load(args.resume, map_location="cpu", weights_only=True, mmap=True)
         except TypeError:  # pragma: no cover - torch ohne mmap-Unterstützung
-            ckpt = torch.load(args.resume, map_location=device, weights_only=True)
+            ckpt = torch.load(args.resume, map_location="cpu", weights_only=True)
+        resume_sha256 = _sha256_file(args.resume)
+        if not args.smoke:
+            try:
+                _pruefe_phasenwechsel(ckpt, args.phase, args.resume, resume_sha256)
+            except (OSError, ValueError) as exc:
+                logger.error("Cantus-Übergabe abgelehnt: %s", exc)
+                return 2
         model.load_state_dict(ckpt["model_state_dict"])
         if ckpt.get("singmos_proxy_state_dict"):
             loss_fn.singmos.proxy.load_state_dict(ckpt["singmos_proxy_state_dict"])
@@ -978,16 +1043,6 @@ def train(args: argparse.Namespace) -> int:
             "Resume: epoch=%d step=%d best_val=%.4f (seed=%s)", start_epoch, global_step, best_val, ckpt.get("seed")
         )
 
-    # Smoke-/Validierungsläufe dürfen NIE die Produktionsartefakte überschreiben
-    # (Befund 2026-10-06: 2,45-GB-Pretrain-Checkpoints wurden durch den tiny-
-    # Smoke überschrieben). Siehe `_resolve_checkpoint_dir`.
-    ckpt_dir = _resolve_checkpoint_dir(args.smoke)
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
-    run_id = _make_run_id(args.phase)
-    run_lock = _acquire_run_lock(ckpt_dir, run_id)
-    if run_lock is None:
-        return 2
-    logger.info("Lauf-ID: %s (Single-Writer-Lock aktiv, Pfeiler 4)", run_id)
     cal_every = int(tcfg["singmos"]["proxy_calibrate_every_steps"])
     report: dict[str, Any] = {
         "phase": args.phase,
@@ -1001,7 +1056,7 @@ def train(args: argparse.Namespace) -> int:
         "run_id": run_id,
         "command": " ".join(sys.argv),
         "resume": str(args.resume) if args.resume else None,
-        "resume_sha256": _sha256_file(args.resume) if args.resume else None,
+        "resume_sha256": resume_sha256,
         "epochs_target": int(args.epochs),
     }
 
@@ -1015,7 +1070,7 @@ def train(args: argparse.Namespace) -> int:
     )
     _epochen_trainiert = 0
     for epoch in range(start_epoch, int(args.epochs)):
-        _epochen_trainiert += 1
+        step_vor_epoche = global_step
         train_ds.set_epoch(epoch)
         model.train()
         # D-K3-88: Gradient-Akkumulation statt groesserer Mikro-Batch — die
@@ -1068,7 +1123,13 @@ def train(args: argparse.Namespace) -> int:
             global_step += 1
             if global_step % max(int(args.checkpoint_every), 1) == 0:
                 val_loss = _evaluate(model, loss_fn, val_loader, device)
+                if not math.isfinite(val_loss):
+                    report["stopped_reason"] = "nonfinite_validation"
+                    break
                 mos_scores = loss_fn.singmos.teacher_scores(y_hat)
+                if mos_scores is not None and not torch.isfinite(mos_scores).all():
+                    logger.warning("Cantus: SingMOS nicht endlich — Zwischenstand ohne MOS-Beleg")
+                    mos_scores = None
                 mos_mean = float(mos_scores.mean()) if mos_scores is not None else None
                 logger.info(
                     "step=%d val=%.4f singmos=%s flow=%.4f mel=%.4f phase=%.4f pitch=%.4f temp=%.4f",
@@ -1098,7 +1159,17 @@ def train(args: argparse.Namespace) -> int:
                     save_guarded(ckpt_dir / "checkpoint_best.pt", payload)
                 report["checkpoints"].append({"step": global_step, "val_loss": val_loss, "singmos": mos_mean})
 
+        if report.get("stopped_reason"):
+            break
+        if global_step == step_vor_epoche:
+            report["stopped_reason"] = "no_optimizer_steps"
+            logger.error("Cantus: Epoche %d ohne Optimizer-Schritt — Checkpoint bleibt unverändert", epoch + 1)
+            break
         val_loss = _evaluate(model, loss_fn, val_loader, device)
+        if not math.isfinite(val_loss):
+            report["stopped_reason"] = "nonfinite_validation"
+            break
+        _epochen_trainiert += 1
         logger.info("epoch=%d/%d val=%.4f (best=%.4f)", epoch + 1, int(args.epochs), val_loss, best_val)
         payload = _checkpoint_payload(
             model,
@@ -1127,7 +1198,7 @@ def train(args: argparse.Namespace) -> int:
             break
 
     report["epochen_trainiert"] = _epochen_trainiert
-    if _epochen_trainiert == 0:
+    if _epochen_trainiert == 0 and not report.get("stopped_reason"):
         # §V6 (copilot-instructions.md): ein Lauf ohne eine einzige Epoche ist
         # KEIN Erfolg. Vorher meldete der Trainer "Fertig" + Exit 0, und das
         # Job-Manifest verbuchte einen No-Op als Erfolg (D-K3-84).
@@ -1138,19 +1209,17 @@ def train(args: argparse.Namespace) -> int:
             int(args.epochs),
             start_epoch,
         )
-    report["final_val_loss"] = best_val
+    report["final_val_loss"] = best_val if math.isfinite(best_val) else None
     if report.get("stopped_reason"):
-        report_path = ckpt_dir / f"train_report_{args.phase}.json"
-        write_text_guarded(report_path, json.dumps(report, indent=2, ensure_ascii=False))
+        # Ein No-op darf den SHA-gebundenen Abschluss des Vorgängers nicht entwerten.
+        report_path = ckpt_dir / f"train_report_{args.phase}_abbruch.json"
+        write_text_guarded(report_path, json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
         logger.error("Vorzeitig beendet (%s) — Report: %s", report["stopped_reason"], report_path)
-        if run_lock is not None:
-            run_lock.close()
         return 3
+    report["checkpoint_sha256"] = _sha256_file(ckpt_dir / "checkpoint_latest.pt")
     report_path = ckpt_dir / f"train_report_{args.phase}.json"
-    write_text_guarded(report_path, json.dumps(report, indent=2, ensure_ascii=False))
+    write_text_guarded(report_path, json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
     logger.info("Fertig: best_val=%.4f — Report: %s", best_val, report_path)
-    if run_lock is not None:
-        run_lock.close()
     return 0
 
 

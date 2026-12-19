@@ -122,6 +122,7 @@ def compute_spectral_features(mono: np.ndarray, sample_rate: int, n_frames: int)
     n_frames_stft = max(1, (n - n_fft) // hop + 1)
     feats: np.ndarray = np.zeros((n_frames_stft, N_SPEC_FEAT), dtype=np.float32)
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / max(sample_rate, 1)).astype(np.float32)
+    prev_mag: np.ndarray | None = None
     for t in range(n_frames_stft):
         seg = x[t * hop : t * hop + n_fft] * win
         mag = np.abs(np.fft.rfft(seg)).astype(np.float32)
@@ -132,7 +133,12 @@ def compute_spectral_features(mono: np.ndarray, sample_rate: int, n_frames: int)
         rolloff = float(freqs[min(int(np.searchsorted(csum, 0.85)), len(freqs) - 1)])
         log_mag = np.log1p(mag)
         flatness = float(np.exp(log_mag.mean()) / (mag.mean() + 1e-9))
-        flux = float(np.maximum(mag - (feats[t - 1, 4] if t > 0 else 0.0), 0.0).mean())
+        # D-K4-7-Diagnose 2026-12-16: der Flux subtrahierte zuvor den vorherigen
+        # NORMALISIERTEN Flux-Skalar (feats[t-1, 4]) vom Magnituden-Spektrum —
+        # Einheiten-Mischung + Selbstbezug. Korrekt ist der positive spektrale
+        # Fluss gegen das vorherige Magnituden-Spektrum (Standarddefinition).
+        flux = float(np.maximum(mag - (prev_mag if prev_mag is not None else 0.0), 0.0).mean())
+        prev_mag = mag
         low_e = float(mag[freqs < 250.0].sum() / mag_sum)
         high_e = float(mag[freqs > 4000.0].sum() / mag_sum)
         feats[t] = (
@@ -521,7 +527,10 @@ def apply_wf4_warp_stage(
         voiced = pitch_arr[pitch_arr > 0.0]
         ref_hz = float(np.median(voiced)) if voiced.size > 0 else 440.0
         ref_hz = max(ref_hz, 1e-3)
-        x_f0 = np.where(pitch_arr > 0.0, 1200.0 * np.log2(np.maximum(pitch_arr, 1e-3) / ref_hz), 0.0).astype(np.float32)
+        x_f0 = np.where(pitch_arr > 0.0, np.log2(np.maximum(pitch_arr, 1e-3) / ref_hz), 0.0).astype(np.float32)
+        # D-K4-7-Diagnose 2026-12-16: vorher stand hier ein Faktor 1200 (Cents) —
+        # das Training füttert log2-Oktaven (Faktor-1200-Schieflage, Sättigung der
+        # Gates). Einheiten-Vertrag: log2-Abweichung (Cents/1200), |x_f0| ≤ 0,5 Okt.
         x_conf = conf_arr.astype(np.float32)
         if audio is not None:
             mono = np.asarray(audio, dtype=np.float32)

@@ -185,7 +185,9 @@ def inject_at_margin(
     measured = MARGIN_SILENCE_SENTINEL
     for _ in range(max(1, int(iterations))):
         residual = scale * d
-        measured = float(is_audible(residual, sig, sr)["margin_db"])
+        # Hörbarkeits-Marge = Delta über der effektiven Schwelle (overshoot_db);
+        # "margin_db" ist nur das Echo des Sicherheits-Parameters (D-K3-184).
+        measured = float(is_audible(residual, sig, sr)["overshoot_db"])
         drift = abs(measured - float(target_margin_db))
         if drift < best[0]:
             best = (drift, scale, measured)

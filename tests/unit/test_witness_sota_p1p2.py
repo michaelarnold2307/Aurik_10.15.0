@@ -41,6 +41,14 @@ def test_masking_threshold_deterministic() -> None:
     assert np.isfinite(t1).all()
 
 
+def test_identical_silence_has_no_audible_air_delta() -> None:
+    for length in (4000, 4096, SR):
+        quiet = np.zeros(length, dtype=np.float32)
+        result = band_audibility(quiet, quiet.copy(), SR, 8000.0, 20000.0)
+        assert result["audible"] is False
+        assert result["delta_db"] < result["threshold_db"]
+
+
 def test_loud_masker_hides_quiet_delta() -> None:
     # Lauter 1-kHz-Masker verdeckt ein leises 12-kHz-Delta (unter der Schwelle).
     masker = _tone(1000.0, 0.9, dur_s=1.0)

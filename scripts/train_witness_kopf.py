@@ -86,6 +86,7 @@ class _BestCheckpoint(TypedDict):
     state: dict[str, torch.Tensor] | None
     mos: float | None
     nw: float | None
+    q: float | None
 
 
 def _seed_all(seed: int) -> None:
@@ -347,12 +348,39 @@ def _kombinierter_loss(
     return loss
 
 
-class WitnessKopf(nn.Module):
-    """1D-Conv-Autoencoder (Bottleneck, ohne Skips — bewusst einfach: korrekt,
-    deterministisch; Skips sind eine spätere Verbesserung)."""
+ARCH_LEGACY = "convtranspose_leaky_v1"
+ARCH_RESIZE = "resize_linear_skip_v2"
+ARCHITEKTUREN: tuple[str, ...] = (ARCH_LEGACY, ARCH_RESIZE)
+_UPSAMPLE = 4  # = Encoder-Stride
 
-    def __init__(self, hidden: int = 64, stufen: int = 4):
+
+def _nearest_upsample(h: torch.Tensor, faktor: int) -> torch.Tensor:
+    # expand+reshape statt F.interpolate: Rückwärts-Pfad ist eine reine
+    # Summe über die Kopien und damit auch auf GPU deterministisch (§G5 (copilot-instructions.md)).
+    b, c, t = h.shape
+    return h.unsqueeze(-1).expand(b, c, t, faktor).reshape(b, c, t * faktor)
+
+
+class WitnessKopf(nn.Module):
+    """1D-Conv-Autoencoder des Witness-Kopfs.
+
+    ``convtranspose_leaky_v1`` (Altbestand, alle Checkpoints bis 2026-12-16):
+    Bottleneck ohne Skips, ConvTranspose1d k9 s4 — ungleiche Kernel-Überlappung
+    erzeugt periodische Linien bei k·sr/16 (Schachbrett-Artefakt, Odena et al.
+    2016), die LeakyReLU am Ausgang staucht negative Halbwellen (DC-Versatz).
+
+    ``resize_linear_skip_v2`` (D-K3-183): Nearest-Upsampling + Conv1d statt
+    ConvTranspose (gleichmäßige Überlappung, keine Linien), U-Net-Skips je Stufe,
+    lineare letzte Schicht und globaler Residual-Pfad mit null-initialisierter
+    Ausgangs-Conv — der untrainierte Kopf ist exakt die Identität
+    (Standard-Eingriff = 0, Zielformel; Kontrollregionen Δ ≈ 0, §G13 (copilot-instructions.md)).
+    """
+
+    def __init__(self, hidden: int = 64, stufen: int = 4, arch: str = ARCH_LEGACY):
         super().__init__()
+        if arch not in ARCHITEKTUREN:
+            raise ValueError(f"WitnessKopf: unbekannte Architektur {arch!r} (erlaubt: {ARCHITEKTUREN})")
+        self.arch = arch
         self.stufen = stufen
         self.enc_kanal = [1]
         self.enc = nn.ModuleList()
@@ -365,15 +393,34 @@ class WitnessKopf(nn.Module):
         self.dec = nn.ModuleList()
         for i in range(stufen - 1, -1, -1):
             ch_out = self.enc_kanal[i]  # Kanal am Anfang der Stufe i
-            self.dec.append(
-                nn.Sequential(
-                    nn.ConvTranspose1d(ch, ch_out, 9, stride=4, padding=4, output_padding=3),
-                    nn.LeakyReLU(0.2),
+            if arch == ARCH_LEGACY:
+                self.dec.append(
+                    nn.Sequential(
+                        nn.ConvTranspose1d(ch, ch_out, 9, stride=4, padding=4, output_padding=3),
+                        nn.LeakyReLU(0.2),
+                    )
                 )
-            )
+            else:
+                conv = nn.Conv1d(ch + self.enc_kanal[i], ch_out, 9, padding=4)
+                if i == 0:
+                    nn.init.zeros_(conv.weight)
+                    if conv.bias is not None:
+                        nn.init.zeros_(conv.bias)
+                self.dec.append(conv)
             ch = ch_out
 
+    @classmethod
+    def aus_checkpoint(cls, ckpt: dict[str, Any]) -> WitnessKopf:
+        """Kopf passend zum Checkpoint bauen; Checkpoints ohne ``arch`` sind Altbestand."""
+        return cls(
+            int(ckpt.get("hidden", 64)),
+            int(ckpt.get("stufen", 4)),
+            str(ckpt.get("arch", ARCH_LEGACY)),
+        )
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.arch == ARCH_RESIZE:
+            return self._forward_resize(x)
         h = x
         for blk in self.enc:
             h = blk(h)
@@ -384,6 +431,21 @@ class WitnessKopf(nn.Module):
         elif h.shape[-1] < x.shape[-1]:
             h = torch.nn.functional.pad(h, (0, x.shape[-1] - h.shape[-1]))
         return h
+
+    def _forward_resize(self, x: torch.Tensor) -> torch.Tensor:
+        skips = []
+        h = x
+        for blk in self.enc:
+            skips.append(h)
+            h = blk(h)
+        letzte = len(self.dec) - 1
+        for j, conv in enumerate(self.dec):
+            skip = skips[self.stufen - 1 - j]
+            h = _nearest_upsample(h, _UPSAMPLE)[..., : skip.shape[-1]]
+            h = conv(torch.cat([h, skip], dim=1))
+            if j < letzte:
+                h = torch.nn.functional.leaky_relu(h, 0.2)
+        return x + h
 
 
 def _witness_q(ps: float, pc: float, pout: float) -> float | None:
@@ -648,6 +710,7 @@ def trainiere(
     lam_nor: float = 0.0,
     init_von: str | None = None,
     erlaube_unausgerichtet: bool = False,
+    arch: str = ARCH_LEGACY,
 ) -> dict[str, Any]:
     # Fail-fast: Checkpoints prüfen, BEVOR Regionen geladen werden (§V6 (copilot-instructions.md)).
     w_ckpt = _ROOT / "models" / f"witness_{klasse}" / "witness.pt"
@@ -693,7 +756,7 @@ def trainiere(
     w_skip = bool(getattr(witness, "rms_skip", False))  # rms_skip-Witness ⇒ wahrer RAW-Pegel (DRT-4)
 
     _seed_all(SEED)
-    model = WitnessKopf(hidden, stufen).to(device)
+    model = WitnessKopf(hidden, stufen, arch).to(device)
     if init_von:
         # Transfer-Warmstart (Spec 27 ANT-B, Muster dropouts→dropout_head_contact):
         # daten-arme Familien-Klassen starten von einem verwandten, gate-bestandenen
@@ -705,6 +768,9 @@ def trainiere(
         init_state = init_ckpt.get("state_dict")
         if not isinstance(init_state, dict):
             raise RuntimeError(f"--init-von: {init_pfad} hat keinen state_dict")
+        init_arch = str(init_ckpt.get("arch", ARCH_LEGACY))
+        if init_arch != arch:
+            raise RuntimeError(f"--init-von: Architektur {init_arch!r} von {init_pfad} passt nicht zu --arch {arch!r}")
         missing, unexpected = model.load_state_dict(init_state, strict=False)
         if unexpected:
             raise RuntimeError(f"--init-von: Architektur-Mismatch, unerwartete Keys: {list(unexpected)[:5]}")
@@ -715,7 +781,7 @@ def trainiere(
             len(init_state) - len(missing),
         )
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-    best: _BestCheckpoint = {"score": float("inf"), "ep": -1, "state": None, "mos": None, "nw": None}
+    best: _BestCheckpoint = {"score": float("inf"), "ep": -1, "state": None, "mos": None, "nw": None, "q": None}
     # musik_mos-Proxy-Term (DRT-8/10, SOTA-HANDOVER Punkt 34f): Default AUS —
     # ohne --lambda-mos > 0 entsteht kein Proxy, kein Teacher-Aufruf, der Loss
     # bleibt bit-identisch zum Vorgänger (§G5 (GEBOTE.md)). Mit Flag: kleines
@@ -833,6 +899,7 @@ def trainiere(
                     "state": {k: v.cpu().clone() for k, v in model.state_dict().items()},
                     "mos": None,
                     "nw": None,
+                    "q": None,
                 }
         else:
             # --nw-min erfasst Epochen auch dann als Kandidaten, wenn der
@@ -991,7 +1058,8 @@ def trainiere(
             out_h,
             _db_roh_ausgabe(out_h, R_s_ho.to(device)) if w_skip else None,
         )
-        q_hold = _witness_q(ps_h, pc_h, pout_h)
+        # Ohne Clean-Holdout kein Kontrast ⇒ Q unbestimmt (wie kontrast ≤ 0,05).
+        q_hold = _witness_q(ps_h, pc_h, pout_h) if pc_h is not None else None
 
     report = {
         "schema": SCHEMA,
@@ -1001,6 +1069,7 @@ def trainiere(
         "epochen": epochen,
         "hidden": hidden,
         "stufen": stufen,
+        "arch": arch,
         "lambda_witness": lam,
         "lambda_id": lam_id,
         "lambda_lokal": lam_lokal,
@@ -1021,7 +1090,7 @@ def trainiere(
         if q_ziel is not None:
             report["q_ziel"] = q_ziel
             report["auswahl_modus"] = "nw_gefiltert_q_nahe" if nw_min is not None else "q_nahe"
-            report["holdout_q_gewaehlt"] = round(float(best["q"]), 4) if best.get("q") is not None else None
+            report["holdout_q_gewaehlt"] = round(best["q"], 4) if best["q"] is not None else None
         if mos_proxy is not None:
             report["lambda_mos"] = lam_mos
             report["mos_ziel"] = mos_ziel
@@ -1057,7 +1126,7 @@ def trainiere(
     _ist_smoke = max_regionen > 0
     ckpt_name = f"smoke_witness_{klasse}_best.pt" if _ist_smoke else f"witness_{klasse}_best.pt"
     ckpt = out_dir / ckpt_name
-    torch.save({"state_dict": best["state"], "hidden": hidden, "stufen": stufen, "klasse": klasse}, ckpt)
+    torch.save({"state_dict": best["state"], "hidden": hidden, "stufen": stufen, "arch": arch, "klasse": klasse}, ckpt)
     report["checkpoint"] = str(ckpt.relative_to(_ROOT))
     if _ist_smoke:
         report["smoke"] = True
@@ -1073,6 +1142,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--epochen", type=int, default=30)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--stufen", type=int, default=4)
+    ap.add_argument(
+        "--arch",
+        choices=ARCHITEKTUREN,
+        default=ARCH_LEGACY,
+        help=(
+            f"Kopf-Architektur; {ARCH_RESIZE} = Resize-Conv, Skips, linearer Residual-Ausgang "
+            f"(D-K3-183). Default {ARCH_LEGACY} = bit-identisch zum Altbestand (§G5 (GEBOTE.md))."
+        ),
+    )
     ap.add_argument("--lambda-witness", type=float, default=0.1)
     ap.add_argument(
         "--mos-delta-min",
@@ -1174,6 +1252,7 @@ def main(argv: list[str] | None = None) -> int:
         init_von=args.init_von,
         lam_nor=args.lambda_nor,
         erlaube_unausgerichtet=args.erlaube_unausgerichtet,
+        arch=args.arch,
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0

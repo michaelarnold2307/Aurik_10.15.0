@@ -114,6 +114,7 @@ def test_cli_export_uses_gui_native_reference_and_export_normalization(monkeypat
         (1, 48000, 48000, False, "low_goal"),
         (1, 48000, 48000, False, "perceptual_override"),
         (1, 48000, 48000, False, "audibility_report"),
+        (2, 48000, 48000, False, "stale_audibility_ok"),
     ],
 )
 def test_real_gui_batch_and_cli_export_same_pcm_with_controlled_denker(
@@ -167,7 +168,7 @@ def test_real_gui_batch_and_cli_export_same_pcm_with_controlled_denker(
                                 "per_type": {"clicks": {"status": "audible", "residual_db": 2.5}},
                             }
                         }
-                        if case == "audibility_report"
+                        if case in {"audibility_report", "stale_audibility_ok"}
                         else {}
                     ),
                     "vqi": 0.8 if risky else 1.0,
@@ -226,7 +227,7 @@ def test_real_gui_batch_and_cli_export_same_pcm_with_controlled_denker(
             "critical_degraded"
             if risky
             else "degraded"
-            if case in {"level_drop", "low_goal", "audibility_report"}
+            if case in {"level_drop", "low_goal", "audibility_report", "stale_audibility_ok"}
             else "ok"
         )
         assert meta["quality_gate_passed"] == str(expected == "ok")
@@ -236,7 +237,8 @@ def test_real_gui_batch_and_cli_export_same_pcm_with_controlled_denker(
             assert float(meta["quality_gate_measured_level_drop_db"]) == pytest.approx(20.0)
         if case == "low_goal":
             assert "natuerlichkeit" in meta["quality_gate_fail_reason"]
-        if case == "audibility_report":
+        if case in {"audibility_report", "stale_audibility_ok"}:
+            assert meta["quality_gate_fail_reason"] == "AUDIBILITY_EVIDENCE_INCOMPLETE"
             assert meta["audibility_evidence_status"] == "incomplete"
             assert meta["defect_residual_audibility"]["coverage_measured"] == 63
             assert meta["defect_residual_audibility"]["missing_types"] == ["missing_type_a", "missing_type_b"]

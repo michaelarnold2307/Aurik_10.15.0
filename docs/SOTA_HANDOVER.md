@@ -3,7 +3,7 @@
 > **Zweck:** Dieses Dokument macht den Zustand von Aurik session-unabhängig
 > lesbar. Jede KI (Kun, Claude Code, Copilot, Codex, Cursor …) soll nach dem
 > Lesen **sofort** wissen, was zu tun ist — auch nach Abbruch, Reboot oder
-> Wochen Pause. Stand: 2026-12-12 (main = d73d2c3d, origin synchron).
+> Wochen Pause. Stand: 2026-12-16 (main = acb352d3, origin synchron).
 
 ## 0. Mission
 
@@ -56,6 +56,60 @@ Pre-Commit-Gate prüft die Status- und Evidenzregeln fail-closed.
 3. Zustand prüfen (siehe §3) und die nächste offene Lücke aus §2 schließen.
 
 ## 2. Rest-Lücken (priorisiert) — WAS zu tun ist
+
+**Stand 2026-12-17:** `scripts/sota_deficit_gate.py --abschluss --json`
+meldet 30 offene und 16 laufende Defizite (219 gesamt; 164 geschlossen,
+9 bewusst akzeptiert). Die früheren 45 plus D-K3-186 sind nicht abgenommen.
+D-K3-65/150/186 und D-K4-16 sind jetzt in Arbeit. Die
+[Vergleichsmessungen](PLAN_ABSCHLUSS_MAXIMALE_PRODUKTREIFE.md) und der
+[korrigierte Paarbestand](reports/current/2026-12-16_hoersitzungs_ablaufplan.md)
+ersetzen frühere Angaben zur Hörbereitschaft. D-K3-178 bleibt in Arbeit.
+Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
+
+**Historie 2026-12-16 — SeedVR2 verworfen, Abschluss-Wellen 1–6 gestartet, Sweep-Watchdog-Fail-fast:**
+(1) **SeedVR2:** `models/seedvr2/` (ByteDance-Seed/SeedVR2-7B, `video-to-video`-
+Video-Upscaler, 32 GB) wurde analysiert und **verworfen** (User-Entscheid
+2026-12-16): Domäne Video ⇒ kein Audio-Signalpfad-Nutzen (§III.11/§V7);
+Artefakt aus `models/` entfernt, `sota_deficit_gate` wieder grün. Beleg:
+`docs/reports/current/2026-12-16_seedvr2_verworfen.md`.
+(2) **Sweep-Resume-Watchdog-Fail-fast:** der Watchdog drehte eine nutzlose
+18×-Neustart-Schleife, weil der Sweep den Resume deterministisch verweigerte
+(„Resume-Konfiguration oder Eingänge geändert"). Fix: Marker-Erkennung ⇒
+sofortiger fail-closed-Stop (Exit 3) mit Verweis auf neuen Belegpfad;
+Pins `tests/unit/test_sweep_resume_watchdog.py` (3 grün). Der 2026-12-06-
+Sweep bleibt ausgesetzt — der finale Ganz-Sweep läuft nach der Code-Welle
+auf finalem Code mit FRISCHEM Belegpfad (Falle 1 unten: Tages-Beleg
+archivieren, Default-Ausgang kollidiert mit Resume).
+(3) **Register-Stand:** 216 Zeilen, Ausgangslage 39 `offen` + 13 `in-arbeit` = 52;
+Stand 2026-12-16 abends: **45 offen/in-arbeit** (maschinell geschlossen: D-K3-97,
+D-K3-161, D-K3-174, D-K3-175, D-K4-14, D-K4-18; `bewusst-akzeptiert`: D-K3-94;
+Blocker präzisiert: D-K3-150/169/170/153, D-K3-65/D-K4-3 mit korrekten
+Code-Ankern + Umsetzungsplan). Rest = §4-menschlich (16 Witness-Kanäle, 154,
+177, 4-1, 4-19), GPU-Kette (0-8, 1-2/3/4, 176, 4-4, 4-16), Messungen nach
+Sweep (110, 4-17), externe Beschaffung (4-9, 4-11, 4-15, 167).
+(4) **D-K3-161-Korrektur:** das Register behauptete eine „2026-12-08“-Volltitel-
+Verdrahtung im Witness-Gate, die im Code nie existierte (nur die 4 anderen Gates
+hatten den Arm). Jetzt nachgerüstet: `--volltitel-paare` + `pruefe_volltitel` +
+Pflicht-Schranke in `gate_bestanden`, Pins 24/24 grün; Register-Falschbuchung
+korrigiert.
+(5) **D-K4-7-WF4-Ursachen FIXED (25/25 Tests grün):** (a) Inferenz-Einheiten-
+Schieflage Faktor 1200 (Cents statt log2-Oktaven); (b) Frame-Rate 200 vs. 40 fps
+(5×-Zeit-Skalen-Versatz); (c) selbstreferenzielles Flux-Feature. Datensatz-Neu-
+erzeugung + Retrain + CPU-only-Neumessung (`b3_stufenmessung.py --stufe M12-WF4`)
+sind der nächste Schritt; Flag bleibt AUS, §4 bleibt menschlich.
+(6) **GPU-Kette korrigiert (C2/C3):** m9 war fertig (14.12., epoch 29 wiederher-
+gestellt aus /tmp-Backup nach irrtümlichem Neulauf; Manifest `erfolgreich`),
+Cantus-Pretrain (13.12., val 4,6136) als `erfolgreich` gebucht (Befehl mit
+Batch-Flags). **Korrektur:** Kein erfolgreicher Neustart nachgewiesen.
+`checkpoint_latest.pt` trug `fine_tune`, epoch-Feld 8, kein Abschlussbeleg;
+Domain-Manifest zweimal GPU-OOM. Nur gleichphasig fortsetzen, vorher Lock,
+VRAM und reale Daten prüfen. Phasenwechsel verlangen den tatsächlich zum
+Checkpoint gehörenden Abschlussbericht mit SHA-256, keine nachträglichen
+Erfolgshashes. Abbrüche schreiben `train_report_<phase>_abbruch.json`.
+Isolierter CPU-Test mit synthetischen Paaren und Tiny-Modell: alle drei
+Stufen je ein Schritt, beide SHA-Übergaben geprüft; kein Produktionslauf.
+Der finale Ganz-Sweep folgt NACH der Code-Welle auf finalem Code mit
+FRISCHEM Belegpfad (Falle 1 unten).
 
 **STAND 2026-12-14 — Witness-Hörstimuli waren Rechteck-Signale (D-K3-180…182), keine Freigabe:**
 `erstelle_witness_kopf_hoerproben._lade_mono` castete int16 vor der dtype-Prüfung

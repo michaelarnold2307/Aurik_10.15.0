@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -14,9 +15,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.pruefe_stimuli_gesundheit import (
+    DECKE_GRENZE,
+    FRAC_GRENZE,
+    hat_pegel_loch,
     ist_uebersteuert,
     ist_zerstoert,
     main,
+    pegel_loch_db,
     pruefe_sitzung,
     rechteck_signatur,
     teile_versuch,
@@ -63,6 +68,27 @@ def test_dauer_clip_arm_ohne_median_haeufung() -> None:
     assert not ist_uebersteuert(rechteck_signatur(musik))
 
 
+def test_komprimiertes_material_ist_kein_rechteck() -> None:
+    """D-K4-Kompressions-Kanäle-Befund 2026-12-16: harte Kompression erzeugt
+    niedrigen Crest + Median-Häufung (frac > 0,3), aber KEINE ±1,0-Decke —
+    das ist legitimer Schaden, nicht der int16-Cast-Bug."""
+    t = np.arange(SR, dtype=np.float64) / SR
+    signal = (
+        0.6 * np.sin(2 * np.pi * 220.0 * t)
+        + 0.3 * np.sin(2 * np.pi * 440.0 * t + 0.7)
+        + 0.15 * np.sin(2 * np.pi * 880.0 * t + 1.3)
+    )
+    komprimiert = np.tanh(5.0 * signal) * 0.25  # Limiter-Kennlinie, kein Clipping an ±1
+    sig = rechteck_signatur(komprimiert)
+    assert sig is not None
+    assert sig["crest"] < 2.0 and sig["frac"] > FRAC_GRENZE, "Fixture bildet Kompressions-Material nicht ab"
+    assert sig["decke"] < DECKE_GRENZE
+    assert not ist_zerstoert(sig), "Kompressions-Material darf nicht als Rechteck zählen"
+    # Der echte Cast-Bug (Decke ≈ 1) bleibt zerstört.
+    bug = _rechteck(signal)
+    assert ist_zerstoert(rechteck_signatur(bug))
+
+
 def test_teile_versuch_an_der_luecke() -> None:
     a, b = _musik(1), _musik(2)
     voll = np.concatenate([a, np.zeros(int(0.8 * SR)), b])[:, None]
@@ -92,4 +118,34 @@ def test_sitzung_ordnet_zerstoerte_seite_zu(tmp_path: Path) -> None:
     assert (befund["n"], befund["gesund"], befund["zerstoert"], befund["unbelegt"]) == (3, 1, 1, 1)
     assert befund["versuche_zerstoert"][0]["seiten"] == ["kandidat"]
     assert main(["--sitzung", str(sitzung), "--json", str(tmp_path / "out.json")]) == 3
-    assert json.loads((tmp_path / "out.json").read_text())["schema"] == "aurik.stimuli_gesundheit/1"
+    assert json.loads((tmp_path / "out.json").read_text())["schema"] == "aurik.stimuli_gesundheit/2"
+
+
+def test_sitzung_pegel_loch_nur_fuer_witness_fail_closed(tmp_path: Path) -> None:
+    """Befund 2026-12-16 (b50c8cd3280c): Witness-Kandidaten mit Musik-Aussetzer sind kein Flag-Vergleich."""
+    sitzung = tmp_path / "sitzung_y"
+    (sitzung / "versiegelt").mkdir(parents=True)
+    (sitzung / "cache").mkdir()
+    bestand = _musik(5)
+    kandidat = 0.5 * bestand  # getrennt normiert: globaler Versatz ist kein Loch
+    kandidat[SR // 2 : SR] *= 10 ** (-20.0 / 20.0)
+    luecke = np.zeros(int(0.8 * SR))
+    for tid in ("t001", "t002"):
+        sf.write(str(sitzung / "cache" / f"{tid}.wav"), np.concatenate([bestand, luecke, kandidat]), SR, "PCM_24")
+    sf.write(str(sitzung / "cache" / "t003.wav"), np.concatenate([bestand, luecke, 0.5 * bestand]), SR, "PCM_24")
+    versuche = {
+        "t001": {"art": "paar", "block": "witness_wow", "erstes": "bestand"},
+        "t002": {"art": "paar", "block": "dereverb", "erstes": "bestand"},
+        "t003": {"art": "paar", "block": "witness_hum", "erstes": "bestand"},
+    }
+    (sitzung / "versiegelt" / "schluessel.json").write_text(
+        json.dumps({"sitzung_id": "def", "versuche": versuche}), encoding="utf-8"
+    )
+    bloecke = pruefe_sitzung(sitzung)["bloecke"]
+    wow = bloecke["witness_wow"]["versuche_pegel_loch"]
+    assert len(wow) == 1 and wow[0]["fail_closed"] is True and wow[0]["loch_db"] == pytest.approx(-20.0, abs=1.0)
+    assert bloecke["dereverb"]["versuche_pegel_loch"][0]["fail_closed"] is False  # report-only
+    assert bloecke["witness_hum"]["pegel_loch"] == 0
+    assert main(["--sitzung", str(sitzung)]) == 3
+    assert pegel_loch_db(bestand[:, None], 0.5 * bestand[:, None], SR) == pytest.approx(0.0, abs=0.1)
+    assert hat_pegel_loch(None) is False

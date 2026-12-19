@@ -1,0 +1,468 @@
+{
+  "schema": "aurik.stimuli_gesundheit/2",
+  "kriterium": {
+    "frac_grenze": 0.3,
+    "plateau_grenze": 0.3,
+    "plateau_toleranz": 0.001,
+    "uebersteuert_plateau_report_only": 0.05,
+    "crest_grenze": 2.0,
+    "median_toleranz": 0.01,
+    "pegel_loch_grenze_db": -6.02,
+    "pegel_loch_fail_closed": "witness_*-Blöcke"
+  },
+  "ergebnisse": [
+    {
+      "sitzung": "sitzung_witness_heil",
+      "sitzung_id": "b50c8cd3280c",
+      "bloecke": {
+        "vinylnet": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_clicks": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_compression_artifacts_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t014",
+              "loch_db": -32.07,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t015",
+              "loch_db": -32.01,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t016",
+              "loch_db": -30.54,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t017",
+              "loch_db": -32.68,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t018",
+              "loch_db": -35.25,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t019",
+              "loch_db": -32.17,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_dropout_head_contact_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t021",
+              "loch_db": -21.02,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t022",
+              "loch_db": -21.71,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t023",
+              "loch_db": -20.62,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t024",
+              "loch_db": -20.86,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t025",
+              "loch_db": -20.49,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t026",
+              "loch_db": -21.19,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_dropouts": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_dropouts_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_groove_echo": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_hum": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_hum_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t054",
+              "loch_db": -17.47,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t055",
+              "loch_db": -18.39,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t056",
+              "loch_db": -18.62,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t057",
+              "loch_db": -18.06,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t058",
+              "loch_db": -17.73,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t060",
+              "loch_db": -17.72,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_jitter_artifacts": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_phase_rotation": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_sibilance_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t074",
+              "loch_db": -22.38,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t075",
+              "loch_db": -21.57,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t076",
+              "loch_db": -21.99,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t077",
+              "loch_db": -21.68,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t078",
+              "loch_db": -22.15,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t080",
+              "loch_db": -20.95,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_sticky_shed_residue_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t081",
+              "loch_db": -36.78,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t082",
+              "loch_db": -37.82,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t083",
+              "loch_db": -41.0,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t084",
+              "loch_db": -36.2,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t085",
+              "loch_db": -37.89,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t086",
+              "loch_db": -37.77,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_tape_head_clog_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t087",
+              "loch_db": -36.46,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t089",
+              "loch_db": -35.71,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t090",
+              "loch_db": -36.61,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t091",
+              "loch_db": -35.84,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t092",
+              "loch_db": -36.61,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t093",
+              "loch_db": -36.13,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_tape_head_level_dip": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_tape_head_level_dip_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_transport_bump": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 0,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": []
+        },
+        "witness_wow": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 4,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t116",
+              "loch_db": -11.84,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t118",
+              "loch_db": -7.88,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t119",
+              "loch_db": -8.69,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t120",
+              "loch_db": -10.16,
+              "fail_closed": true
+            }
+          ]
+        },
+        "witness_wow_gegenprobe": {
+          "n": 6,
+          "zerstoert": 0,
+          "gesund": 6,
+          "unbelegt": 0,
+          "uebersteuert": 0,
+          "pegel_loch": 6,
+          "versuche_zerstoert": [],
+          "versuche_uebersteuert": [],
+          "versuche_pegel_loch": [
+            {
+              "versuch": "t121",
+              "loch_db": -21.05,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t122",
+              "loch_db": -20.11,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t123",
+              "loch_db": -20.92,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t124",
+              "loch_db": -20.72,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t125",
+              "loch_db": -20.39,
+              "fail_closed": true
+            },
+            {
+              "versuch": "t126",
+              "loch_db": -19.95,
+              "fail_closed": true
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

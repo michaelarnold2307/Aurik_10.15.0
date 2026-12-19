@@ -15,6 +15,12 @@ er startet nur denselben seed-gebundenen Befehl erneut — keine Messung wird
 verändert. Kein Kill laufender Sweeps (der Sweep darf Stunden je Titel brauchen;
 Timeout je Versuch 24 h).
 
+Fail-fast (Lehre 2026-12-16): Verweigert der Sweep den Resume deterministisch
+(„Sweep-Evidenz nicht fortsetzbar: Resume-Konfiguration oder Eingänge geändert"),
+hilft KEIN Neustart — der Watchdog stoppt sofort fail-closed und verweist auf
+einen neuen Belegpfad (Tages-Beleg archivieren, vgl. SOTA_HANDOVER §2, Falle 1).
+Vorher kostete die Schleife 30 nutzlose Versuche je 60 s Wartezeit.
+
 Nutzung:
   python scripts/sweep_resume_watchdog.py --ziel 10 --ausgang <jsonl> \
       -- <sweep-befehl mit --ausgang <jsonl>>
@@ -28,7 +34,8 @@ Beispiel:
     --ausgang docs/reports/current/2026-12-06_wohlklang_ordnungs_sweep.jsonl
 
 Exit-Codes: 0 = Ziel erreicht; 3 = Ziel nach --max-versuche nicht erreicht
-(fail-closed — kein stiller Teilerfolg); 2 = Argument-/Dateifehler.
+(fail-closed — kein stiller Teilerfolg) ODER Resume deterministisch verweigert
+(neuer Belegpfad nötig); 2 = Argument-/Dateifehler.
 """
 
 from __future__ import annotations
@@ -48,6 +55,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 VERSUCHS_TIMEOUT_S = 24 * 3600
 WARTE_NACH_ABBRUCH_S = 60
+
+NICHT_FORTSETZBAR_MARKER = "Sweep-Evidenz nicht fortsetzbar"
+
+
+def _log_hat_nicht_fortsetzbar(log_pfad: Path) -> bool:
+    """True, wenn der Versuchs-Log den deterministischen Resume-Verweigerer enthält."""
+    if not log_pfad.is_file():
+        return False
+    try:
+        return NICHT_FORTSETZBAR_MARKER in log_pfad.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
 
 
 def _zaehle_messzeilen(ausgang: Path) -> int:
@@ -118,6 +137,14 @@ def main(argv: list[str] | None = None) -> int:
                 logger.error("Versuch %d: Start fehlgeschlagen (%s) — Abbruch des Watchdogs.", versuch, exc)
                 return 3
         if proc is not None and proc.returncode != 0:
+            if _log_hat_nicht_fortsetzbar(log_pfad):
+                logger.error(
+                    "Versuch %d: Sweep verweigert Resume deterministisch (%s) — Neustart hilft nicht; "
+                    "neuen Belegpfad verwenden (Tages-Beleg archivieren, SOTA_HANDOVER §2 Falle 1). Watchdog stoppt fail-closed.",
+                    versuch,
+                    NICHT_FORTSETZBAR_MARKER,
+                )
+                return 3
             logger.warning(
                 "Versuch %d: Sweep endete mit Exit %d (externer Kill/OOM ohne Traceback möglich) — Resume folgt.",
                 versuch,

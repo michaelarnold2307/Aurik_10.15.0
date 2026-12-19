@@ -36,7 +36,7 @@ from scripts.prepare_wf4_warp_pairs import (
 )
 from scripts.train_wf4_warp_head import PAIRS_SCHEMA, lade_real_paare
 
-_N_FRAMES = 500  # 2,5 s bei 200 fps — Vertrag der Paar-Dateien
+_N_FRAMES = 100  # 2,5 s bei 40 fps — Vertrag der Paar-Dateien (D-K4-7-Diagnose 2026-12-16: vorher 500 @ 200 fps = 5×-Zeit-Skalen-Versatz zur Inferenz)
 _SEG_N = 2 * TARGET_SR // 2  # 1,0 s reicht für die Tracker-Tests
 
 

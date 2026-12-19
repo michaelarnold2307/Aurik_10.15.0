@@ -7,8 +7,11 @@ um zu prüfen, ob die Hör-Urteile materialunabhängig halten.
 
 Semantik identisch zum Hauptgenerator (§4 (hoerordnung.instructions.md)):
 A = Schadens-Kontext, B = Witness-Reparatur an der Trigger-Position
-(10-ms-Crossfade); beide Seiten pegel-gematcht (Ziel-RMS 0,15, Peak-Deckel 0,95,
-Hörordnung §7). Trigger-Suche deterministisch (1-s-Raster ab der Mitte,
+(10-ms-Crossfade); EIN gemeinsamer Gain aus A für beide Seiten (Ziel-RMS 0,15,
+Peak-Deckel 0,95, Hörordnung §7 (hoerordnung.instructions.md)). Getrennte Gains je
+Seite (bis 2026-12-16) hoben Pegel-Löcher der Reparatur auf Fensterebene wieder an
+und verschoben den Kontext-Pegel — der Vergleich hörte Skala statt Reparatur.
+Trigger-Suche deterministisch (1-s-Raster ab der Mitte,
 nach außen, gedeckelt via --max-positionen). Ausgabe:
 `study_stimuli/hoerproben/witness_kopf/<kanal>_gegenprobe/` mit manifest.jsonl —
 die Hörsitzung lädt die Blöcke automatisch als `witness_<kanal>_gegenprobe`.
@@ -47,23 +50,14 @@ from erstelle_witness_kopf_hoerproben import (
     _lade_quelle,
     _schreibe_wav,
     _splice,
+    checkpoint_identitaet,
+    entferne_verwaiste_proben,
+    gemeinsamer_pegel,
 )
 
-SCHEMA = "aurik.hoerproben_gegenprobe/1"
+# /2 (2026-12-16): gemeinsamer Gain + Checkpoint-Identität je Klasse/Zeile.
+SCHEMA = "aurik.hoerproben_gegenprobe/2"
 DEFAULT_QUELLE = _ROOT / "data" / "wohlklang_sweep_volltitel_20261206" / "Secretariat - Borderline (kassette).wav"
-
-# Pegel-Formel identisch zum Hauptgenerator (D-K3-151): Ziel-RMS 0,15, Peak 0,95.
-ZIEL_RMS = 0.15
-PEAK_DECKEL = 0.95
-
-
-def _pegel_match(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    for arr in (a, b):
-        r = float(np.sqrt(np.mean(arr.astype(np.float64) ** 2) + 1e-12))
-        pk = float(np.max(np.abs(arr))) + 1e-12
-        if r > 1e-9:
-            arr *= float(min(ZIEL_RMS / r, PEAK_DECKEL / pk))
-    return a, b
 
 
 def _suche_trigger(
@@ -101,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--paare-pro-kanal", type=int, default=2)
     ap.add_argument("--max-positionen", type=int, default=60)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--ausgang", type=Path, default=AUSGANG_BASE, help="Zielwurzel (unter dem Repo)")
+    ap.add_argument("--beleg", type=Path, default=None, help="Beleg-JSON (Default: docs/reports/current/<Datum>_…)")
     args = ap.parse_args(argv)
 
     if not args.quelle.is_file():
@@ -126,12 +122,15 @@ def main(argv: list[str] | None = None) -> int:
         datum=date.today().isoformat(),
         seed=args.seed,
         quelle=str(args.quelle),
+        paare_pro_kanal=args.paare_pro_kanal,
+        max_positionen=args.max_positionen,
         klassen={},
     )
     for klasse in kanal_liste:
         f = _LADE_FUNKTIONEN[klasse]
+        ckpt = checkpoint_identitaet(klasse)
         funde = _suche_trigger(x, f, args.max_positionen, args.paare_pro_kanal)
-        ziel = AUSGANG_BASE / f"{klasse}_gegenprobe"
+        ziel = args.ausgang.resolve() / f"{klasse}_gegenprobe"
         ziel.mkdir(parents=True, exist_ok=True)
         zeilen = []
         for nr, r0 in enumerate(funde, start=1):
@@ -141,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
             region = np.asarray(x[r0 : r0 + SR], dtype=np.float32)
             repariert = np.asarray(f(region, SR), dtype=np.float32).reshape(-1)[:SR]
             b = _splice(fenster, repariert, r0 - s0, int(CROSSFADE_S * SR))
-            a_norm, b_norm = _pegel_match(fenster, b)
+            a_norm, b_norm = gemeinsamer_pegel(fenster, b)
             a_pfad = ziel / f"probe{nr:02d}_a.wav"
             b_pfad = ziel / f"probe{nr:02d}_b.wav"
             _schreibe_wav(a_pfad, a_norm)
@@ -152,16 +151,25 @@ def main(argv: list[str] | None = None) -> int:
                     "a": str(a_pfad.relative_to(_ROOT)),
                     "b": str(b_pfad.relative_to(_ROOT)),
                     "titel": titel,
+                    **ckpt,
                 }
             )
         (ziel / "manifest.jsonl").write_text(
             "\n".join(json.dumps(z, ensure_ascii=False) for z in zeilen) + "\n",
             encoding="utf-8",
         )
-        gesamt["klassen"][klasse] = {"paare": len(zeilen), "ziel": str(ziel.relative_to(_ROOT))}
+        entfernt = entferne_verwaiste_proben(ziel, zeilen)
+        gesamt["klassen"][klasse] = {
+            "paare": len(zeilen),
+            "ziel": str(ziel.relative_to(_ROOT)),
+            "verwaist_entfernt": len(entfernt),
+            **ckpt,
+        }
         print(f"{klasse}: {len(zeilen)} Paare", flush=True)
 
-    beleg = _ROOT / "docs" / "reports" / "current" / f"{date.today().isoformat()}_hoerproben_gegenprobe.json"
+    beleg = args.beleg or (
+        _ROOT / "docs" / "reports" / "current" / f"{date.today().isoformat()}_hoerproben_gegenprobe.json"
+    )
     beleg.write_text(json.dumps(gesamt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Beleg: {beleg}")
     return 0

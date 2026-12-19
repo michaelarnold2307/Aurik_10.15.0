@@ -1,0 +1,181 @@
+{
+  "schema": "aurik.hoerproben_verwerfungsgruende/1",
+  "datum": "2026-12-16",
+  "register": ["D-K3-180", "D-K3-183", "D-K3-151"],
+  "rolle": "Report-only (§G8 (copilot-instructions.md) Transparenz); kein Gate, keine Schwellenänderung, kein Flag-Flip",
+  "werkzeug": "scripts/erstelle_witness_kopf_hoerproben.py (Verwerfungs-Zähler, KopfGrundZaehler)",
+  "aufruf": "PYTHONPATH=. AURIK_FORCE_CPU=1 AURIK_MODEL_DOWNLOAD=0 python -B scripts/erstelle_witness_kopf_hoerproben.py --klassen compression_artifacts,sticky_shed_residue,dynamic_compression_excess,dropout_oxide,dropout_head_contact,tape_splice_artifact,tape_head_clog,sibilance --ausgang study_stimuli/_diagnose_verwerfung --beleg <tmp>",
+  "quell_schema": "aurik.hoerproben_witness_kopf/2",
+  "code_rev": "acb352d3ee7d12db03b8f540ba41c676596f69b5",
+  "aurik_version": "10.15.4",
+  "seed": 42,
+  "paare_je_klasse": 6,
+  "schluessel": {
+    "kandidaten": "je Manifest-Region genau ein Ausgang (Summe = kandidaten_besucht)",
+    "kopf_gruende": "je Kopf-Aufruf (mehrere je Region in der Trigger-Suche) aus den einheitlichen Modul-Meldungen",
+    "kopf_gruende.kein_trigger": "Modul-Meldung „kein Schaden detektiert“ (Witness-Detektor feuert nicht)",
+    "kopf_gruende.pegel_loch_guard": "Modul-Meldung „Energie-Plausibilität verletzt (Regions- oder Fenster-Pegel um > 6 dB gesenkt)“ — witness_detektor.energie_plausibel, Regions-RMS UND 0,25-s-Fenster",
+    "kandidaten.a_gleich_b": "Kopf-Ausgang bit-gleich zum Schaden (kein hörbarer Unterschied, verworfen)"
+  },
+  "reproduzierbarkeit": "Paarzahl je Klasse identisch zu render2 (docs/reports/current/2026-12-16_hoerproben_witness_kopf.json), Kopf-SHA identisch — §G5 (copilot-instructions.md)",
+  "deutung": [
+    "5 von 8 Klassen: dominanter Kopf-Grund ist der Energie-Plausibilitäts-Guard — die Bestandsköpfe senken Regions- oder Fensterpegel um > 6 dB (dynamic_compression_excess 366/366, tape_head_clog 2535/2535, sibilance 2492/2514, sticky_shed_residue 2726/2886, dropout_oxide 168/264 Kopf-Aufrufe). Konsistent mit dem Treue-Befund 17/17 untreu (2026-12-16_witness_kopf_treue_bestand.json, Treue-Anteil 0,0 in allen 8 Klassen): der Guard schützt Ebene 1, er ist nicht die Ursache.",
+    "3 von 8 Klassen: dominanter Kopf-Grund ist „kein Schaden detektiert“ — dropout_head_contact 236/236 (Detektor feuert auf keiner der 118 Regionen), compression_artifacts 1103/1868, tape_splice_artifact 58/110; dort ist die Detektor-Diskrimination der erste Engpass (Hörordnung §8c Muster 2), der Energie-Guard der zweite.",
+    "a_gleich_b (Kopf-Ausgang bit-gleich zum Schaden) trägt nur bei tape_head_clog (228) und dropout_oxide (44) nennenswert bei.",
+    "Gegenmittel: Neutraining (D-K3-183: neu erzeugte data/klassen_paare, --arch resize_linear_skip_v2, Treue-Gate) und Detektor-Arbeit — NICHT eine Lockerung des Energie-Guards (Never-worsen-Boden, §V7 (copilot-instructions.md))."
+  ],
+  "grenzen": [
+    "Die Zähler geben Ablehnungsgründe wieder, keine Hörbefunde; die Guard-Grenze 6 dB ist eine Vorbelegung (vorbelegung_hoerpanel_offen).",
+    "Für Expansions-artige Reparaturen (dynamic_compression_excess) ist ein legitimer lokaler Pegelabfall > 6 dB nicht ausgeschlossen — Hypothese, nicht gemessen; Prüfung nur über Hörbefund/§4-Verfahren.",
+    "Ohne ≥ 6 Paare ist für diese 8 Klassen kein entscheidbares Hörpaket möglich (Hörordnung §8d Punkt 2)."
+  ],
+  "klassen": {
+    "compression_artifacts": {
+      "paare": 0,
+      "paare_render2": 0,
+      "kopf_sha256": "63bc3417c15fec534e6725eb348268aae68cba3db7d0e5f1df684c093a39d304",
+      "verwerfungen": {
+        "kandidaten_gesamt": 934,
+        "kandidaten_besucht": 934,
+        "kandidaten": {
+          "kopf_ohne_ergebnis": 934
+        },
+        "kopf_gruende": {
+          "kein_trigger": 1103,
+          "pegel_loch_guard": 765
+        },
+        "suchfenster": {}
+      }
+    },
+    "sticky_shed_residue": {
+      "paare": 0,
+      "paare_render2": 0,
+      "kopf_sha256": "7271018109e4a3f534c762c833ed257039083490d241677ee057b3f539159286",
+      "verwerfungen": {
+        "kandidaten_gesamt": 1075,
+        "kandidaten_besucht": 1075,
+        "kandidaten": {
+          "a_gleich_b": 1,
+          "kopf_ohne_ergebnis": 1072,
+          "trigger_suche_ohne_fund": 2
+        },
+        "kopf_gruende": {
+          "kein_trigger": 160,
+          "pegel_loch_guard": 2726
+        },
+        "suchfenster": {
+          "eintritte": 2,
+          "kopf_ohne_ergebnis": 742
+        }
+      }
+    },
+    "dynamic_compression_excess": {
+      "paare": 0,
+      "paare_render2": 0,
+      "kopf_sha256": "5fb634da5c2e998685bf23a57d54145ce2ab0823c2edadb4599ad91195de9e20",
+      "verwerfungen": {
+        "kandidaten_gesamt": 183,
+        "kandidaten_besucht": 183,
+        "kandidaten": {
+          "kopf_ohne_ergebnis": 183
+        },
+        "kopf_gruende": {
+          "pegel_loch_guard": 366
+        },
+        "suchfenster": {}
+      }
+    },
+    "dropout_oxide": {
+      "paare": 0,
+      "paare_render2": 0,
+      "kopf_sha256": "9911958a5d555e827f9ecaa39d8e1ba179b7f08b086b0b5400812971347d063b",
+      "verwerfungen": {
+        "kandidaten_gesamt": 176,
+        "kandidaten_besucht": 176,
+        "kandidaten": {
+          "a_gleich_b": 44,
+          "kopf_ohne_ergebnis": 132
+        },
+        "kopf_gruende": {
+          "kein_trigger": 96,
+          "pegel_loch_guard": 168
+        },
+        "suchfenster": {}
+      }
+    },
+    "dropout_head_contact": {
+      "paare": 0,
+      "paare_render2": 0,
+      "kopf_sha256": "9fa7777bea75b53071764a01abdadd1d4a09c38e704f5f9446ca40342efb9e16",
+      "verwerfungen": {
+        "kandidaten_gesamt": 118,
+        "kandidaten_besucht": 118,
+        "kandidaten": {
+          "kopf_ohne_ergebnis": 118
+        },
+        "kopf_gruende": {
+          "kein_trigger": 236
+        },
+        "suchfenster": {}
+      }
+    },
+    "tape_splice_artifact": {
+      "paare": 0,
+      "paare_render2": 0,
+      "kopf_sha256": "aef90ef8147ca431487c303621bfedb5537740149ec1bda01988e25c723cae35",
+      "verwerfungen": {
+        "kandidaten_gesamt": 55,
+        "kandidaten_besucht": 55,
+        "kandidaten": {
+          "kopf_ohne_ergebnis": 55
+        },
+        "kopf_gruende": {
+          "kein_trigger": 58,
+          "pegel_loch_guard": 52
+        },
+        "suchfenster": {}
+      }
+    },
+    "tape_head_clog": {
+      "paare": 2,
+      "paare_render2": 2,
+      "kopf_sha256": "15c82c6b4f3ec961194d292f297343b9c34d2200ce5975c0b626b56b2ecbcb5e",
+      "verwerfungen": {
+        "kandidaten_gesamt": 1497,
+        "kandidaten_besucht": 1497,
+        "kandidaten": {
+          "a_gleich_b": 228,
+          "angenommen": 2,
+          "kopf_ohne_ergebnis": 1267
+        },
+        "kopf_gruende": {
+          "pegel_loch_guard": 2535
+        },
+        "suchfenster": {}
+      }
+    },
+    "sibilance": {
+      "paare": 1,
+      "paare_render2": 1,
+      "kopf_sha256": "ba0c2f6b3690bbc2dcdc120c150df00e4a391455af93a9c235e53f77949915a2",
+      "verwerfungen": {
+        "kandidaten_gesamt": 488,
+        "kandidaten_besucht": 488,
+        "kandidaten": {
+          "a_gleich_b": 6,
+          "angenommen": 1,
+          "kopf_ohne_ergebnis": 477,
+          "trigger_suche_ohne_fund": 4
+        },
+        "kopf_gruende": {
+          "kein_trigger": 22,
+          "pegel_loch_guard": 2492
+        },
+        "suchfenster": {
+          "eintritte": 4,
+          "kopf_ohne_ergebnis": 1560
+        }
+      }
+    }
+  }
+}

@@ -23,6 +23,7 @@ import numpy as np
 import soundfile as sf
 
 from backend.core.audio_layout import to_samples_first
+from backend.core.defect_audibility_gate import enforce_audibility_evidence
 from backend.core.pipeline_health_state import (
     PipelineHealthState,
     pipeline_health_from_fail_reasons,
@@ -56,6 +57,7 @@ def _evaluate_export_quality_gate(
     if quality_gate is None:
         return None, None, None, []
 
+    enforce_audibility_evidence(quality_gate)
     _fqf = (
         quality_gate.get("fallback_quality_floor")
         if isinstance(quality_gate.get("fallback_quality_floor"), dict)
@@ -256,6 +258,8 @@ def export_audio(
     if format not in SUPPORTED_FORMATS:
         raise ValueError(f"Format '{format}' not supported. Supported: {', '.join(SUPPORTED_FORMATS.keys())}")
 
+    if quality_gate is not None:
+        quality_gate = dict(quality_gate)
     gate_passed, gate_fail_reason, gate_degradation_status, gate_fail_reasons = _evaluate_export_quality_gate(
         quality_gate
     )

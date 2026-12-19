@@ -15,6 +15,17 @@ Signatur „zerstört“ (Rechteck/Dauer-Clip), Crest-Faktor < 2 UND einer von z
   Rechteck-Arm greift nicht (gemessen: raum-Schäden 0,42–0,44). Bewusste
   Clip-Defekte (declip-Stimuli) liegen bei ≤ 0,13 und bleiben zulässig.
 
+Pegel-Loch (2026-12-16, Hörsitzung b50c8cd3280c „Rechtecksignal“): Kandidat
+liegt in einem 0,25-s-Musikfenster (Median der 10-ms-Frames, nach Abzug des
+Median-Pegelversatzes) mehr als 6 dB unter dem Bestand — ein anhaltender
+Musik-Aussetzer. Grenze und Messung kommen aus dem Produktions-Guard der
+Witness-Köpfe (``witness_detektor.energie_plausibel``/``tiefstes_pegel_loch_db``):
+ein solches Witness-Paar zeigt einen Kandidaten, den der Produktionspfad
+verwirft, und ist kein Flag-Vergleich (Hörordnung §8d.1). Gemessen: legitime
+Reparaturen ≥ −4,9 dB, Witness-Gegenproben vom 09.12. −17…−42 dB, wow −8…−12 dB.
+Für Nicht-Witness-Blöcke ist der Befund report-only (Dereverb entfernt
+Nachhallfahnen legitim, gemessen −6,6 dB).
+
 Kontext-Grenze: Mittlere Übersteuerung (Plateau 0,1–0,3) ist ohne Rezept-Kontext
 nicht von einem gewollten Clip-Defekt zu trennen. Sie wird am Erzeuger
 abgefangen (`erstelle_schadens_proben._warne_uebersteuerung`, D-K3-181), nicht hier.
@@ -26,7 +37,7 @@ Modi:
   (erstes | Lücke | zweites) und ordnet die Hälften Bestand/Kandidat zu.
 - ``--dateien ...`` prüft beliebige WAV-Dateien.
 
-Exit 0 = alle gesund, 3 = mindestens ein zerstörter Stimulus.
+Exit 0 = alle gesund, 3 = mindestens ein zerstörter Stimulus oder ein Witness-Pegel-Loch.
 """
 
 from __future__ import annotations
@@ -42,23 +53,36 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.core.dsp.witness_detektor import ENERGIE_FAKTOR, tiefstes_pegel_loch_db
+
 logger = logging.getLogger(__name__)
 
-SCHEMA = "aurik.stimuli_gesundheit/1"
+SCHEMA = "aurik.stimuli_gesundheit/2"
 FRAC_GRENZE = 0.3
 CREST_GRENZE = 2.0
 MEDIAN_TOLERANZ = 0.01
 PLATEAU_GRENZE = 0.3
 PLATEAU_TOLERANZ = 1e-3
 UEBERSTEUERT_PLATEAU = 0.05
+DECKE_GRENZE = 0.05  # int16-Cast-Bug pinnt Samples auf ±1,0; komprimiertes Material: 0,0000
 HOERBAR_MIN = 1e-4
 LUECKE_S = 0.8  # GAP_S in scripts/hoersitzung.py
+PEGEL_LOCH_GRENZE_DB = float(20.0 * np.log10(ENERGIE_FAKTOR))  # −6,02 dB, eine Quelle mit dem Produktions-Guard
 
 
 def rechteck_signatur(audio: np.ndarray) -> dict[str, float] | None:
-    """Liefert {'frac', 'plateau', 'crest'} für ein Mono- oder Mehrkanal-Signal (N, C) bzw. (N,).
+    """Liefert {'frac', 'plateau', 'crest', 'decke'} für ein Mono-/Mehrkanal-Signal (N, C) bzw. (N,).
 
     None, wenn kein hörbares Sample vorhanden ist.
+    ``decke`` = Anteil der hörbaren Samples mit |x| ≥ 0,999 — die Signatur des
+    int16→float-Cast-Bugs (2026-12-14-Befund: 99,7 % auf ±1). Legitimes
+    komprimiertes Material (niedriger Crest, hoher Median-Anteil) hat decke
+    ≈ 0 und darf NICHT als Rechteck zählen (D-K4-Kompressions-Kanäle-Befund
+    2026-12-16).
     """
     x = np.asarray(audio, dtype=np.float64)
     if x.ndim == 2:
@@ -72,8 +96,9 @@ def rechteck_signatur(audio: np.ndarray) -> dict[str, float] | None:
     spitze = float(np.max(betrag))
     frac = float(np.mean(np.abs(hoerbar - median) <= MEDIAN_TOLERANZ * median))
     plateau = float(np.mean(hoerbar >= (1.0 - PLATEAU_TOLERANZ) * spitze))
+    decke = float(np.mean(hoerbar >= 0.999))
     crest = float(spitze / (np.sqrt(np.mean(np.square(x))) + 1e-12))
-    return {"frac": frac, "plateau": plateau, "crest": crest}
+    return {"frac": frac, "plateau": plateau, "crest": crest, "decke": decke}
 
 
 def ist_zerstoert(signatur: dict[str, float] | None) -> bool:
@@ -81,7 +106,12 @@ def ist_zerstoert(signatur: dict[str, float] | None) -> bool:
         return False
     if signatur["crest"] >= CREST_GRENZE:
         return False
-    return signatur["frac"] > FRAC_GRENZE or signatur.get("plateau", 0.0) > PLATEAU_GRENZE
+    # Rechteck-Arm (int16-Cast-Bug, D-K3-180): Median-Häufung UND die Decken-
+    # Signatur (±1,0-Pinning) — komprimiertes Material hat decke ≈ 0 und bleibt
+    # gesund (D-K4-Kompressions-Kanäle-Befund 2026-12-16). Dauer-Clip-Arm
+    # (D-K3-181, raum): Peak-Plateau unverändert.
+    rechteck = signatur["frac"] > FRAC_GRENZE and signatur.get("decke", 0.0) > DECKE_GRENZE
+    return rechteck or signatur.get("plateau", 0.0) > PLATEAU_GRENZE
 
 
 def ist_uebersteuert(signatur: dict[str, float] | None) -> bool:
@@ -89,6 +119,19 @@ def ist_uebersteuert(signatur: dict[str, float] | None) -> bool:
     if signatur is None or ist_zerstoert(signatur):
         return False
     return signatur["crest"] < CREST_GRENZE and signatur.get("plateau", 0.0) > UEBERSTEUERT_PLATEAU
+
+
+def pegel_loch_db(bestand: np.ndarray, kandidat: np.ndarray, sr: int) -> float | None:
+    """Tiefster lokaler Pegel-Abfall des Kandidaten gegenüber dem Bestand (dB, Median-Versatz abgezogen)."""
+    return tiefstes_pegel_loch_db(bestand, kandidat, int(sr), gain_angleich=True)
+
+
+def hat_pegel_loch(loch_db: float | None) -> bool:
+    return loch_db is not None and loch_db < PEGEL_LOCH_GRENZE_DB
+
+
+def ist_witness_block(block: str) -> bool:
+    return str(block).startswith("witness_")
 
 
 def teile_versuch(audio: np.ndarray, sr: int, luecke_s: float = LUECKE_S) -> tuple[np.ndarray, np.ndarray] | None:
@@ -134,8 +177,10 @@ def pruefe_sitzung(sitzung: Path) -> dict[str, Any]:
             "gesund": 0,
             "unbelegt": 0,
             "uebersteuert": 0,
+            "pegel_loch": 0,
             "versuche_zerstoert": [],
             "versuche_uebersteuert": [],
+            "versuche_pegel_loch": [],
         }
     )
     for tid, v in sorted(schluessel.get("versuche", {}).items()):
@@ -157,6 +202,16 @@ def pruefe_sitzung(sitzung: Path) -> dict[str, Any]:
         erst = v.get("erstes", "bestand")
         seiten = {erst: haelften[0], ("kandidat" if erst == "bestand" else "bestand"): haelften[1]}
         befund = {s: rechteck_signatur(a) for s, a in seiten.items()}
+        loch = (
+            pegel_loch_db(seiten["bestand"], seiten["kandidat"], int(sr))
+            if seiten["bestand"].shape == seiten["kandidat"].shape
+            else None
+        )
+        if loch is not None and hat_pegel_loch(loch):
+            block["pegel_loch"] += 1
+            block["versuche_pegel_loch"].append(
+                {"versuch": tid, "loch_db": round(float(loch), 2), "fail_closed": ist_witness_block(v["block"])}
+            )
         zerstoerte = sorted(s for s, sig in befund.items() if ist_zerstoert(sig))
         if zerstoerte:
             block["zerstoert"] += 1
@@ -190,21 +245,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.sitzung:
         ergebnisse: list[dict[str, Any]] = [pruefe_sitzung(s) for s in args.sitzung]
         n_zerstoert = sum(b["zerstoert"] for e in ergebnisse for b in e["bloecke"].values())
+        n_loch = sum(b["pegel_loch"] for e in ergebnisse for name, b in e["bloecke"].items() if ist_witness_block(name))
         for e in ergebnisse:
             logger.info("Sitzung %s (%s)", e["sitzung"], e["sitzung_id"])
             for name, b in e["bloecke"].items():
                 logger.info(
-                    "  %-40s n=%d gesund=%d zerstört=%d unbelegt=%d übersteuert=%d",
+                    "  %-40s n=%d gesund=%d zerstört=%d unbelegt=%d übersteuert=%d pegel_loch=%d",
                     name,
                     b["n"],
                     b["gesund"],
                     b["zerstoert"],
                     b["unbelegt"],
                     b["uebersteuert"],
+                    b["pegel_loch"],
                 )
     else:
         ergebnisse = [pruefe_datei(p) for p in args.dateien]
         n_zerstoert = sum(1 for e in ergebnisse if e["zerstoert"])
+        n_loch = 0
         for e in ergebnisse:
             logger.info("%s %s %s", "ZERSTÖRT" if e["zerstoert"] else "gesund", e["signatur"], e["datei"])
 
@@ -220,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:
                         "uebersteuert_plateau_report_only": UEBERSTEUERT_PLATEAU,
                         "crest_grenze": CREST_GRENZE,
                         "median_toleranz": MEDIAN_TOLERANZ,
+                        "pegel_loch_grenze_db": round(PEGEL_LOCH_GRENZE_DB, 2),
+                        "pegel_loch_fail_closed": "witness_*-Blöcke",
                     },
                     "ergebnisse": ergebnisse,
                 },
@@ -229,8 +289,12 @@ def main(argv: list[str] | None = None) -> int:
             + "\n",
             encoding="utf-8",
         )
-    if n_zerstoert:
-        logger.warning("Stimuli-Gesundheit: %d zerstörte Stimuli/Versuche gefunden", n_zerstoert)
+    if n_zerstoert or n_loch:
+        logger.warning(
+            "Stimuli-Gesundheit: %d zerstörte Stimuli/Versuche, %d Witness-Versuche mit Pegel-Loch",
+            n_zerstoert,
+            n_loch,
+        )
         return 3
     return 0
 

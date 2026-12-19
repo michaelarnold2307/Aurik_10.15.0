@@ -95,6 +95,26 @@ def test_export_audio_preserves_defect_audibility_report(temp_export_dir):
     assert metrics["audibility_evidence_status"] == "incomplete"
 
 
+def test_unverified_audibility_overrides_stale_success_without_blocking_export(tmp_path):
+    import json
+
+    gate = {
+        "passed": True,
+        "degradation_status": "ok",
+        "fallback_quality_floor": {"triggered": True, "status": "recovered"},
+        "defect_residual_audibility": {"gate_passed": True, "gate_verified": False, "evidence_state": "scan_missing"},
+    }
+    path = export_audio(
+        np.zeros(1024, dtype=np.float32), 48000, "unchecked", quality_gate=gate, output_dir=str(tmp_path)
+    )
+    assert os.path.isfile(path)
+    metadata = json.loads((tmp_path / "unchecked.json").read_text(encoding="utf-8"))
+    assert metadata["quality_gate_passed"] is False
+    assert metadata["quality_gate_fail_reason"] == "AUDIBILITY_EVIDENCE_INCOMPLETE"
+    assert metadata["quality_gate_degradation_status"] == metadata["export_strategy"] == "degraded"
+    assert gate["passed"] is True
+
+
 def test_export_audio_different_sample_rates(temp_export_dir):
     """Test audio export with different sample rates"""
     audio = np.random.randn(500) * 0.5

@@ -57,19 +57,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-# Synchro zu scripts/train_wf4_warp_head.py (TARGET_SR = 48000); hier als
-# Konstante, damit das Datensatz-Werkzeug keine Pfad-Abhängigkeit zur
-# Trainingsseite zieht (§G9 (copilot-instructions.md) Ein Quelle-Wahrung —
-# über das Manifest gekoppelt).
-TARGET_SR = 48_000
-TARGET_FPS = 200  # Hz — Frame-Rate der Warp-Kurve (Synchro wf4_warp_head.TARGET_FPS)
-WARP_LIMIT_LOG2 = 0.05  # ≈ 50 Cents — Grenze der Warp-Kurve (Synchro wf4_warp_head)
+# Synchro zur Trainings-/Inferenzseite (D-K4-7-Diagnose 2026-12-16): vorher
+# stand hier TARGET_FPS = 200, während die Produktion (wf4_warp_head) 40 fps
+# liefert — 5×-Zeit-Skalen-Versatz zwischen Datensatz und Inferenz. Ein
+# Quelle-Wahrung (§G9 (copilot-instructions.md)): Import aus dem Produktions-
+# Modul statt lokaler Konstante.
+from backend.core.dsp.wf4_warp_head import TARGET_FPS, WARP_LIMIT_LOG2
 
-# Tracker-Parameter der F0-Beobachtung (Produktions-Tracker pyin_fast, §III.11).
+TARGET_SR = 48_000
 F0_FMIN = 55.0  # Hz — tiefste Musik-Grundfrequenz (Bass/Mann)
 F0_FMAX = 1000.0  # Hz — oberste Gesangs-/Instrumentalgrenze
 F0_FRAME_LENGTH = 2048  # Samples @ 48 kHz (≈ 43 ms Analysefenster)
-F0_HOP = TARGET_SR // TARGET_FPS  # 240 Samples ⇒ exakt 200 fps wie die Warp-Kurve
+F0_HOP = TARGET_SR // int(TARGET_FPS)  # 1200 Samples @ 40 fps = 25 ms (Produktions-pyin-Hop)
 F0_MAX_ABWEICHUNG_OCT = 0.5  # ±600 Cent — darüber gilt die Beobachtung als Ausreißer
 
 SCHEMA = "aurik.wf4_warp_pairs/1"

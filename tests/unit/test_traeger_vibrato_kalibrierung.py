@@ -115,6 +115,27 @@ def test_kontraktverletzung_ist_fail_closed(monkeypatch: pytest.MonkeyPatch) -> 
 # ── C4/C5: gemessen, aber vorbereitet (noch nicht kalibriert) ───────────────
 
 
+@pytest.mark.parametrize("flat", [False, True])
+def test_vibrato_gegen_eingespeiste_cent_kurve_statt_linearer_fm(monkeypatch, flat):
+    times = np.array([0, 0.25, 0.5, 0.75, 1.0, 1.25])
+    cents = 50 * np.sin(2 * np.pi * times)
+    zeuge = {
+        "deviation_cents": np.zeros_like(times) if flat else cents,
+        "times_s": times,
+        "confidence": np.ones_like(times),
+        "confidence_mean": 1.0,
+        "rms_cents": float(np.sqrt(np.mean(cents**2))),
+    }
+    monkeypatch.setattr(tk, "tonhoehen_zeuge", lambda *a, **kw: zeuge)
+    result = tk.sonde_vorbereitet("C5_vibrato", tk.sonde_vibrato(rate_hz=1), 440, {"tiefe_cents": 50, "rate_hz": 1})
+    if flat:
+        assert result["status"] == "verletzt" and result["verletzungen"]
+    else:
+        assert result["messwerte"]["wahrheit_rms_cents"] == pytest.approx(zeuge["rms_cents"])
+        assert result["messwerte"]["fehler_rms_cents"] == pytest.approx(0)
+        assert result["messwerte"]["tiefenverhaeltnis"] == pytest.approx(1)
+
+
 def test_kontrakt_c4_c5_sind_vorbereitet_nicht_kalibriert() -> None:
     """Polyphonie/Vibrato werden gemessen, aber niemals als kalibriert ausgewiesen."""
     bericht = tk._messbericht()

@@ -63,6 +63,43 @@ def test_kette1_shell_syntax_gueltig() -> None:
     assert res.returncode == 0, res.stderr
 
 
+@pytest.mark.parametrize("stop", ["pretrain", "finetune", "domain", "ohne_manifest", "ohne_real", ""])
+def test_cantus_leiter_stoppt_vor_folgephase(tmp_path: Path, stop: str) -> None:
+    """Der echte Shell-Ablauf darf nach einem Fehlversuch keinen weiteren Cantus-Job starten."""
+    import sys
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    chain = scripts / _SCRIPT.name
+    source = _text()
+    chain.write_text(
+        source.replace("PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python", f'PY="{sys.executable}"').replace(
+            "if pgrep ", "if false "
+        )
+    )
+    (scripts / "train_job_runner.py").write_text(
+        "import sys\n"
+        "name = sys.argv[sys.argv.index('--name')+1]\n"
+        "print('TEST_JOB', name)\n"
+        f"sys.exit(75 if name == 'c2_cantus_{stop}' else 0)\n"
+    )
+    for path in ("data/cantus_pairs/manifest.jsonl", "data/cantus_real/lied_degraded.wav"):
+        if (stop == "ohne_manifest" and path.endswith(".jsonl")) or (stop == "ohne_real" and path.endswith(".wav")):
+            continue
+        p = tmp_path / path
+        p.parent.mkdir(parents=True)
+        p.touch()
+    result = subprocess.run(["bash", str(chain)], cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    phases = ["pretrain", "finetune", "domain"]
+    if stop in phases:
+        assert result.returncode == 75, result.stderr
+        expected = phases[: phases.index(stop) + 1]
+    else:
+        assert result.returncode == (2 if stop else 0), result.stderr
+        expected = {"ohne_manifest": [], "ohne_real": phases[:2], "": phases}[stop]
+    assert re.findall(r"TEST_JOB c2_cantus_(\w+)", result.stdout) == expected
+
+
 def test_m9_haelt_das_speicherbudget_ein() -> None:
     """Jeder M9-Aufruf trägt Micro-Batch 1 + Gradient-Akkumulation 4."""
     block = _block("R2:")
@@ -257,6 +294,44 @@ def test_ohne_phasenangabe_gilt_als_wechsel() -> None:
 
     assert (start, step, best) == (0, 0, float("inf"))
     assert wechsel is True
+
+
+def test_cantus_leiter_schuetzt_laufenden_stand(tmp_path, monkeypatch) -> None:
+    tc = _cantus_trainer()
+    monkeypatch.setattr(tc, "CHECKPOINT_DIR", tmp_path)
+    latest = tmp_path / "checkpoint_latest.pt"
+    latest.write_bytes(b"fine_tune")
+    monkeypatch.setattr(tc, "_train_locked", lambda *args: pytest.fail("Pretrain darf nicht starten"))
+    assert tc.main(["--phase=pretrain", "--cpu"]) == 2
+    backup = tmp_path / "alt.pt"
+    backup.write_bytes(b"pretrain")
+    assert tc.main(["--phase=pretrain", "--cpu", "--resume", str(backup)]) == 2
+    assert latest.read_bytes() == b"fine_tune"
+    lock = tc._acquire_run_lock(tmp_path, "nach-abbruch")
+    assert lock is not None
+    lock.close()
+
+
+def test_cantus_phasenwechsel_braucht_exakt_den_abgeschlossenen_stand(tmp_path) -> None:
+    tc = _cantus_trainer()
+    latest = tmp_path / "checkpoint_latest.pt"
+    latest.write_bytes(b"fine_tune")
+    sha = tc._sha256_file(latest)
+    ckpt = {"phase": "fine_tune", "epoch": 8, "step": 77, "val_loss": 1.25}
+    tc._pruefe_phasenwechsel(ckpt, "fine_tune", latest, sha)
+    with pytest.raises(ValueError, match="Unzulässiger"):
+        tc._pruefe_phasenwechsel(ckpt, "pretrain", latest, sha)
+    report = tmp_path / "train_report_fine_tune.json"
+    report.write_text(json.dumps({"phase": "fine_tune", "epochs_target": 30, "checkpoint_sha256": sha}))
+    with pytest.raises(ValueError, match="Abschlussbeleg"):
+        tc._pruefe_phasenwechsel(ckpt, "domain_adapt", latest, sha)
+    ckpt["epoch"] = 30
+    tc._pruefe_phasenwechsel(ckpt, "domain_adapt", latest, sha)
+    with pytest.raises(ValueError, match="Abschlussbeleg"):
+        tc._pruefe_phasenwechsel({**ckpt, "val_loss": float("inf")}, "domain_adapt", latest, sha)
+    latest.write_bytes(b"anderer Stand")
+    with pytest.raises(ValueError, match="Abschlussbeleg"):
+        tc._pruefe_phasenwechsel(ckpt, "domain_adapt", latest, tc._sha256_file(latest))
 
 
 def test_no_op_lauf_meldet_keinen_erfolg() -> None:

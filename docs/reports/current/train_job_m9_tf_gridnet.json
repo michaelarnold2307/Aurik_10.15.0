@@ -1,13 +1,20 @@
 {
   "schema": "aurik.train_job/1",
-  "run_id": "sota_m9-20261117T175953Z-808100",
+  "run_id": "sota_m9-20261216T161726Z-93a37c",
   "name": "m9_tf_gridnet",
   "phase": "sota_m9",
   "seed": null,
   "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_tf_gridnet_denoiser.py --epochs 30 --device cuda --clean-dir data/tfgrid_pairs/clean --noisy-dir data/tfgrid_pairs/noisy --batch-size 1 --grad-accum 4",
-  "resume_befehl": "bash -c if [ -f models/tf_gridnet/checkpoint_latest.pt ]; then exec env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_tf_gridnet_denoiser.py --epochs 30 --device cuda --clean-dir data/tfgrid_pairs/clean --noisy-dir data/tfgrid_pairs/noisy --batch-size 1 --grad-accum 4 --resume models/tf_gridnet/checkpoint_latest.pt; else exec env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_tf_gridnet_denoiser.py --epochs 30 --device cuda --clean-dir data/tfgrid_pairs/clean --noisy-dir data/tfgrid_pairs/noisy --batch-size 1 --grad-accum 4; fi",
+  "resume_befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_tf_gridnet_denoiser.py --epochs 30 --device cuda --clean-dir data/tfgrid_pairs/clean --noisy-dir data/tfgrid_pairs/noisy --batch-size 1 --grad-accum 4 --resume models/tf_gridnet/checkpoint_latest.pt",
   "timeout_s": 21600.0,
   "retries": 1,
   "versuche": [],
-  "quelle": "scripts/train_job_runner.py"
+  "quelle": "scripts/train_job_runner.py",
+  "ergebnis": "erfolgreich",
+  "checkpoint_hashes": {
+    "checkpoint_latest.pt": "33e76aff4cd48853d05cf5dbcf7ddaf78d222c89eb46ff44f349a0676860e468",
+    "tf_gridnet_best.pt": "33e76aff4cd48853d05cf5dbcf7ddaf78d222c89eb46ff44f349a0676860e468",
+    "tf_gridnet_quality.onnx": "f042be792d41696b79cec2c6d55622c4c4e7973a57eefa365b4fb87ced4d7080"
+  },
+  "hinweis": "Wiederherstellung 2026-12-16: ein irrtuemlicher Kette-Neulauf (Stale-Manifest-Fenster) ueberschrieb den 14.12.-Fertigstand (30/30, val 0,0288). Wiederhergestellt aus /tmp/m9_gold_backup_20261216/checkpoint_latest.pt.20261214-201000.bak = epoch 29, val 0,02965 (letzter erhaltener Save des 14.12.-Laufs). Der 11-19-Goldstand (val 0,0190) war bereits vorher nicht mehr auf Platte (Rotation) - historischer Beleg bleibt docs/SOTA_HANDOVER.md §2. Deploytes ONNX tf_gridnet_quality.onnx unveraendert."
 }

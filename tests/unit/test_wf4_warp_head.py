@@ -38,6 +38,44 @@ def _pitch_conf(n: int, f0: float = 220.0) -> tuple[np.ndarray, np.ndarray]:
     return np.full(n, f0, dtype=np.float64), np.ones(n, dtype=np.float64)
 
 
+def test_x_f0_einheiten_vertrag_log2() -> None:
+    """D-K4-7-Diagnose 2026-12-16: Inferenz füttert log2-Oktaven (Cents/1200),
+    nicht Cents — Training (prepare_wf4_warp_pairs/train_wf4_warp_head) nutzt
+    log2. Der alte 1200.0*-Faktor (Faktor-1200-Schieflage) darf nicht zurück."""
+    from pathlib import Path
+
+    text = Path("backend/core/dsp/wf4_warp_head.py").read_text(encoding="utf-8")
+    assert "1200.0 * np.log2" not in text, "Cents-Einheiten-Schieflage (D-K4-7) wieder da"
+    assert "np.log2(np.maximum(pitch_arr, 1e-3) / ref_hz)" in text
+
+
+def test_spektral_flux_konstantes_signal_null() -> None:
+    """D-K4-7: der Flux ist der positive spektrale Fluss gegen das vorherige
+    Magnituden-Spektrum — bei exakt periodischem Signal ist er 0 (der alte
+    Selbstbezug subtrahierte den eigenen normierten Flux-Skalar und war nie 0)."""
+    sr = SR
+    f0 = sr / 256.0  # Periodendauer = STFT-Hop ⇒ identische Frames
+    n = 2 * 1024 + 256 * 4
+    t = np.arange(n, dtype=np.float32) / sr
+    x = (0.5 * np.sin(2.0 * np.pi * f0 * t)).astype(np.float32)
+    feats = compute_spectral_features(x, sr, n_frames=8)
+    assert feats.shape[1] == N_SPEC_FEAT
+    # Frame 0 hat keinen Vorgänger (Flux = mean(mag) > 0); ab Frame 1 ist der
+    # positive Fluss bei (bis auf float32-Phasen-Drift) identischen Frames ≈ 0 —
+    # der alte Selbstbezug lieferte hier ≈ 0,12 (normierter Flux-Skalar).
+    assert float(np.max(np.abs(feats[1:, 4]))) < 1e-4, "Flux-Feature bei stationärem Signal nicht 0"
+    assert float(feats[0, 4]) > 0.0
+
+
+def test_frame_rate_vertrag_datensatz_inferenz() -> None:
+    """D-K4-7: Datensatz-Target-FPS == Inferenz-TARGET_FPS == 40 (vorher 200 vs.
+    40 = 5×-Zeit-Skalen-Versatz)."""
+    from scripts import prepare_wf4_warp_pairs as prep
+
+    assert prep.TARGET_FPS == TARGET_FPS == 40.0
+    assert prep.WARP_LIMIT_LOG2 == WARP_LIMIT_LOG2
+
+
 class _FixedHead:
     """Deterministischer Test-Head (Muster SOTA-M9-Test-Injektion)."""
 

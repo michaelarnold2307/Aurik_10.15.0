@@ -447,6 +447,34 @@ def test_energie_plausibel_verwirft_energie_loch():
     assert energie_plausibel(x, x, np.zeros(1000, dtype=np.float32)) is True  # keine Maske
 
 
+def test_energie_plausibel_erkennt_lokales_pegel_loch():
+    """Befund 2026-12-16 (Sitzung b50c8cd3280c): wow-Kandidat −10 dB über ~0,7 s, Regions-RMS unauffällig."""
+    from backend.core.dsp.witness_detektor import energie_plausibel, tiefstes_pegel_loch_db
+
+    sr = 44100
+    rng = np.random.default_rng(11)
+    t = np.arange(4 * sr) / sr
+    x = (0.1 * (np.sin(2 * np.pi * 220.0 * t) + 0.3 * rng.standard_normal(t.size))).astype(np.float32)
+    x[sr : 2 * sr] *= 4.0  # lauter Abschnitt trägt die Regions-RMS
+    maske = np.ones_like(x)
+    loch = x.copy()
+    loch[int(2.5 * sr) : int(3.2 * sr)] *= 10 ** (-10.0 / 20.0)
+    assert energie_plausibel(x, loch, maske) is True  # nur Regions-Prüfung: Loch versteckt
+    assert energie_plausibel(x, loch, maske, sr=sr) is False
+    assert tiefstes_pegel_loch_db(x, loch, sr) == pytest.approx(-10.0, abs=0.5)
+
+    klick = x.copy()
+    for pos in rng.integers(0, x.size - 200, size=40):
+        klick[pos : pos + 200] = 0.0  # 40 entfernte Klicks à 4,5 ms
+    assert energie_plausibel(x, klick, maske, sr=sr) is True
+
+    pause = x.copy()
+    pause[: sr // 2] = 1e-5 * rng.standard_normal(sr // 2)  # Ausgangsrauschen der Pause
+    pause_kandidat = pause.copy()
+    pause_kandidat[: sr // 2] = 0.0
+    assert energie_plausibel(pause, pause_kandidat, maske, sr=sr) is True  # Stille ist kein Musik-Fenster
+
+
 def test_reparatur_energie_plausibel_kanonisch():
     """Kanonischer Energie-Guard (audibility_gate): >6-dB-Loch ⇒ False; sonst True."""
     from backend.core.dsp.audibility_gate import reparatur_energie_plausibel

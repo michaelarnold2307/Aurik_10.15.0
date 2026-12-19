@@ -311,3 +311,120 @@ def test_repair_objective_met_bmld_mono_fail_closed():
     base = repair_objective_met(sig, rep, mask, 48000)
     on = repair_objective_met(sig, rep, mask, 48000, use_bmld=True)
     assert base == on
+
+
+def _stationaer(n: int = 2 * SR, seed: int = 7) -> np.ndarray:
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(seed)
+    return 0.2 * np.sin(2 * np.pi * 440 * t) + 0.05 * np.sin(2 * np.pi * 3000 * t) + rng.normal(0, 0.01, n)
+
+
+@pytest.mark.timeout(120)
+def test_schwerpunkt_frame_selbe_domaene_wie_schwelle():
+    """D-K3-184: Delta eines stationären Rests = Median der Kontext-Frames (±1 dB).
+
+    Vorher lag der 512er-Ausschnitt am Rand des Hann-Frames und unterschätzte
+    das Delta um 16–28 dB gegenüber der voll gewichteten Schwellen-Domäne.
+    Seit D-K3-185 wird am berichteten kritischen Band verglichen.
+    """
+    from backend.core.dsp.audibility_targets import residual_audibility
+    from backend.core.dsp.masking_model import _frame_band_energies
+
+    ctx = _stationaer()
+    e_db, _ = _frame_band_energies(ctx, SR)
+    report = residual_audibility(ctx, ctx, SR)
+    median_db = float(np.median(np.asarray(e_db)[:, report["critical_band"]]))
+    assert abs(report["delta_db"] - median_db) <= 1.0, (report["delta_db"], median_db)
+
+
+def _ton(freq: float, amp: float, n: int = 2 * SR) -> np.ndarray:
+    return amp * np.sin(2 * np.pi * freq * np.arange(n) / SR)
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize(
+    "rest",
+    [
+        pytest.param(lambda: _ton(8000.0, 0.003), id="hf_ton_8k_-50dBFS"),
+        pytest.param(lambda: np.random.default_rng(3).normal(0, 1e-4, 2 * SR), id="weissrauschen_-80dBFS"),
+    ],
+)
+def test_rest_in_anderem_band_wird_nicht_vom_masker_band_verdeckt(rest):
+    """D-K3-185: Ein Rest weitab vom Masker ist hörbar (alt: Schwelle des 440-Hz-Bands deckte ihn ab).
+
+    Alt: 8-kHz-Ton −50 dBFS neben 440 Hz −6 dBFS ⇒ Überschuss −2,9 dB (unhörbar);
+    Weißrauschen −80 dBFS ⇒ −39,6 dB. Bandweise mit Ruhehörschwellen-Boden beide hörbar.
+    """
+    from backend.core.dsp.audibility_targets import residual_audibility
+
+    report = residual_audibility(rest(), _ton(440.0, 0.5), SR)
+    assert report["audible"] is True, report
+    assert report["objective_met"] is False, report
+    assert report["critical_band_hz"] > 1000.0, report
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize(
+    ("rest", "masker"),
+    [
+        pytest.param(lambda: _ton(1000.0, 0.002), lambda: _ton(1000.0, 0.5), id="gleiche_frequenz_-48dB_unter_masker"),
+        pytest.param(
+            lambda: np.random.default_rng(4).normal(0, 1e-7, 2 * SR), lambda: _ton(440.0, 0.5), id="float32_boden"
+        ),
+    ],
+)
+def test_bandweise_bleibt_maskierter_rest_unhoerbar(rest, masker):
+    """D-K3-185 Gegenpin: im Masker-Band verdeckt bzw. unter der Ruhehörschwelle bleibt unhörbar."""
+    from backend.core.dsp.audibility_targets import residual_audibility
+
+    report = residual_audibility(rest(), masker(), SR)
+    assert report["audible"] is False, report
+
+
+@pytest.mark.timeout(120)
+def test_ath_boden_bindet_in_stillen_baendern():
+    """D-K3-185: Die Ruhehörschwelle ist die Untergrenze, nicht die nackte 1e-12-Energie."""
+    from backend.core.dsp.audibility_targets import residual_audibility
+    from backend.core.dsp.masking_model import ath_band_floor_db
+
+    report = residual_audibility(np.random.default_rng(5).normal(0, 1e-6, 2 * SR), _ton(440.0, 0.5), SR)
+    assert report["ath_limited"] is True, report
+    assert report["threshold_db"] == pytest.approx(float(ath_band_floor_db(SR)[report["critical_band"]]), abs=0.01)
+    assert report["audible"] is False, report
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("faktor", [-1.0, 0.0])
+def test_totalverlust_oder_inversion_hoerbar(faktor):
+    """D-K3-184: Ein Ausgang = −Clean bzw. 0 (Rest = 2·bzw. 1·Kontext) ist hörbar."""
+    from backend.core.dsp.audibility_targets import residual_audibility
+
+    ctx = _stationaer()
+    report = residual_audibility(faktor * ctx - ctx, ctx, SR)
+    assert report["audible"] is True, report
+    assert report["objective_met"] is False, report
+
+
+@pytest.mark.timeout(120)
+def test_impuls_delta_positionsinvariant():
+    """D-K3-184: Die Frame-Lage hängt nicht mehr von der Position im Hop-Raster ab."""
+    from backend.core.dsp.audibility_targets import residual_audibility
+
+    ctx = _tone(amp=0.02)
+    deltas = [
+        residual_audibility(_click(np.zeros(SR), pos=pos, samples=48, amp=0.5), ctx, SR)["delta_db"]
+        for pos in (1000, 20_000, 47_000)
+    ]
+    assert max(deltas) - min(deltas) <= 0.5, deltas
+
+
+@pytest.mark.timeout(120)
+def test_golden_ear_rueckfuehrung_konvergiert():
+    """D-K3-184: inject_at_margin trifft die Ziel-Marge (vorher Echo von margin_db = 6,0)."""
+    from backend.core.golden_ear_corpus import DEFECT_CLASSES, calibration_report
+
+    rows = calibration_report(_stationaer(), SR)
+    assert {r["defect_class"] for r in rows} == set(DEFECT_CLASSES)
+    for row in rows:
+        assert abs(row["drift_db"]) <= 1.0, row
+        assert row["audible"] is (row["target_margin_db"] > 0.0), row

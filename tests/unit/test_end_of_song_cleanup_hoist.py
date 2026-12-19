@@ -80,6 +80,46 @@ def test_restore_skips_cleanup_in_chunked_mode(short_audio):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("blend", [False, True])
+def test_last_chunk_retry_keeps_deferral_and_restores_strength(short_audio, monkeypatch, blend):
+    from types import SimpleNamespace
+
+    uv3 = UnifiedRestorerV3()
+    uv3._in_chunked = True
+    uv3._wohlklang_strength_multiplier = 1.0
+    monkeypatch.setattr(
+        UnifiedRestorerV3, "_mqa_mushra", property(lambda self: 10.0, lambda self, value: None), raising=False
+    )
+    monkeypatch.setattr(
+        "backend.core.mert_mushra_proxy.estimate_mushra_proxy",
+        lambda *args, **kwargs: SimpleNamespace(proxy_score=100.0 if blend else 0.0),
+    )
+    with (
+        _common_patches(short_audio),
+        patch.object(uv3, "_run_end_of_song_cleanup") as cleanup,
+        patch.object(uv3, "restore", wraps=uv3.restore) as restore,
+    ):
+        result = restore(
+            short_audio,
+            48000,
+            _chunked_tail_skip=True,
+            _chunked_last=True,
+            _p0_1_goosebumps_mdem_pullup=True,
+            **_fast_restore_kwargs(),
+        )
+    assert restore.call_count == (1 if blend else 2)
+    if not blend:
+        retry = restore.call_args.kwargs
+        assert retry["_song_continuation"] and retry["_chunked_last"] and retry["_chunked_tail_skip"]
+        assert retry["_p0_1_goosebumps_mdem_pullup"]
+    assert uv3._chunk_emotion_state(result) == "deferred"
+    assert uv3._wohlklang_strength_multiplier == 1.0
+    if blend:
+        assert result.metadata["wohlklang_blend"]["candidate_metrics_stage"] == "before_blend"
+    cleanup.assert_not_called()
+
+
+@pytest.mark.unit
 def test_restore_runs_cleanup_once_in_whole_song_mode(short_audio):
     """§PERF-R: Ganz-Song-Pfad behält das bisherige Verhalten (Cleanup EINMAL am Ende)."""
     uv3 = UnifiedRestorerV3()

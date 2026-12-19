@@ -4,8 +4,8 @@
   "name": "c2_cantus_pretrain",
   "phase": "pretrain",
   "seed": null,
-  "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=pretrain --preset=full --freeze-encoder --epochs=50 --data data/cantus_pairs/manifest.jsonl",
-  "resume_befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=pretrain --preset=full --freeze-encoder --epochs=50 --data data/cantus_pairs/manifest.jsonl --resume models/cantus/checkpoint_latest.pt",
+  "befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=pretrain --preset=full --freeze-encoder --epochs=50 --batch-size 2 --grad-accum 4 --data data/cantus_pairs/manifest.jsonl",
+  "resume_befehl": "env PYTHONPATH=. /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=pretrain --preset=full --freeze-encoder --epochs=50 --batch-size 2 --grad-accum 4 --data data/cantus_pairs/manifest.jsonl --resume models/cantus/checkpoint_latest.pt",
   "timeout_s": 43200.0,
   "retries": 1,
   "versuche": [
@@ -27,10 +27,7 @@
     }
   ],
   "quelle": "scripts/train_job_runner.py",
-  "checkpoint_hashes": {
-    "cantus_dit.onnx": "ea2556b23dd511bb8e73eb231efd06bfdfd3128f4bf941f3550bdf5b6d7820cc",
-    "checkpoint_best.pt": "b09822bcb957858f3779cddf0e7109913d1f80928b351a22cd5595ede4d48130",
-    "checkpoint_latest.pt": "78ec1319eb28d05fcacd4dc5517f130b2afc3e35f097710ce8ac1eb38e70cb20"
-  },
-  "ergebnis": "erfolgreich"
+  "checkpoint_hashes": {},
+  "ergebnis": "erfolgreich",
+  "hinweis": "Befehl nachgezogen 2026-12-16 auf den 13.12.-Erfolg (pretrain-20261213T134430Z, val 4,6136) - verhindert Kette-Neulauf des fertigen Jobs (C2-Befund). Hashes im Report nicht verfuegbar."
 }

@@ -8,8 +8,13 @@ der Reparatur ab („Rest unter Ziel? Material erhalten?").
 
 Messsemantik (EINE Wahrheit, von tests/test_audibility_targets.py
 gegenverankert):
-- threshold_db : Maskierungsschwelle des Kontexts (masking_model,
-  75. Perzentil der Frame-Schwellen — gate-konform).
+- Vergleich JE Bark-Band im Messbereich (D-K3-185, §G10 (copilot-instructions.md)
+  „jede Zeit-Frequenz-Zelle“); berichtet wird das kritische Band
+  (größter Überschuss, ``critical_band``/``critical_band_hz``).
+- threshold_db : Schwelle des kritischen Bands = max(Maskierungsschwelle
+  des Kontexts (masking_model, 75. Perzentil der Frame-Schwellen),
+  Ruhehörschwelle ``masking_model.ath_band_floor_db``); ``ath_limited``
+  zeigt, dass die Ruhehörschwelle bindet.
 - target_db    = threshold_db − margin_db (Sicherheitsziel nach unten).
 - audible      = delta_db > threshold_db (ab Maske hörbar).
 - objective_met = delta_db <= target_db (sicher unter Ziel).
@@ -37,7 +42,7 @@ logger = logging.getLogger(__name__)
 _LO, _HI = 800.0, 10000.0
 _N_FFT = 512
 _GRAV_WIN = 512  # Schwerpunkt-Fenster (Energiefenster für den hörbarsten Moment)
-_PAD = 4096  # Tail-Pad = masking_model._N_FFT: garantiert zwei volle Frames
+_PAD = 4096  # = masking_model._N_FFT: Länge des Schwerpunkt-Frames (genau ein voller Frame)
 # Temporal-Masking-Integration (Hörordnung §4 „zeitlich UND spektral lokal“):
 # Forward-Masking-Boost (temporal_masking, 0..0.40) → Schwellen-Anhebung in dB.
 # 0.40 × 15 = 6 dB Maximum — konservativ unter den Literaturwerten für
@@ -64,6 +69,9 @@ _MISSING = {
     "bmld_rest_corr": 0.0,
     "bmld_ctx_corr": 0.0,
     "in_forward_mask_zone": False,
+    "critical_band": -1,
+    "critical_band_hz": 0.0,
+    "ath_limited": False,
     "target_db": 0.0,
     "overshoot_db": 0.0,
     "margin_db": 0.0,
@@ -84,20 +92,26 @@ def _gravity_center(seg: np.ndarray) -> int:
 
 
 def _gravity_window(seg: np.ndarray) -> np.ndarray:
-    """512er-Schwerpunkt-Fenster, tail-gepadet auf masking_model._N_FFT (4096).
+    """Schwerpunkt-Frame im Referenz-Raster: _PAD (= masking_model._N_FFT) Samples, zentriert.
 
-    Tail-Pad um _PAD (= masking_model._N_FFT) am Ende (Befund 2026-10-02):
-    _frame_band_energies indiziert das Hop-Raster mit n_fft=4096; ein Fenster
-    von exakt 4096 Samples läge zu kurz für einen zweiten Frame-Start —
-    das Pad sorgt für zwei volle Frames und verhindert den IndexError,
-    der die Messung in den fail-closed-Weg warf.
+    Liefert genau einen vollen Frame (kein IndexError, Befund 2026-10-02), dessen
+    Hann-Mitte auf dem energiereichsten Moment liegt — dieselbe Frame-Länge und
+    Fensterung wie die Schwelle des Kontexts (EINE Domäne).
+
+    D-K3-184 (2026-12-16): Vorher lag ein 512er-Ausschnitt am Frame-ANFANG
+    (Hann-Gewicht ≈ 0,04); das Delta war um 16–28 dB unterschätzt (stationär:
+    −12,7 statt 15,6 dB) und der harte Ausschnitt streute tieffrequente Energie
+    ins Messband. Folge: Totalverlust bzw. Inversion des Kontexts galt als
+    „unhörbar“.
     """
+    n = _PAD
     if seg.size <= _GRAV_WIN:
-        win = np.pad(seg, (0, _GRAV_WIN))
-    else:
-        start = int(np.clip(_gravity_center(seg) - _GRAV_WIN // 2, 0, seg.size - _GRAV_WIN))
-        win = seg[start : start + _GRAV_WIN]
-    return np.asarray(np.pad(win, (0, _PAD)))  # type: ignore[no-any-return]
+        pre = (n - seg.size) // 2
+        return np.asarray(np.pad(seg, (pre, n - pre - seg.size)))  # type: ignore[no-any-return]
+    start = _gravity_center(seg) - n // 2
+    lo, hi = max(0, start), min(seg.size, start + n)
+    win = seg[lo:hi]
+    return np.asarray(np.pad(win, (lo - start, n - (lo - start) - win.size)))  # type: ignore[no-any-return]
 
 
 def residual_audibility(
@@ -145,6 +159,7 @@ def residual_audibility(
     try:
         from backend.core.dsp.masking_model import (
             _frame_band_energies,
+            ath_band_floor_db,
             bark_band_edges,
             compute_masking_threshold_db,
         )
@@ -162,10 +177,21 @@ def residual_audibility(
                 "overshoot_db": -200.0,
                 "margin_db": m,
             }
-        threshold_db = float(np.max(np.percentile(np.asarray(thr_frames)[:, band_idx], 75, axis=0)))
+        # D-K3-185: Vergleich JE Bark-Band (§G10 (copilot-instructions.md): jede Zeit-Frequenz-Zelle).
+        # Vorher max(Schwelle) gegen max(Delta) über die Bänder: die Schwelle des lautesten
+        # Masker-Bands deckte einen Rest in einem anderen Band ab (8-kHz-Rest −50 dBFS neben
+        # 440-Hz-Ton galt mit −2,9 dB als unhörbar, bandweise +45 dB). Boden je Band: Ruhehörschwelle.
+        thr_mask_b = np.percentile(np.asarray(thr_frames)[:, band_idx], 75, axis=0)
+        ath_b = ath_band_floor_db(sr)[band_idx]
+        thr_b = np.maximum(thr_mask_b, ath_b)
         # Delta in SELBER Domäne wie die Schwelle: Referenz-Messfunktion.
         band_e_db, _ = _frame_band_energies(_gravity_window(res), sr)
-        delta_db = float(np.max(np.asarray(band_e_db)[:, band_idx]))
+        delta_b = np.max(np.asarray(band_e_db)[:, band_idx], axis=0)
+        k_crit = int(np.argmax(delta_b - thr_b))
+        threshold_db = float(thr_b[k_crit])
+        delta_db = float(delta_b[k_crit])
+        critical_band = int(band_idx[k_crit])
+        ath_limited = bool(ath_b[k_crit] >= thr_mask_b[k_crit])
         # Temporal-Masking (Hörordnung §4): Forward-Masking-Zonen des Kontexts
         # heben die effektive Schwelle an (fail-closed: Fehler ⇒ boost=0).
         temporal_boost_db = 0.0
@@ -235,6 +261,9 @@ def residual_audibility(
         "target_db": round(target_db, 2),
         "overshoot_db": round(delta_db - threshold_db_eff, 2),
         "margin_db": m,
+        "critical_band": critical_band,
+        "critical_band_hz": round(float(0.5 * (edges[critical_band] + edges[critical_band + 1])), 1),
+        "ath_limited": ath_limited,
     }
 
 

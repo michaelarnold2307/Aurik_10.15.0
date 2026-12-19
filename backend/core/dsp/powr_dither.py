@@ -32,7 +32,7 @@ import hashlib
 import logging
 from collections.abc import Callable
 from functools import lru_cache
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 
@@ -203,6 +203,7 @@ def quantize_to_int(
     Returns:
         np.int16 oder np.int32 (24-bit in 32-bit Container), auf [−2^(bit−1), 2^(bit−1) − 1] begrenzt
     """
+    out_dtype: type[np.signedinteger[Any]]
     if bit_depth == 16:
         out_dtype = np.int16
     elif bit_depth == 24:

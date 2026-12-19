@@ -9,11 +9,27 @@ Misst das, was der M9-Pfad nicht konnte: defekt-spezifische Wirkung + Never-wors
   Zwei-Metrik-Messung zu — der zertifizierte musik_mos-Teacher misst den
   Wohlklang-Delta des Kopf-Ausgangs gegen den Schaden-Input als
   Report-only-Zeuge; das Gate-Urteil bleibt defektlast + Never-worsen.
+- Musik-Treue (D-K3-183, 2026-12-16): --treue misst den ROHEN Kopf auf den
+  clean-Regionen gegen den Clean selbst — Residuum ``kopf(clean) − clean`` gegen
+  die Maskierungsschwelle des Clean (``audibility_targets.residual_audibility``,
+  Ziel Maske − 6 dB, §G13 (copilot-instructions.md)), dazu Pearson-r und SDR.
+  Report-only-Zeuge (Muster --mos): das DRT-5-Gate-Urteil bleibt unverändert,
+  ohne --treue ist das Ergebnis bit-identisch (§G5 (GEBOTE.md)). Grund: der
+  Schutz-Arm prüft nur den Witness-P und war selbstreferenziell — er konnte
+  einen Kopf, der Musik invertiert (dropouts r −0,42), nicht erkennen.
 - Perzeptive Schranke (Zielformel-Verdrahtungs-Vertrag 2026-12-08, D-K3-155):
   q/NW sind Zeugen, nie Entscheider. Die Annahme verlangt zusätzlich einen
   gültigen Blind-Paar-Hörbefund (--hoerbeleg, Schema aurik.hoerbeleg/1, Kanal =
   --klasse, n ≥ 6, signifikant, Richtung Kandidat, Pflicht-Gegenprobe D-K3-161):
   gate_bestanden = gate_qualitaet_bestanden ∧ perzeptiv_bestanden ∧ Schutz-Arm.
+- Volltitel-gepaarte Messung (Zielformel-Verdrahtungs-Vertrag Punkt 4, D-K3-161,
+  nachgerüstet 2026-12-16 nach dem Muster der 4 übrigen Annahme-Gates):
+  ``--volltitel-paare`` JSONL ``{titel, schaden, clean}`` (GANZE Titel, DRT-8);
+  ``pruefe_volltitel`` aus der perzeptiven Schranke misst über den
+  Produktionsschritt des Kanals (modul_fn) den medianen musik_mos-Gewinn ≥ JND
+  UND Clean-Never-worsen ≥ −JND je Titel; ``volltitel_bestanden`` ist
+  fail-closed False, solange keine Paare übergeben werden — die Annahme verlangt
+  die Pflicht-Schranke (gate_bestanden = … ∧ volltitel_bestanden).
 CPU-only, Seed 42 (§G5 (copilot-instructions.md)), fail-closed, Report-only:
 kein Flag-Flip, kein Produktionskonsument — die Aktivierung bleibt §4 vorbehalten.
 """
@@ -37,6 +53,7 @@ import torch
 
 # aurik.hoerbeleg/1 samt Pflicht-gegenprobe (D-K3-161): genau ein Prüfer.
 from scripts.perzeptive_schranke import pruefe_hoerbeleg as _pruefe_hoerbeleg
+from scripts.perzeptive_schranke import pruefe_volltitel as _pruefe_volltitel
 from scripts.train_witness_detektor import lade_witness
 from scripts.train_witness_kopf import (
     FENSTER,
@@ -122,18 +139,24 @@ def _belege_produktions_semantik(
     status: str,
     perzeptiv_bestanden: bool = False,
     perzeptiv_status: str = "fehlt — Annahme erfordert Blind-Paar-Hörbefund (§4)",
+    volltitel_bestanden: bool = False,
+    volltitel_status: str = "fehlt — Annahme erfordert Volltitel-gepaarte Messung (--volltitel-paare, DRT-8)",
 ) -> dict[str, Any]:
-    """Zielformel-Verdrahtung (D-K3-155): q/NW bleiben Zeugen; die Annahme ist
-    gate_qualitaet ∧ perzeptiv ∧ Schutz-Arm (Produktions-Semantik)."""
+    """Zielformel-Verdrahtung (D-K3-155/D-K3-161): q/NW bleiben Zeugen; die Annahme ist
+    gate_qualitaet ∧ perzeptiv ∧ Schutz-Arm ∧ Volltitel-Schranke (Produktions-Semantik)."""
     qualitaets_gate_bestanden = bool(ergebnis["gate_bestanden"])
     ergebnis["gate_qualitaet_bestanden"] = qualitaets_gate_bestanden
     ergebnis["perzeptiv_bestanden"] = bool(perzeptiv_bestanden)
     ergebnis["perzeptiv_status"] = perzeptiv_status
+    ergebnis["volltitel_bestanden"] = bool(volltitel_bestanden)
+    ergebnis["volltitel_status"] = volltitel_status
     ergebnis["produktions_semantik_verifiziert"] = modul_fn is not None
     ergebnis["schutz_arm_modul"] = modul_name
     ergebnis["schutz_arm_semantik"] = "produktions_dsp" if modul_fn is not None else "roher_kopf_diagnostisch"
     ergebnis["schutz_arm_status"] = status
-    ergebnis["gate_bestanden"] = qualitaets_gate_bestanden and bool(perzeptiv_bestanden) and modul_fn is not None
+    ergebnis["gate_bestanden"] = (
+        qualitaets_gate_bestanden and bool(perzeptiv_bestanden) and modul_fn is not None and bool(volltitel_bestanden)
+    )
     return ergebnis
 
 
@@ -141,7 +164,7 @@ def _lade(checkpoint: Path, klasse: str) -> tuple[Any, Any]:
     if not checkpoint.is_file():
         raise FileNotFoundError(f"Kopf-Checkpoint fehlt: {checkpoint}")
     ckpt = torch.load(str(checkpoint), map_location="cpu", weights_only=False)
-    kopf = WitnessKopf(int(ckpt.get("hidden", 64)), int(ckpt.get("stufen", 4)))
+    kopf = WitnessKopf.aus_checkpoint(ckpt)
     kopf.load_state_dict(ckpt["state_dict"])
     kopf.eval()
     w_ckpt = _ROOT / "models" / f"witness_{klasse}" / "witness.pt"
@@ -192,10 +215,14 @@ def messe(
     regionen: list[tuple[str, Path, Path]],
     modul_fn: Any = None,
     mos_messen: bool = False,
+    treue_messen: bool = False,
 ) -> dict[str, Any]:
     quoten: list[float] = []
     never_worsen: list[bool] = []
     mos_deltas: list[float] = []
+    treue_flags: list[bool] = []
+    treue_r: list[float] = []
+    treue_sdr: list[float] = []
     uebersprungen = 0
     with torch.no_grad():
         for _titel, s_pfad, c_pfad in regionen:
@@ -301,6 +328,12 @@ def messe(
                     p_c_ref = _p(witness, c_own_t)
                     p_out_c = _p(witness, kopf(c_own_t))
             never_worsen.append(p_out_c <= p_c_ref + NW_TOL)
+            if treue_messen:
+                flag, r_wert, sdr_db = _treue_region(kopf, c_w)
+                treue_flags.append(flag)
+                if r_wert is not None:
+                    treue_r.append(r_wert)
+                treue_sdr.append(sdr_db)
     ergebnis = {
         "n_regionen": len(regionen),
         "n_uebersprungen": uebersprungen,
@@ -330,7 +363,64 @@ def messe(
             ergebnis["musik_mos_delta_min"] = round(float(mos_deltas[_argmin]), 4)
             ergebnis["musik_mos_delta_min_index"] = _argmin if _argmin < len(regionen) else None
         ergebnis["drt_8_10"] = "Report-only Zwei-Metrik-Messung (defektlast UND musik_mos); Gate-Urteil unverändert"
+    if treue_messen:
+        # Report-only-Treue-Felder (D-K3-183) — ohne --treue bit-identisch (§G5 (GEBOTE.md)).
+        anteil = float(np.mean(treue_flags)) if treue_flags else None
+        ergebnis["treue_flags"] = [bool(value) for value in treue_flags]
+        ergebnis["treue_anteil"] = round(anteil, 4) if anteil is not None else None
+        ergebnis["treue_r_median"] = round(float(np.median(treue_r)), 4) if treue_r else None
+        ergebnis["treue_sdr_db_median"] = round(float(np.median(treue_sdr)), 2) if treue_sdr else None
+        ergebnis["treue_bestanden"] = bool(anteil is not None and anteil >= NW_ANTEIL_MIN)
+        ergebnis["treue_semantik"] = (
+            "Report-only: roher Kopf auf clean, Residuum unter Maske − 6 dB (§G13 (copilot-instructions.md)); "
+            "Anteilsgrenze = NW_ANTEIL_MIN; DRT-5-Gate-Urteil unverändert"
+        )
     return ergebnis
+
+
+def _treue_region(kopf: Any, c_w: np.ndarray) -> tuple[bool, float | None, float]:
+    """Musik-Treue des ROHEN Kopfs auf einer clean-Region (D-K3-183).
+
+    Produktions-Konvention (DRT-4): Normierung auf die clean-eigene RMS, Ausgang
+    zurück auf den Rohpegel. Das Residuum ``out − clean`` ist der Materialverlust
+    bzw. das hinzugefügte Artefakt; es muss unter der Maskierungsschwelle des Clean
+    minus 6 dB Marge liegen (``objective_met``). r und SDR sind Zusatz-Zeugen.
+    Trägt erst seit der Schwerpunkt-Frame-Korrektur (D-K3-184): vorher galten
+    Totalverlust und Inversion des Clean als „unhörbar“.
+    """
+    from backend.core.dsp.audibility_targets import residual_audibility
+
+    c64 = np.asarray(c_w, dtype=np.float64)
+    rms_c = float(np.sqrt(np.mean(c64**2)) + 1e-8)
+    c_own = (c64 / rms_c * RMS_ZIEL).astype(np.float32)
+    out = kopf(torch.from_numpy(c_own[None, None]))
+    out_arr = out.detach().cpu().numpy() if hasattr(out, "detach") else np.asarray(out)
+    out_raw = np.nan_to_num(np.asarray(out_arr, dtype=np.float64).reshape(-1)[: len(c64)] * rms_c / RMS_ZIEL)
+    if len(out_raw) < len(c64):
+        out_raw = np.pad(out_raw, (0, len(c64) - len(out_raw)))
+    residuum = out_raw - c64
+    urteil = residual_audibility(residuum, c64, _TARGET_SR)
+    flag = bool(urteil.get("objective_met", False))
+    r_wert: float | None = None
+    if float(np.std(out_raw)) > 0.0 and float(np.std(c64)) > 0.0:
+        r_wert = float(np.corrcoef(out_raw, c64)[0, 1])
+    e_res = float(np.sum(residuum**2))
+    sdr_db = float(10.0 * np.log10((float(np.sum(c64**2)) + 1e-20) / (e_res + 1e-20)))
+    return flag, r_wert, min(sdr_db, 200.0)
+
+
+def _beleg_ziel(klasse: str, max_regionen: int, datum: str) -> tuple[Path, bool]:
+    """Zielpfad des Belegs + Teilmessungs-Kennung.
+
+    Nur Vollmessungen (max_regionen ≥ MAX_REGIONEN) landen im Gate-Namensraum
+    ``*_witness_kopf_gate_*``, den ``trenne_spreu_weizen`` je Klasse nach
+    neuester mtime als Gate-Wahrheit liest. Teilmessungen (Diagnose, z. B.
+    ``--treue`` auf wenigen Regionen) gehen nach ``*_witness_kopf_diagnose_*``
+    — sonst verdrängt ein Teillauf still den vollständigen Gate-Beleg
+    (Befund 2026-12-16: 40-Regionen-Lauf hätte clicks auf Spreu gekippt)."""
+    teilmessung = max_regionen < MAX_REGIONEN
+    art = "diagnose" if teilmessung else "gate"
+    return _ROOT / "docs" / "reports" / "current" / f"{datum}_witness_kopf_{art}_{klasse}.json", teilmessung
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -345,9 +435,19 @@ def main(argv: list[str] | None = None) -> int:
         help="DRT-8/10-Zwei-Metrik-Messung (musik_mos-Teacher, Report-only) — Default AUS",
     )
     ap.add_argument(
+        "--treue",
+        action="store_true",
+        help="Musik-Treue des rohen Kopfs auf clean (Maske − 6 dB, r, SDR; Report-only, D-K3-183) — Default AUS",
+    )
+    ap.add_argument(
         "--hoerbeleg",
         default=None,
         help="aurik.hoerbeleg/1-Beleg (Blind-Paar-Hörbefund inkl. Gegenprobe) — Pflicht für die Annahme (D-K3-155)",
+    )
+    ap.add_argument(
+        "--volltitel-paare",
+        default=None,
+        help="JSONL {titel, schaden, clean} (Ganz-Titel, DRT-8) — Pflicht für die Annahme (D-K3-161, Punkt 4)",
     )
     args = ap.parse_args(argv)
     checkpoint = (
@@ -375,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             "WARNUNG: Schutz-Arm nicht produktionsparitätsverifiziert "
             f"({semantik_status}); Rohkopf-Messung ist diagnostisch und kann das Gate nicht bestehen."
         )
-    ergebnis = messe(kopf, witness, hold, modul_fn, mos_messen=args.mos)
+    ergebnis = messe(kopf, witness, hold, modul_fn, mos_messen=args.mos, treue_messen=args.treue)
     from scripts.erstelle_hoerproben import hearing_render_spec
 
     perzeptiv_ok, perzeptiv_status = _pruefe_hoerbeleg(
@@ -385,9 +485,34 @@ def main(argv: list[str] | None = None) -> int:
     )
     if not perzeptiv_ok:
         print(f"WARNUNG: perzeptive Schranke nicht bestanden ({perzeptiv_status}) — Gate kann nicht bestehen.")
-    ergebnis = _belege_produktions_semantik(
-        ergebnis, modul_name, modul_fn, semantik_status, perzeptiv_ok, perzeptiv_status
+
+    def _volltitel_verarbeiter(audio: np.ndarray, sr: int) -> np.ndarray | None:
+        """Echter Produktionsschritt des Kanals (mono float32 → mono float32).
+
+        Ohne produktionsparitätsverifizierten Modul-Aufruf None ⇒ fail-closed
+        (pruefe_volltitel meldet ‚Kandidat nicht angewandt‘)."""
+        if modul_fn is None:
+            return None
+        ausgang = modul_fn(audio, sr)
+        return np.asarray(ausgang if ausgang is not None else audio, np.float32)
+
+    volltitel_ok, volltitel_status = _pruefe_volltitel(
+        Path(args.volltitel_paare) if args.volltitel_paare else None,
+        _volltitel_verarbeiter,
     )
+    if not volltitel_ok:
+        print(f"WARNUNG: Volltitel-Schranke nicht bestanden ({volltitel_status}) — Gate kann nicht bestehen.")
+    ergebnis = _belege_produktions_semantik(
+        ergebnis,
+        modul_name,
+        modul_fn,
+        semantik_status,
+        perzeptiv_ok,
+        perzeptiv_status,
+        volltitel_ok,
+        volltitel_status,
+    )
+    ziel, teilmessung = _beleg_ziel(args.klasse, args.max_regionen, date.today().isoformat())
     beleg = {
         "schema": SCHEMA,
         "datum": date.today().isoformat(),
@@ -397,7 +522,8 @@ def main(argv: list[str] | None = None) -> int:
         "checkpoint": str(checkpoint.relative_to(_ROOT)),
         **ergebnis,
     }
-    ziel = _ROOT / "docs" / "reports" / "current" / f"{date.today().isoformat()}_witness_kopf_gate_{args.klasse}.json"
+    if teilmessung:
+        beleg["teilmessung"] = {"max_regionen": args.max_regionen, "voll": MAX_REGIONEN}
     ziel.write_text(json.dumps(beleg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(beleg, indent=2, ensure_ascii=False))
     print(f"Beleg: {ziel}")

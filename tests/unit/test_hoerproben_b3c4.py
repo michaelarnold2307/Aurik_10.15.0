@@ -21,6 +21,109 @@ if str(PROJECT_ROOT) not in sys.path:
 from scripts.erstelle_hoerproben import _ausschnitt, _lade_48k
 
 
+@pytest.mark.parametrize("error", [None, "incomplete", "skip", "unproven", "rollback", "wrong_count", "level_drop"])
+def test_goosebumps_render_requires_both_paths(monkeypatch, error) -> None:
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from backend.core import unified_restorer_v3
+    from scripts.erstelle_hoerproben import _render_goosebumps_mdem, hearing_render_spec
+
+    monkeypatch.delenv("AURIK_WHOLE_SONG", raising=False)
+    spec = hearing_render_spec("goosebumps_mdem")
+    assert "flag" not in spec.parameters
+    sr = 1000
+    audio = (0.2 * np.sin(2 * np.pi * 61 * np.arange(121 * sr) / sr)).astype(np.float32)
+    calls = []
+
+    def restore(signal, sample_rate, *, _p0_1_goosebumps_mdem_pullup):
+        np.testing.assert_array_equal(signal, audio)
+        on = _p0_1_goosebumps_mdem_pullup
+        calls.append(on)
+        n = 3 if on and error == "wrong_count" else 2
+        report = {"evidence_state": "measured"}
+        meta = {
+            "chunked_streaming": True,
+            "chunks_total": n,
+            "chunks_completed": n,
+            "p0_1_goosebumps_mdem_pullup": on,
+            "chunk_emotion_runs": 0 if on else n,
+            "chunk_emotion_deferred": n if on else 0,
+            "mdem_executed": True,
+            "goosebumps_song_level": report,
+        }
+        if on:
+            report["stage"] = "selection_before_mdem"
+            signal *= 0.98
+            if error == "incomplete":
+                meta["chunks_completed"] = 1
+            elif error == "rollback":
+                report["rollback"] = "vqi"
+            elif error == "unproven":
+                meta["chunk_emotion_deferred"] = 1
+            elif error == "level_drop":
+                signal[sr : 2 * sr] = 0.0
+        elif error == "skip":
+            meta["chunk_emotion_runs"] = 1
+        return SimpleNamespace(audio=signal, metadata=meta)
+
+    monkeypatch.setattr(unified_restorer_v3, "UnifiedRestorerV3", lambda: SimpleNamespace(restore=restore))
+    if error:
+        with pytest.raises(ValueError, match="D-K3-65"):
+            _render_goosebumps_mdem(audio, sr, {}, spec.parameters)
+    else:
+        a, b = _render_goosebumps_mdem(audio, sr, {}, spec.parameters)
+        assert calls == [False, True]
+        np.testing.assert_array_equal(a, audio)
+        np.testing.assert_array_equal(b, audio * 0.98)
+
+
+def test_goosebumps_rejects_duplicate_source_before_render(tmp_path: Path) -> None:
+    from scripts.erstelle_hoerproben import erzeuge_gebundene_proben
+
+    with pytest.raises(ValueError, match="sechs verschiedene"):
+        erzeuge_gebundene_proben("goosebumps_mdem", [tmp_path / "song.wav"] * 6, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("channel", "metric"),
+    [
+        ("declip", "musik_kopf_used"),
+        ("declip", "aspade_class_used"),
+        ("groove_echo", "witness_kopf_used"),
+        ("tape_head_level_dip", "witness_kopf_tape_used"),
+        ("transport_bump", "witness_kopf_transport_used"),
+        ("tape_splice_artifact", "witness_kopf_tape_splice_used"),
+        ("clicks", "witness_kopf_clicks_used"),
+    ],
+)
+def test_phase07_render_braucht_genau_den_angeforderten_kopf(monkeypatch, channel, metric):
+    import numpy as np
+
+    from scripts import erstelle_hoerproben as gen
+
+    spec = gen.hearing_render_spec(channel)
+    render = gen._render_declip if channel == "declip" else gen._render_witness
+    audio = np.ones(12000, dtype=np.float32) * 0.2
+    control = {"declip_applied": True}
+    candidate = {"aspade_used": True, "witness_kopf_wow_used": True}
+
+    def phase(x, sr, flag, on):
+        return (x * 0.91, candidate) if on else (x, control)
+
+    monkeypatch.setattr(gen, "_phase07_flag_lauf", phase)
+    with pytest.raises(ValueError, match="nicht angewandt"):
+        render(audio, gen.SR, spec.models, spec.parameters)
+    candidate[metric] = True
+    before, after = render(audio, gen.SR, spec.models, spec.parameters)
+    assert not np.array_equal(before, after)
+    control.clear()
+    control["reason"] = "no_clipping_detected"
+    with pytest.raises(ValueError, match="Kontrolllauf"):
+        render(audio, gen.SR, spec.models, spec.parameters)
+
+
 def test_ausschnitt_10s_aus_mitte() -> None:
     import numpy as np
 
@@ -159,6 +262,88 @@ def test_gegenprobe_generator_importiert_lader() -> None:
     finally:
         sys.path.remove(str(PROJECT_ROOT / "scripts"))
     assert callable(gp._lade_quelle)
+    assert gp.gemeinsamer_pegel.__module__.endswith("erstelle_witness_kopf_hoerproben")
+    assert not hasattr(gp, "_pegel_match"), "Gegenprobe nutzt den gemeinsamen Gain des Hauptgenerators"
+
+
+def test_gemeinsamer_pegel_erhaelt_das_pegel_loch_der_reparatur() -> None:
+    """Befund 2026-12-16: getrennte Gains hoben ein Pegel-Loch von B wieder an."""
+    import numpy as np
+
+    from scripts.erstelle_witness_kopf_hoerproben import PEAK_DECKEL, ZIEL_RMS, gemeinsamer_pegel
+
+    t = np.arange(44100) / 44100.0
+    a = (0.5 * np.sin(2 * np.pi * 220.0 * t)).astype(np.float32)
+    b = a.copy()
+    b[22050:] *= 0.1  # Reparatur mit −20-dB-Loch in der zweiten Hälfte
+    a_n, b_n = gemeinsamer_pegel(a, b)
+    assert abs(float(np.sqrt(np.mean(a_n.astype(np.float64) ** 2))) - ZIEL_RMS) < 1e-4
+    np.testing.assert_allclose(b_n[:22050], a_n[:22050], rtol=0, atol=1e-7)
+    np.testing.assert_allclose(b_n[22050:], 0.1 * a_n[22050:], rtol=1e-5, atol=1e-7)
+
+    laut = np.concatenate([a, np.array([10.0], dtype=np.float32)])
+    _, laut_n = gemeinsamer_pegel(np.concatenate([a, np.zeros(1, dtype=np.float32)]), laut)
+    assert float(np.max(np.abs(laut_n))) <= PEAK_DECKEL + 1e-6, "Peak-Deckel gilt für beide Seiten"
+
+
+def test_entferne_verwaiste_proben_und_checkpoint_identitaet(tmp_path: Path, monkeypatch) -> None:
+    import hashlib
+
+    import backend.core.dsp.witness_kopf_wow as modul
+    from scripts.erstelle_witness_kopf_hoerproben import checkpoint_identitaet, entferne_verwaiste_proben
+
+    for n in (1, 2, 3):
+        for seite in ("a", "b"):
+            (tmp_path / f"probe{n:02d}_{seite}.wav").write_bytes(b"x")
+    (tmp_path / "manifest.jsonl").write_text("{}\n", encoding="utf-8")
+    zeilen = [{"a": "irgendwo/probe01_a.wav", "b": "irgendwo/probe01_b.wav"}]
+    entfernt = entferne_verwaiste_proben(tmp_path, zeilen)
+    assert entfernt == ["probe02_a.wav", "probe02_b.wav", "probe03_a.wav", "probe03_b.wav"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["manifest.jsonl", "probe01_a.wav", "probe01_b.wav"]
+
+    kopf = tmp_path / "kopf.pt"
+    kopf.write_bytes(b"gewichte")
+    monkeypatch.setattr(modul, "_KOPF_CKPT", kopf)
+    monkeypatch.setattr(modul, "_WITNESS_CKPT", tmp_path / "fehlt.pt")
+    assert checkpoint_identitaet("wow") == {
+        "kopf_sha256": hashlib.sha256(b"gewichte").hexdigest(),
+        "witness_sha256": "fehlt",
+    }
+
+
+def test_kopf_grund_zaehler_ordnet_modul_meldungen_zu() -> None:
+    import logging
+
+    from scripts.erstelle_witness_kopf_hoerproben import _KOPF_GRUENDE, KopfGrundZaehler
+
+    # Wortlaut-Drift-Schutz: jedes Muster steht in allen 17 Kopfmodulen.
+    module = sorted((PROJECT_ROOT / "backend" / "core" / "dsp").glob("witness_kopf_*.py"))
+    assert len(module) == 17
+    for muster, _grund in _KOPF_GRUENDE:
+        fehlend = [m.name for m in module if muster not in m.read_text(encoding="utf-8")]
+        assert not fehlend, (muster, fehlend)
+
+    dsp = logging.getLogger("backend.core.dsp")
+    level_vorher = dsp.level
+    zaehler = KopfGrundZaehler()
+    dsp.addHandler(zaehler)
+    dsp.setLevel(logging.INFO)
+    try:
+        kopf = logging.getLogger("backend.core.dsp.witness_kopf_wow")
+        kopf.info("Witness-Kopf wow: kein Schaden detektiert (P=%.3f)", 0.01)
+        kopf.info("Witness-Kopf wow: Energie-Plausibilität verletzt (Pegel-Loch %.1f dB)", -7.0)
+        kopf.info("Witness-Kopf wow: Kandidat abgelehnt (Never-worsen)")
+        kopf.info("unbekannter Wortlaut")
+        logging.getLogger("backend.core.dsp.masking_model").info("kein Schaden detektiert")
+    finally:
+        dsp.removeHandler(zaehler)
+        dsp.setLevel(level_vorher)
+    assert dict(zaehler.zaehler) == {
+        "kein_trigger": 1,
+        "pegel_loch_guard": 1,
+        "never_worsen": 1,
+        "sonstige_meldung": 1,
+    }
 
 
 def test_aggregiere_akkumuliert_und_nicht_signifikant() -> None:

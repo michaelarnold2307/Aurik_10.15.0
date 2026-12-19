@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""erstelle_aspade_hoerpaare — blinde A/B-Hörpaare für A-SPADE (D-K4-1-Hörnachweis).
+"""erstelle_aspade_hoerpaare — ungebundene Diagnoseproben für A-SPADE (D-K4-1).
 
 D-K4-1-Aktivierungs-Kette: ΔSDR-Gate (scripts/verify_aspade_declipper_gate.py)
 → **blindes A/B** → Hörordnungs-Sign-off. Dieses Skript erzeugt die blinden
@@ -15,7 +15,7 @@ Flag-AUS vs. Flag-AN (UnifiedRestorerV3), gleiches 10-s-Fenster,
 Seed-Seiten, Schlüssel getrennt. Dieser Modus misst die reale Flag-Wirkung
 inkl. Musik-Declip-Kopf-Challenger (Schritt A-1, parallel, kein Training).
 
-Kein Flag-Flip — Flag bleibt AUS bis zum vollständigen §4-Verfahren.
+Keine Freigabe: Dafür ist ``erstelle_hoerproben.py --gebunden declip`` erforderlich.
 
 Aufruf:
     python3 -B scripts/erstelle_aspade_hoerpaare.py
@@ -69,25 +69,23 @@ if str(ROOT) not in sys.path:
 
 
 def _wav_lesen(pfad: Path) -> tuple[int, np.ndarray]:
-    from scipy.io import wavfile
+    import soundfile as sf
 
-    gelesen = wavfile.read(pfad)
-    if not isinstance(gelesen, tuple) or len(gelesen) < 2:  # Bug 12: Index-basiert statt Unpacking
-        raise ValueError("wavfile.read() ohne (sr, data)-Tupel")
-    sr = int(gelesen[0])
-    daten = np.asarray(gelesen[1])
-    if np.issubdtype(daten.dtype, np.integer):
-        daten = daten.astype(np.float32) / 32768.0
-    else:
-        daten = daten.astype(np.float32)
-    return sr, daten
+    daten, sr = sf.read(pfad, dtype="float32")
+    if not np.isfinite(daten).all():
+        raise ValueError(f"Nichtendliche Eingabe: {pfad}")
+    return int(sr), daten
 
 
 def _wav_schreiben(pfad: Path, audio: np.ndarray, sr: int) -> None:
     from scipy.io import wavfile
 
+    from backend.core.dsp.powr_dither import quantize_to_int
+
+    if not np.isfinite(audio).all():
+        raise ValueError(f"Nichtendliche Hörprobe: {pfad}")
     pfad.parent.mkdir(parents=True, exist_ok=True)
-    wavfile.write(pfad, sr, (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16))
+    wavfile.write(pfad, sr, quantize_to_int(audio, 16, sr))
 
 
 def _ausgabe_pfad(out: Path, dateiname: str) -> Path:
@@ -109,7 +107,8 @@ def _declip_lauf(audio: np.ndarray, sr: int, aspade_an: bool) -> np.ndarray:
     mmf.use_aspade_declipper = bool(aspade_an)
     try:
         ergebnis = DeclipperPhase().process(audio, sample_rate=int(sr))
-        return np.asarray(ergebnis.audio, dtype=np.float32)
+        result: np.ndarray = np.asarray(ergebnis.audio, dtype=np.float32)
+        return result
     finally:
         mmf.use_aspade_declipper = alt
 
@@ -123,7 +122,8 @@ def _fenster_schlimmstes(x: np.ndarray, fenster: int, schwelle: float, schritt: 
         anz = float(clipmaske[start : start + fenster].sum())
         if anz > best_anz:
             best_anz, best_start = anz, start
-    return x[best_start : best_start + fenster].astype(np.float32)
+    result: np.ndarray = x[best_start : best_start + fenster].astype(np.float32)
+    return result
 
 
 def _p25(x: np.ndarray) -> float:
@@ -134,9 +134,10 @@ def _p25(x: np.ndarray) -> float:
 def _pegel_gematcht(ziel: np.ndarray, quelle: np.ndarray) -> np.ndarray:
     """Skaliert quelle auf den p25-Pegel von ziel — verhindert Lautheits-Bias im blinden A/B."""
     p_z, p_q = _p25(ziel), _p25(quelle)
-    if p_q <= 1e-9:
-        return np.asarray(quelle, dtype=np.float32)
-    return (np.asarray(quelle, dtype=np.float32) * (p_z / p_q)).astype(np.float32)
+    result: np.ndarray = np.asarray(quelle, dtype=np.float32)
+    if p_q > 1e-9:
+        result = (result * (p_z / p_q)).astype(np.float32)
+    return result
 
 
 def _produktionspfad_lauf(audio: np.ndarray, sr: int, flag_an: bool) -> np.ndarray:
@@ -151,7 +152,10 @@ def _produktionspfad_lauf(audio: np.ndarray, sr: int, flag_an: bool) -> np.ndarr
         # Watchdog (Lehre 2026-12-13): hängt ein Lauf ohne Exception, dumpft
         # faulthandler alle Threads statt stundenlang stillzustehen.
         with StallWatchdog(budget_s=2700.0, name=f"produktionspfad flag_an={flag_an}"):
-            return np.asarray(UnifiedRestorerV3().restore(audio, sample_rate=int(sr)).audio, dtype=np.float32)
+            data: np.ndarray = np.asarray(
+                UnifiedRestorerV3().restore(audio, sample_rate=int(sr)).audio, dtype=np.float32
+            )
+            return data
     finally:
         mmf.use_aspade_declipper = alt
 
@@ -246,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "seed": args.seed,
         "paare": anzahl,
-        "hinweis": "Hör-Entscheidung menschlich (scripts/hoer_entscheidung.py) — kein Flag-Flip.",
+        "hinweis": "Ungebundene Fensterdiagnose, nicht buchbar. Freigabe nur über --gebunden declip.",
         "code_rev": _code_rev(),
         "aurik_version": _aurik_version(),
     }

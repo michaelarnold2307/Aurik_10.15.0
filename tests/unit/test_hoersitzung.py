@@ -996,21 +996,86 @@ def test_parallel_hearing_blocks_do_not_lose_manifest_entries(tmp_path: Path, mo
     def write_pair(render_spec, source, directory):
         directory.mkdir(parents=True)
         receipt = directory / "render.json"
-        receipt.write_text(json.dumps({"target": hearing_render_identity(render_spec)}), encoding="utf-8")
+        receipt.write_text(
+            json.dumps({"target": hearing_render_identity(render_spec), "source": {"pcm_sha256": source.stem}}),
+            encoding="utf-8",
+        )
         rendezvous.wait(timeout=10)
-        return {"render_beleg": str(receipt), "a": "test-a.wav", "b": "test-b.wav"}
+        return {"render_beleg": str(receipt), "a": str(directory / "a.wav"), "b": str(directory / "b.wav")}
 
     monkeypatch.setattr("scripts.beleg_identity.write_hearing_render", write_pair)
     output = tmp_path / "blocks"
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [
-            pool.submit(generator.erzeuge_gebundene_proben, name, [tmp_path / "source.wav"], output)
+            pool.submit(generator.erzeuge_gebundene_proben, name, [tmp_path / f"{i}.wav" for i in range(6)], output)
             for name in ("clicks", "crackle")
         ]
         for future in futures:
             future.result(timeout=30)
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     assert set(manifest["sets"]) == {"clicks", "crackle"}
+    for block in manifest["sets"].values():
+        assert all(Path(pair["render_beleg"]).is_file() for pair in block["proben"])
+
+
+def test_gebundener_block_verwirft_umbenannte_pcm_kopien_ohne_teilveroeffentlichung(tmp_path, monkeypatch):
+    from scripts import erstelle_hoerproben as generator
+
+    monkeypatch.chdir(tmp_path)
+    output = Path("blocks")
+    spec = _synthetic_render_spec(tmp_path)
+    monkeypatch.setattr(generator, "hearing_render_spec", lambda *a, **kw: spec)
+    monkeypatch.setattr("scripts.beleg_identity.hearing_render_identity", lambda s: {"channel": s.channel})
+
+    def write_pair(render_spec, source, directory):
+        directory.mkdir(parents=True)
+        receipt = directory / "render.json"
+        receipt.write_text(json.dumps({"target": {"channel": "clicks"}, "source": {"pcm_sha256": source.stem[-1]}}))
+        return {"render_beleg": str(receipt)}
+
+    monkeypatch.setattr("scripts.beleg_identity.write_hearing_render", write_pair)
+    sources = [tmp_path / f"{i}.wav" for i in range(6)]
+    with pytest.raises(ValueError, match="derselben Quelle"):
+        generator.erzeuge_gebundene_proben("clicks", [*sources[:-1], tmp_path / "kopie0.wav"], output)
+    assert not (output / "clicks").exists()
+    assert not (output / "manifest.json").exists()
+    manifest = generator.erzeuge_gebundene_proben("clicks", sources, output)
+    monkeypatch.chdir(output)
+    output = manifest.parent
+    assert all(Path(p["render_beleg"]).is_file() for p in json.loads(manifest.read_text())["sets"]["clicks"]["proben"])
+    vorher = manifest.read_bytes()
+    with pytest.raises(ValueError, match="dieselbe Renderquelle"):
+        generator.erzeuge_gebundene_proben(
+            "clicks", [tmp_path / f"kopie{i}.wav" for i in range(6)], output, counterprobe=True
+        )
+    assert manifest.read_bytes() == vorher
+    assert not (output / "clicks_gegenprobe").exists()
+
+
+def test_gebundener_render_verwirft_zerstoerte_wav_vor_publikation(tmp_path):
+    from scripts.beleg_identity import write_hearing_render
+
+    spec = _synthetic_render_spec(tmp_path)
+    source = _wav(tmp_path / "rechteck.wav", np.sign(_ton(10)))
+    with pytest.raises(ValueError, match="zerstörter Hörstimulus"):
+        write_hearing_render(spec, source, tmp_path / "render")
+    assert not (tmp_path / "render").exists()
+
+
+def test_uv3_render_prueft_phase0_bei_jedem_identitaetsvergleich(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from scripts.beleg_identity import hearing_render_identity
+
+    spec = replace(_synthetic_render_spec(tmp_path), channel="goosebumps_mdem")
+    binding = {"schema": "aurik.phase0_render_binding/1", "digest": "vorher"}
+    monkeypatch.setattr("plugins.apollo_phase0_integration.phase0_render_binding", lambda: binding)
+    before = hearing_render_identity(spec)
+    binding["digest"] = "nachher"
+    assert hearing_render_identity(spec) != before
+    binding.clear()
+    with pytest.raises(ValueError, match="Phase-0-Bindung"):
+        hearing_render_identity(spec)
 
 
 def test_onnx_begleitgewichte_gehoeren_zur_renderidentitaet(tmp_path: Path) -> None:
@@ -1171,3 +1236,11 @@ def test_pruefe_paar_schliesst_rechteck_stimulus_aus(tmp_path: Path) -> None:
     sf.write(str(bestand), 0.8 * musik, sr, subtype="PCM_24")
     audio, grund = hs._pruefe_paar(hs.Paar("w", "p1", "t", bestand, kandidat))
     assert audio is not None and grund == ""
+    # Hörsitzung b50c8cd3280c (2026-12-16): Witness-Kandidat mit lokalem Musik-Aussetzer ⇒ gesperrt.
+    loch = musik.copy()
+    loch[sr // 2 : sr] *= 0.1
+    sf.write(str(kandidat), loch, sr, subtype="PCM_24")
+    audio, grund = hs._pruefe_paar(hs.Paar("witness_wow", "p1", "t", bestand, kandidat))
+    assert audio is None and grund.startswith("Kandidat mit Pegel-Loch")
+    audio, grund = hs._pruefe_paar(hs.Paar("dereverb", "p1", "t", bestand, kandidat))
+    assert audio is not None and grund == ""  # Nicht-Witness-Blöcke: report-only

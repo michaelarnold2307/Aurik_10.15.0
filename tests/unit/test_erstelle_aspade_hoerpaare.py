@@ -16,6 +16,22 @@ import pytest
 import scripts.erstelle_aspade_hoerpaare as eh
 
 
+def test_24bit_probe_bleibt_pegelrichtig_und_wird_mit_dither_ausgegeben(tmp_path):
+    import soundfile as sf
+    from scipy.io import wavfile
+
+    from backend.core.dsp.powr_dither import quantize_to_int
+
+    x = (0.125 * np.sin(2 * np.pi * 440 * np.arange(4800) / 48000)).astype(np.float32)
+    sf.write(tmp_path / "eingang.wav", x, 48000, subtype="PCM_24")
+    sr, gelesen = eh._wav_lesen(tmp_path / "eingang.wav")
+    np.testing.assert_allclose(gelesen, x, atol=2**-23)
+    eh._wav_schreiben(tmp_path / "probe.wav", gelesen, sr)
+    rate, pcm = wavfile.read(tmp_path / "probe.wav")
+    assert rate == 48000
+    np.testing.assert_array_equal(pcm, quantize_to_int(gelesen, 16, sr))
+
+
 def test_fenster_schlimmstes_ist_deterministisch() -> None:
     rng = np.random.default_rng(42)
     x = rng.standard_normal(48_000).astype(np.float32)

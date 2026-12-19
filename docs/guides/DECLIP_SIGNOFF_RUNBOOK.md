@@ -3,18 +3,26 @@
 > **Zweck:** Der Mensch bekommt den EIN-Befehl-Weg von den erzeugten Hörpaaren
 > bis zum Flag-Flip (oder zur Ablehnung). Nichts hier flippt ohne Sign-off —
 > `flag_freigabe.py` ist fail-closed (verifiziert 2026-11-14, siehe unten).
-> Stand: 2026-12-14 (gebundener Weg seit 10.15.3; Abschnitt 0 unverändert vom 2026-11-14). Quellen: `docs/reports/current/2026-11-14_hoerpaket_declip_evidenz.md`,
+> Stand: 2026-12-17 (gebundener Weg seit 10.15.3). Quellen: `docs/reports/current/2026-11-14_hoerpaket_declip_evidenz.md`,
 > Handover-Punkte 17–19/23.
 
-## 0. Was schon belegt ist (objektiv, ohne Hören)
+## 0. Historische Komponentenbefunde, keine Gesamtfreigabe
 
 | Beleg | Ergebnis |
 | --- | --- |
 | Leak-freier Produktions-Gate-Lauf, 10 MUSDB-Titel 61–90 (nie im Training) | **4/10 besser, 0/10 schlechter** über JND — Never-worsen ✓ |
 | k398-Gegenmaterial leave-one-out | **3/3 besser** (Boogie +15,6 dB SDR) |
-| **k398-ΔSDR-Gate NEUMESSUNG 2026-11-17** | **BESTANDEN** (Träumer −13,722 → −12,916 dB; Boogie/Jets never-worse; pchip-nw ✓, harmonik ✓) — objektiver Teil der D-K4-1-Aktivierung erfüllt, §4-only |
+| **k398-ΔSDR-Gate NEUMESSUNG 2026-11-17** | **BESTANDEN** (Träumer −13,722 → −12,916 dB; Boogie/Jets never-worse; pchip-nw ✓, harmonik ✓) — kein Ersatz für DRT-8 und Hörabnahme |
 | Produktionspfad-Erreichbarkeit | 6/6 Skip-Schichten gefixt; Probe v11: Phase läuft, Flag-Wirkung delta 1,86 |
-| Hörpaket | 3 blinde A/B-Paare, 10 s, 48 kHz, p25-Pegelmatching (rel. Delta 0,00 %), Schlüssel getrennt — NEU RENDERN nach dem 48-kHz-Erkenntnis-Fix (`python3 -B scripts/erstelle_aspade_hoerpaare.py --produktionspfad`), sobald die GPU frei ist (M9-Retrain läuft) |
+| Hörpaket | 3 blinde A/B-Paare, 10 s, 48 kHz, p25-Pegelmatching (rel. Delta 0,00 %), Schlüssel getrennt — nur Diagnose, auch nach erneutem Rendern mit `erstelle_aspade_hoerpaare.py` |
+
+Kontrolle mit vier Sekunden ab 60 s des ersten Vertrags-Clippingtitels
+(48 kHz, CPU, Originalpegel): 977 Clips, aber weder `aspade_class_used`
+noch `musik_kopf_used`, maximale PCM-Differenz 0. Kein gültiger Flag-Vergleich
+für dieses Fenster. `aspade_used` allein gehört zum unabhängigen ONNX-Zweig.
+Der gebundene Render prüft Phase 07 auf der vollständigen Monoquelle,
+nicht die UV3-/Denker-Gesamtkette. DRT-8, Holdout und Schutz sauberer
+Kontrollregionen bleiben eigenständige Voraussetzungen.
 
 ## 1. Gebundenes Hörpaket erzeugen (seit 10.15.3 Pflicht)
 
@@ -23,14 +31,20 @@ Komponentenprobe ohne Renderbeleg — es ist **nicht buchbar** und strukturell
 nicht signifikant (3 Paare ⇒ kleinstmögliches p = 0,25). Buchbar ist nur ein
 render-gebundener Block (`aurik.hearing_render/1` je Paar: Datei-/PCM-Hash,
 Quell-Hash, Renderziel mit Modell, Code und Flag `use_aspade_declipper`) plus eine
-Gegenprobe auf fremdem Material (Spec 07 §8.8):
+Gegenprobe auf fremdem Material (Spec 07 §8.8). Vorab zwei getrennte Ordner
+`haupt/` und `gegen/` mit je genau sechs geprüften Clipping-Volltiteln
+bereitstellen. Vertragsreferenzen in der Hauptprobe berücksichtigen;
+Trainingsüberschneidungen und verschiedene Fassungen desselben Titels
+vorab ausschließen. Die Hash-Prüfung erkennt identisches PCM, keine Cover
+oder anderen Schadensfassungen desselben Songs.
 
 ```bash
 cd "/media/michael/Software 4TB/Aurik_Standalone"
+export AURIK_FORCE_CPU=1 AURIK_MODEL_DOWNLOAD=0
 .venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden declip \
-  --ausgang study_stimuli/hoerproben/declip_gebunden --anzahl 6
+  --ausgang study_stimuli/hoerproben/declip_gebunden --anzahl 6 --dateien haupt/*.wav
 .venv_aurik/bin/python -B scripts/erstelle_hoerproben.py --gebunden declip --gegenprobe \
-  --ausgang study_stimuli/hoerproben/declip_gebunden --anzahl 6
+  --ausgang study_stimuli/hoerproben/declip_gebunden --anzahl 6 --dateien gegen/*.wav
 ```
 
 Der zweite Aufruf filtert bereits belegte Titel aus und bricht ab, wenn

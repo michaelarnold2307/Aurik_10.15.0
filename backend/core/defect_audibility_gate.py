@@ -34,8 +34,8 @@ kanonischer Entscheidungsfluss:
      Evidenz im Report, trägt aber keine Entscheidung mehr, wenn die kanonische
      Instanz verfügbar ist.
 
-Der deklarative Pfad bleibt numpy-frei; der kanonische Pfad importiert numpy
-lazy (kein zweiter Voll-Scan - nur Defekt-Locations im finalen Audio).
+Die operative Retry-Probe ist keine Schlussabnahme. Nur der Schlussbericht
+prüft sämtliche gemeldeten Locations gegen das finale Audio.
 """
 
 from __future__ import annotations
@@ -47,6 +47,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+
+from backend.core.audio_layout import mono_mix, to_channels_first
 
 logger = logging.getLogger(__name__)
 
@@ -199,24 +201,85 @@ def write_defect_audibility_metadata(metadata: dict[str, Any], report: DefectAud
     metadata["hoerbarkeits_gate_evidence_state"] = str(report.evidence_state)
     metadata["hoerbarkeits_gate_unmasked_types"] = int(report.n_audible_unmasked)
     metadata["audibility_evidence_status"] = "verified" if report.gate_verified else str(report.evidence_state)
-    if report.gate_verified:
-        return
+    enforce_audibility_evidence(metadata)
 
+
+def enforce_audibility_evidence(metadata: dict[str, Any]) -> None:
+    """§G10 (copilot-instructions.md): Ein altes OK überstimmt nie den Schlussbericht."""
+    report = metadata.get("defect_residual_audibility")
+    if report is None:
+        report = metadata.get("audibility_gate")
+    if report is None:
+        return  # Legacy-Export ohne Hörbericht
+    if not isinstance(report, dict):
+        logger.warning("Ungültiger Hörbericht — Ausgabedatei ohne verifizierte Hörbarkeit")
+        report = {}
+    metadata["defect_residual_audibility"] = report
+    if (
+        report.get("gate_verified") is True
+        and report.get("gate_passed") is True
+        and report.get("coverage_complete") is True
+        and report.get("scan_scope") == "whole_song"
+        and report.get("evidence_state") in ("evaluated", "no_residual_defects")
+        and not report.get("missing_types")
+    ):
+        from backend.core.defect_scanner import DefectType
+
+        rows = report.get("per_type")
+        if (
+            report.get("required_type_count") == report.get("measured_type_count") == len(DefectType)
+            and report.get("n_audible_unmasked") == 0
+            and isinstance(rows, dict)
+            and all(_verified_export_row(rows.get(dt.value)) for dt in DefectType)
+        ):
+            return
+
+    if "passed" in metadata:
+        metadata["passed"] = False
+    if report.get("gate_verified") is True:
+        logger.warning("Widersprüchlicher Volltitelbeleg — Verifikation verworfen")
+        report = {**report, "gate_verified": False, "coverage_complete": False, "evidence_state": "coverage_incomplete"}
+        metadata["defect_residual_audibility"] = report
+        metadata["audibility_gate"] = report
+        metadata["hoerbarkeits_gate_passed"] = False
+        metadata["hoerbarkeits_gate_evidence_state"] = report["evidence_state"]
+        metadata["audibility_evidence_status"] = report["evidence_state"]
     if str(metadata.get("degradation_status", "")).strip().lower() not in {"blocked", "critical_degraded"}:
         metadata["degradation_status"] = "degraded"
-    error_code = "AUDIBILITY_RESIDUAL_ABOVE_THRESHOLD" if not report.gate_passed else "AUDIBILITY_EVIDENCE_INCOMPLETE"
-    detail = (
-        f"scope={report.scan_scope}; measured={report.measured_type_count}/{report.required_type_count}; "
-        f"audible_residuals={report.n_audible_unmasked}"
+    error_code = (
+        "AUDIBILITY_RESIDUAL_ABOVE_THRESHOLD"
+        if report.get("gate_passed") is False
+        else "AUDIBILITY_EVIDENCE_INCOMPLETE"
     )
-    if not metadata.get("fail_reason"):
-        metadata["fail_reason"] = error_code
+    detail = (
+        f"scope={report.get('scan_scope', '?')}; measured={report.get('measured_type_count', '?')}/"
+        f"{report.get('required_type_count', '?')}; audible_residuals={report.get('n_audible_unmasked', '?')}"
+    )
     fail_reasons = metadata.get("fail_reasons")
     if not isinstance(fail_reasons, list):
         fail_reasons = [fail_reasons] if fail_reasons else []
-        metadata["fail_reasons"] = fail_reasons
+    if not metadata.get("fail_reason") and not fail_reasons:
+        metadata["fail_reason"] = error_code
     if not any(isinstance(reason, dict) and reason.get("error_code") == error_code for reason in fail_reasons):
-        fail_reasons.append({"error_code": error_code, "detail": detail})
+        fail_reasons = [*fail_reasons, {"error_code": error_code, "detail": detail}]
+    metadata["fail_reasons"] = fail_reasons
+
+
+def _verified_export_row(row: object) -> bool:
+    """Auch ältere Berichte mit abgebrochener Maskierungsprobe sind kein Vollbeleg."""
+    if not isinstance(row, dict) or row.get("status") not in ("resolved", "never_audible", "masked", "physical_cap"):
+        return False
+    if row.get("status") in ("resolved", "never_audible"):
+        return _sev_or_none(row.get("post")) == 0.0
+    if row.get("status") == "physical_cap":
+        return True
+    checked = row.get("canon_checked")
+    return (
+        row.get("canon_audible") is False
+        and type(checked) is int
+        and checked > 0
+        and checked == row.get("canon_locations")
+    )
 
 
 # --- Kanonische Maskierungs-Instanz (Konsistenz-Slice 2) ---------------------
@@ -259,8 +322,7 @@ _CANONICAL_NO_BAND_TYPES: frozenset[str] = frozenset(
         "transport_bump",
     }
 )
-# Obergrenze der je Typ kanonisch geprüften Locations (Determinismus §G5 (GEBOTE.md)
-# (copilot-instructions.md), Laufzeit-Budget: Maskierungs-Modell je Location).
+# Nur für die operative Nachbehandlung, nie für den finalen Volltitelbeleg.
 _CANONICAL_MAX_LOCATIONS_PER_TYPE = 32
 
 
@@ -279,14 +341,16 @@ def canonical_audibility_verdicts(
     *,
     model: str = "mpeg1",
     use_bmld: bool | None = None,
+    final_scan: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Kanonische Hörbarkeits-Verdikte je Defekttyp (eine Hör-Instanz, Slice 2).
 
     Verwendet DIESELBE Instanz wie die reparierenden Phasen
     (``backend.core.dsp.audibility_gate.defect_audibility_from_signal`` -
-    Maskierungsmodell + Pegel-JND-Floor). Pro Typ wird die Sanitisierung des
-    Signals EINMAL durchgeführt (§PERF-R6) und höchstens
-    ``_CANONICAL_MAX_LOCATIONS_PER_TYPE`` Locations geprüft.
+    Maskierungsmodell + Pegel-JND-Floor). Einmalige Sanitisierung je Signal
+    (§PERF-R6). Im Schlussbericht zählt jede gemeldete Stelle; ``residual_db``
+    ist der größte Abstand zur effektiven Maske, kein SPL und kein Nachweis
+    der zusätzlichen Zielmarge. Nur die operative Retry-Probe bleibt begrenzt.
 
     ``use_bmld`` (D-K3-179, Hörordnung §4 L3): ``None`` ⇒ liest das
     Produktions-Flag ``music_model_flags.use_bmld_audibility`` (Default AUS
@@ -302,20 +366,20 @@ def canonical_audibility_verdicts(
         {type: {"audible": bool, "checked": int, "locations": int}} -
         ``audible=True`` sobald EINE Location über der Maskierungsschwelle
         liegt. Typen ohne Locations, ohne kanonisches Band oder bei Fehlern
-        fehlen im Ergebnis (Aufrufer fällt auf die Severity-Skala zurück,
-        fail-open §V6 (copilot-instructions.md)). Deterministisch (§G5).
+        fehlen im Ergebnis. Ungeprüfte Stellen verhindern die Verifikation.
     """
     if defect_locations is None:
         return {}
     try:
         sr = int(sample_rate or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         logger.warning(
             "defect_audibility_gate: sample_rate=%r unbrauchbar -> keine Maskierungsschwellen (§V6, copilot-instructions.md)",
             sample_rate,
         )
         return {}
     if sr <= 0:
+        logger.warning("Keine Maskierungsmessung: ungültige Abtastrate %r", sample_rate)
         return {}
     if use_bmld is None:
         # D-K3-179: BMLD-Freisetzung nur bei Flag AN; Flag nicht ladbar ⇒ AUS
@@ -324,65 +388,74 @@ def canonical_audibility_verdicts(
             from backend.core.music_model_flags import use_bmld_audibility
 
             use_bmld = bool(use_bmld_audibility)
-        except Exception:
+        except ImportError as exc:
+            logger.warning("BMLD-Schalter nicht verfügbar (%s) — monaurale Messung", exc)
             use_bmld = False
     try:
-        import numpy as np
-
         from backend.core.dsp.audibility_gate import (
             SanitizedSignal,
             defect_audibility_from_signal,
         )
-    except Exception as _imp_exc:  # §V6 (copilot-instructions.md): nie blockieren
+    except ImportError as _imp_exc:
         logger.warning("Kanonische Hör-Instanz nicht ladbar (%s) - Severity-Ersatzpfad", _imp_exc)
         return {}
     try:
         a = np.asarray(audio, dtype=np.float32)
-        stereo: np.ndarray | None = None
-        if a.ndim > 1:  # Stereo-Layout-Invariante (AGENTS.md §3)
-            if a.shape[0] == 2 and a.shape[1] > 2:
-                mono = a.mean(axis=0)
-                if use_bmld:
-                    stereo = a
-            else:
-                mono = a.mean(axis=1)
-                if use_bmld and a.shape[1] == 2 and a.shape[0] > 2:
-                    stereo = a.T
-        else:
-            mono = a
-    except Exception as _np_exc:  # pragma: no cover - Defensivpfad
+        if a.ndim not in (1, 2) or not a.size:
+            raise ValueError("leeres oder ungültig dimensioniertes Audio")
+        stereo = to_channels_first(a) if use_bmld and a.ndim == 2 else None
+        sig = SanitizedSignal(mono_mix(a), stereo=stereo)
+    except (TypeError, ValueError, OverflowError) as _np_exc:
         logger.warning("Kanonische Hör-Instanz: Layout-Fehler (%s) - Severity-Ersatzpfad", _np_exc)
         return {}
     out: dict[str, dict[str, Any]] = {}
-    wanted = {str(t).strip().lower() for t in (types or [])} | {str(k).strip().lower() for k in defect_locations}
+    wanted = None if types is None else {str(t).strip().lower() for t in types}
     for dt_name, locs in defect_locations.items():
         key = str(dt_name).strip().lower()
-        if wanted and key not in wanted:
+        if wanted is not None and key not in wanted:
             continue
         band = _canonical_band_for_type(key)
         if band is None or not locs:
             continue
         lo_hz, hi_hz = band
+        if final_scan and lo_hz >= sr / 2:
+            logger.warning("Defektband für %s oberhalb der Nyquist-Grenze — Messung unbewiesen", key)
+            continue
         checked = 0
         audible = False
+        worst_db: float | None = None
         try:
-            sig = SanitizedSignal(mono, stereo=stereo)
-            for loc in list(locs)[:_CANONICAL_MAX_LOCATIONS_PER_TYPE]:
+            probe = locs if final_scan else locs[:_CANONICAL_MAX_LOCATIONS_PER_TYPE]
+            for loc in probe:
                 start_s, end_s = float(loc[0]), float(loc[1])
+                if final_scan and not (0 <= start_s <= end_s <= sig.n / sr):
+                    continue
                 d0 = int(round(start_s * sr))
                 d1 = int(round(end_s * sr))
+                # Der Click-Scanner meldet Einzelimpulse mit identischem Start/Ende.
+                if final_scan and d0 == d1 and d0 < sig.n:
+                    d1 += 1
                 if d1 <= d0:
                     continue
                 verdict = defect_audibility_from_signal(
                     sig, sr, d0, d1, lo_hz=lo_hz, hi_hz=hi_hz, model=model, use_bmld=bool(use_bmld)
                 )
+                if final_scan:
+                    threshold = verdict.get("threshold_db_bmld", verdict["threshold_db"])
+                    residual_db = float(verdict["delta_db"]) - float(threshold)
+                    if not math.isfinite(residual_db):
+                        continue
+                    worst_db = residual_db if worst_db is None else max(worst_db, residual_db)
                 checked += 1
-                if bool(verdict.get("audible")):
+                if verdict["audible"]:
                     audible = True
-                    break
-            if checked:
+                    if not final_scan:
+                        break
+            if checked or final_scan:
                 out[key] = {"audible": audible, "checked": checked, "locations": len(locs)}
-        except Exception as _ver_exc:  # §V6 (copilot-instructions.md): fail-open
+                if final_scan:
+                    out[key]["residual_db"] = round(worst_db, 2) if worst_db is not None else None
+        except (ArithmeticError, IndexError, KeyError, TypeError, ValueError, RuntimeError) as _ver_exc:
             logger.warning("Kanonische Hör-Instanz für %s fehlgeschlagen (%s) - Severity-Ersatzpfad", key, _ver_exc)
             continue
     return out
@@ -415,7 +488,7 @@ def _sev_or_none(value: Any) -> float | None:
         # Vertrag: None („nicht gemessen"); transparent auf Debug-Level.
         logger.debug("§G8 (copilot-instructions.md) _sev_or_none: Wert nicht numerisch → None")
         return None
-    return v if math.isfinite(v) else None
+    return v if 0.0 <= v <= 1.0 else None
 
 
 def build_defect_reduction_per_type(pre_scan: Any, post_scan: Any) -> dict[str, dict[str, Any]]:
@@ -479,6 +552,16 @@ def evaluate_full_song_audibility(
     chain_depth: int = 1,
 ) -> DefectAudibilityReport:
     """Evaluate every DefectType against full-song post-scan evidence."""
+    try:
+        signal = np.asarray(audio, dtype=np.float32)
+        sr = int(sample_rate)
+        if sr <= 0 or signal.ndim not in (1, 2) or not signal.size or not np.isfinite(signal).all():
+            raise ValueError("ungültige Abtastrate oder leeres, nicht endliches bzw. ungültig dimensioniertes Audio")
+    except (TypeError, ValueError, OverflowError) as exc:
+        logger.warning("Volltitel-Hörbarkeit nicht prüfbar: %s", exc)
+        return evaluate_defect_audibility(
+            {}, material_key=material_key, chain_depth=chain_depth, post_scan_ran=False, scan_scope="whole_song"
+        )
     post_scores = getattr(post_scan, "scores", None)
     locations = {
         str(getattr(defect_type, "value", defect_type)): [
@@ -494,11 +577,12 @@ def evaluate_full_song_audibility(
         build_defect_reduction_per_type(pre_scan, post_scan),
         material_key=material_key,
         chain_depth=chain_depth,
-        audio=audio,
-        sample_rate=sample_rate,
+        audio=signal,
+        sample_rate=sr,
         defect_locations=locations,
         post_scan_ran=isinstance(post_scores, dict),
         scan_scope="whole_song",
+        final_scan=True,
     )
 
 
@@ -515,6 +599,7 @@ def evaluate_defect_audibility(
     post_scan_ran: bool | None = None,
     expected_types: Iterable[str] | None = None,
     scan_scope: str = "unknown",
+    final_scan: bool = False,
 ) -> DefectAudibilityReport:
     """Bewertet die Restdefekte gegen die Hörbarkeitsschwelle (reine Funktion).
 
@@ -523,9 +608,9 @@ def evaluate_defect_audibility(
     entscheidet die KANONISCHE Maskierungs-Instanz
     (``dsp/audibility_gate.defect_audibility_from_signal`` - dieselbe wie in
     ~25 Phasen-Aufrufern) über „maskiert"/"audible". Die Severity-Skala bleibt
-    der dokumentierte Fallback (kein Audio/Locations, FM-Zeitachsen-Defekte,
-    Fehler - fail-open §V6 (copilot-instructions.md)) und für alle Typen der
-    Pre-Filter (post >= Schwelle). ``n_masked_events`` (Perceptual-Salience)
+    der dokumentierte operative Fallback und Vorfilter. Bei der Schlussprüfung
+    ersetzen Severity und Ereigniszähler keine fehlende Ortsmessung.
+    ``n_masked_events`` (Perceptual-Salience)
     bleibt Evidenz im Report (``evidence``-Feld je Typ dokumentiert die
     entscheidende Instanz). Deterministisch (§G5 (copilot-instructions.md)).
 
@@ -549,6 +634,8 @@ def evaluate_defect_audibility(
             angeben.
         scan_scope: ``whole_song`` ist erforderlich, um vollständige
             Hörbarkeits-Evidenz zu verifizieren.
+        final_scan: Nach der letzten Audiowahl alle gemeldeten Stellen prüfen,
+            unabhängig vom Severity-Vorfilter der operativen Nachbehandlung.
     """
     thr = audible_threshold(material_key, chain_depth)
     caps = set(PHYSICAL_CAP_DEFECT_TYPES) | set(physical_cap_types or set())
@@ -569,15 +656,12 @@ def evaluate_defect_audibility(
     data = {str(name).strip().lower(): entry for name, entry in raw_data.items()}
     report.n_total = len(required_types)
     verified_types: set[str] = set()
-    # Kanonische Maskierungs-Verdikte NUR für Severity-Kandidaten berechnen
-    # (post >= Schwelle) - Laufzeit-Budget, Pre-Filter bleibt die Severity-Skala.
     canonical: dict[str, dict[str, Any]] = {}
     if audio is not None and sample_rate is not None and defect_locations:
         try:
-            cand_types = [str(k) for k, v in data.items() if isinstance(v, dict) and _sev(v.get("post")) >= thr]
-            if cand_types:
+            if final_scan or any(isinstance(v, dict) and _sev(v.get("post")) >= thr for v in data.values()):
                 canonical = canonical_audibility_verdicts(
-                    audio, sample_rate, defect_locations, types=cand_types, model=canonical_model
+                    audio, sample_rate, defect_locations, model=canonical_model, final_scan=final_scan
                 )
         except Exception as _canon_exc:  # §V6 (copilot-instructions.md): fail-open
             logger.warning("Kanonische Hör-Instanz nicht verfügbar (%s) - Severity-Ersatzpfad", _canon_exc)
@@ -634,8 +718,6 @@ def evaluate_defect_audibility(
             if dt_name in required_types:
                 report.missing_types.append(dt_name)
             continue
-        if dt_name in required_types:
-            verified_types.add(dt_name)
         masked = 0
         try:
             masked = int(entry.get("masked_events", 0) or 0)
@@ -646,7 +728,16 @@ def evaluate_defect_audibility(
         canon = canonical.get(str(dt_name).strip().lower())
         status: str
         evidence: str
-        if canon is not None:
+        locations = (defect_locations or {}).get(dt_name, [])
+        incomplete = bool(
+            locations
+            and _canonical_band_for_type(dt_name) is not None
+            and (canon is None or canon["checked"] != len(locations))
+        )
+        if final_scan and incomplete and not (canon and canon["audible"]):
+            status = "unevaluable"
+            evidence = "incomplete_masking"
+        elif canon is not None:
             # Eine Hör-Instanz: kanonische Maskierung entscheidet.
             evidence = "canonical_masking"
             if not bool(canon.get("audible")):
@@ -657,18 +748,28 @@ def evaluate_defect_audibility(
                 status = "audible"
         else:
             evidence = "severity_scale"
-            if not aud_pre and not aud_post:
+            if final_scan and 0.0 < post < thr:
+                # Spec v10.306: Eine kleine Severity ist nur ein Vorfilter, kein Hörbeleg.
+                status = "unevaluable"
+            elif not aud_pre and not aud_post:
                 status = "never_audible"
             elif aud_pre and not aud_post:
                 status = "resolved"
             elif aud_post and masked > 0 and post <= _MASKED_EVENTS_MAX_POST:
-                status = "masked"
+                # Eine Ereigniszahl allein belegt keine vollständige Maskierung.
+                status = "unevaluable" if final_scan else "masked"
             elif aud_post and dt_name in caps:
                 status = "physical_cap"
             elif aud_post:
                 status = "audible"
             else:  # pre < thr <= post ist durch obige Zweige abgedeckt
                 status = "audible"
+        if (incomplete and (final_scan or status == "masked")) or status == "unevaluable":
+            report.n_unevaluable += 1
+            if dt_name in required_types:
+                report.missing_types.append(dt_name)
+        elif dt_name in required_types:
+            verified_types.add(dt_name)
         _pt_entry: dict[str, Any] = {
             "pre": round(pre, 4),
             "post": round(post, 4),
@@ -685,9 +786,11 @@ def evaluate_defect_audibility(
                 str(key): str(value) for key, value in measurement_source.items() if isinstance(value, str)
             }
         if canon is not None:
-            _pt_entry["canon_audible"] = bool(canon.get("audible"))
+            _pt_entry["canon_audible"] = None if status == "unevaluable" else bool(canon["audible"])
             _pt_entry["canon_checked"] = int(canon.get("checked", 0) or 0)
             _pt_entry["canon_locations"] = int(canon.get("locations", 0) or 0)
+            if final_scan:
+                _pt_entry["residual_db"] = None if incomplete else canon["residual_db"]
         report.per_type[dt_name] = _pt_entry
         if aud_pre:
             report.n_audible_pre += 1
@@ -718,12 +821,10 @@ def evaluate_defect_audibility(
         report.evidence_state = "scope_incomplete"
     elif not report.coverage_complete:
         report.evidence_state = "coverage_incomplete"
-    elif report.n_audible_unmasked == 0 and report.n_physical_cap == 0:
-        report.evidence_state = "no_residual_defects" if report.n_audible_pre == 0 else "evaluated"
-    elif report.coverage_complete:
-        report.evidence_state = "evaluated"
+    elif not (report.n_audible_pre or report.n_audible_unmasked or report.n_physical_cap or report.n_masked):
+        report.evidence_state = "no_residual_defects"
     else:
-        report.evidence_state = "scan_missing"
+        report.evidence_state = "evaluated"
     report.gate_verified = bool(report.gate_passed and report.evidence_state in {"evaluated", "no_residual_defects"})
     if report.evidence_state not in {"evaluated", "no_residual_defects"}:
         logger.warning(
@@ -741,7 +842,9 @@ def evaluate_defect_audibility(
 
 def log_audibility_report(report: DefectAudibilityReport) -> None:
     """Einheitliche Log-Ausgabe (INFO bei bestanden, WARNING bei Resthörbarem)."""
-    if report.gate_passed:
+    if report.gate_passed and not report.gate_verified:
+        logger.warning("§Hörbarkeits-Gate nicht belegt: %s", report.evidence_state)
+    elif report.gate_verified:
         logger.info(
             "§Hörbarkeits-Gate BESTANDEN (thr=%.3f, material=%s): total=%d "
             "audible_pre=%d resolved=%d masked=%d physical_cap=%d",

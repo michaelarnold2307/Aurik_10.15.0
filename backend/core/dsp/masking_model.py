@@ -20,6 +20,9 @@ Noise Criteria", IEEE JSAC 6(2); Zwicker & Fastl (2007) §7.
 
 from __future__ import annotations
 
+from functools import lru_cache
+from itertools import pairwise
+
 import numpy as np
 
 # Klassische Bark-Bandkanten (Hz), 0–24 Bark (Zwicker 1961 / Fastl & Zwicker).
@@ -130,6 +133,39 @@ def compute_masking_threshold_db(x: np.ndarray, sr: int) -> tuple[np.ndarray, np
     return threshold, z
 
 
+@lru_cache(maxsize=8)
+def _ath_band_floor_cached(sr: int) -> tuple[float, ...]:
+    from backend.core.dsp.powr_dither import _ath_db
+    from backend.core.dsp.zwicker_loudness import DB_SPL_FULL_SCALE
+
+    t = np.arange(3 * _N_FFT) / float(sr)
+    e_db, _ = _frame_band_energies(np.sin(2.0 * np.pi * 1000.0 * t), sr)
+    edges = bark_band_edges(sr)
+    b_ref = int(np.searchsorted(edges, 1000.0, side="right") - 1)
+    e_full_scale = float(np.median(e_db[:, b_ref]))
+    floor = []
+    for lo, hi in pairwise(edges):
+        ath_spl = float(np.min(_ath_db(np.linspace(max(float(lo), 20.0), float(hi), 64))))
+        floor.append(ath_spl - DB_SPL_FULL_SCALE + e_full_scale)
+    return tuple(floor)
+
+
+def ath_band_floor_db(sr: int) -> np.ndarray:
+    """Ruhehörschwelle je Bark-Band in der Energie-Domäne von ``_frame_band_energies``.
+
+    D-K3-185 (2026-12-16): Ohne Ruhehörschwelle sinkt die Schwelle in leisen
+    Bändern beliebig, ein bandweiser Vergleich wäre numerisch sinnlos.
+    Johnston (1988) und ISO 11172-3 nehmen das Maximum aus Maskierungs- und
+    Ruhehörschwelle. Modell: Terhardt-Näherung (``powr_dither._ath_db``),
+    Minimum je Band (strenge Richtung), Kalibrierung über die EINE Annahme
+    ``zwicker_loudness.DB_SPL_FULL_SCALE`` (Vollaussteuerungs-Sinus = 100 dB SPL,
+    §G6 (copilot-instructions.md)). Ein dB-Bezug zur Vollaussteuerung, keine
+    Schallpegelmessung am Ohr.
+    """
+    floor: np.ndarray = np.asarray(_ath_band_floor_cached(int(sr)), dtype=np.float64)
+    return floor
+
+
 def band_audibility(
     x: np.ndarray,
     y: np.ndarray,
@@ -139,12 +175,14 @@ def band_audibility(
 ) -> dict[str, float | bool]:
     """Ist die Delta-Energie in [lo_hz, hi_hz] oberhalb der Maskierungsschwelle?
 
-    Masker = das lautere der beiden Signale je Band (klassisch). Rückgabe:
+    Masker = Eingang x. Rückgabe:
     {"delta_db", "threshold_db", "audible"} — deterministisch.
     """
     x = np.asarray(x, dtype=np.float32)
     y = np.asarray(y, dtype=np.float32)
     n = min(len(x), len(y))
+    if not n:
+        raise ValueError("Luftband-Vergleich ohne gemeinsame Samples")
     d = (y[:n] - x[:n]).astype(np.float32)
 
     edges = bark_band_edges(sr)
@@ -152,12 +190,22 @@ def band_audibility(
     if len(bands) == 0:
         return {"delta_db": 0.0, "threshold_db": 0.0, "audible": False}
 
-    e_x, _ = _frame_band_energies(x[:n], sr)
-    e_d, _ = _frame_band_energies(d, sr)
-    thr, _ = compute_masking_threshold_db(x[:n], sr)
-
-    delta_db = float(np.max(e_d[:, bands]))
+    # D-K3-186: Die numerische FFT-Untergrenze (−120 dB) ist keine Delta-Energie.
+    # Bei digitaler Stille liegt sie über der Modellschwelle (−131,5 dB).
+    identical = not np.any(d)
+    context = x[:n]
+    if n < _N_FFT:
+        if not identical:
+            raise ValueError("Luftband-Delta kürzer als ein Messframe")
+        left = (_N_FFT - n) // 2
+        context = np.pad(context, (left, _N_FFT - n - left))
+    thr, _ = compute_masking_threshold_db(context, sr)
     threshold_db = float(np.max(thr[:, bands]))
+    if identical:
+        # Gleiche Darstellung der Mess-Null wie in audibility_targets.residual_audibility.
+        return {"delta_db": -200.0, "threshold_db": round(threshold_db, 2), "audible": False}
+    e_d, _ = _frame_band_energies(d, sr)
+    delta_db = float(np.max(e_d[:, bands]))
     audible = bool(delta_db > threshold_db)
     return {
         "delta_db": round(delta_db, 2),

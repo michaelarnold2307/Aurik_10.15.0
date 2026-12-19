@@ -10,7 +10,12 @@ Systemnachweis-Sweep (Parallel-Last-Verbot).
 
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
 import numpy as np
+import pytest
+import soundfile as sf
 
 from backend.core.unified_restorer_v3 import _should_use_chunked_path
 from scripts import paritaet_ganzsong_chunked as paritaet
@@ -84,6 +89,82 @@ def test_vergleiche_erkennt_laengen_differenz() -> None:
     assert vergleich["frames_gleich"] is False
     assert vergleich["frames_a"] == 100
     assert vergleich["frames_b"] == 90
+
+
+@pytest.mark.parametrize(
+    "failure", [None, "child", "fallback", "incomplete", "rollback", "missing", "pcm", "plan_only", "input_drift"]
+)
+def test_paritaet_requires_two_verified_float_renders(tmp_path, monkeypatch, failure) -> None:
+    import psutil
+
+    from backend.api import bridge
+
+    monkeypatch.setattr(psutil, "virtual_memory", lambda: SimpleNamespace(total=64 * 1024**3))
+    sr = 44100 if failure is None else 48000
+    x = (0.2 * np.sin(2 * np.pi * 173.3 * np.arange(121 * sr) / sr)).astype(np.float32)
+    source = tmp_path / "test.wav"
+    target = tmp_path / "beleg.json"
+    sf.write(source, np.stack((x, x * 0.4), axis=1), sr, subtype="FLOAT")
+
+    def analyse(**kwargs):
+        assert kwargs["sr_native"] == sr and kwargs["audio_native"].shape == (121 * sr, 2)
+        assert kwargs["audio_48k"].shape == (121 * 48000, 2)
+
+    monkeypatch.setattr(bridge, "run_pre_analysis", analyse)
+
+    def run(path, directory, mode):
+        if failure == "child":
+            return {"fehler": "Exit 1"}
+        chunked = mode == "chunked"
+        phases = [] if failure == "plan_only" else ["phase_63_intermodulation_reduction"]
+        meta = {"chunked_streaming": chunked or failure == "fallback", "uv3_phases_executed": phases}
+        if chunked:
+            meta.update(chunks_completed=1 if failure == "incomplete" else 2, chunks_total=2)
+
+        def denke(audio, **kwargs):
+            assert kwargs["sr"] == 48000 and audio.shape == (121 * 48000, 2)
+            if not chunked:
+                audio[111, 1] = np.nextafter(audio[111, 1], np.float32(1))
+            return SimpleNamespace(
+                audio=audio.T,
+                metadata=meta,
+                phases_executed=["strategie_plan", *phases],
+                rollback_triggered=failure == "rollback",
+                degradation_status="ok",
+            )
+
+        monkeypatch.setattr(bridge, "get_aurik_denker_instance", lambda: SimpleNamespace(denke=denke))
+        output, receipt = directory / f"{mode}.wav", directory / f"{mode}.json"
+        paritaet._render(path, output, receipt)
+        if failure == "missing":
+            output.unlink()
+        elif failure == "pcm":
+            sf.write(output, np.zeros((len(x), 2)), sr, subtype="FLOAT")
+        payload = json.loads(receipt.read_text())
+        if failure == "input_drift" and not chunked:
+            payload["denker_pcm_sha256"] = "fremdes PCM"
+        return {**payload, "modus": mode, "audio_pfad": str(output)}
+
+    monkeypatch.setattr(paritaet, "_inner_lauf", run)
+    code = paritaet.main(["--datei", str(source), "--f0", "173.3", "--fenster", "60", "--ausgang", str(target)])
+    if failure:
+        assert code == 3
+        assert not target.exists()
+    else:
+        assert code == 0
+        report = json.loads(target.read_text())
+        assert report["eingabe"]["sr"] == 44100 and report["denker_eingabe"]["sr"] == 48000
+        assert report["metriken"]["fenster_60.0s"]["samples"] == [55 * 48000, 65 * 48000]
+        assert report["lauf_chunked"]["phases_executed"] == ["phase_63_intermodulation_reduction"]
+        assert report["vergleich"]["abweichende_samples"] == 1
+        assert 0 < report["vergleich"]["max_abs_delta"] < 1e-7
+
+
+def test_paritaet_rejects_automatic_pitch_and_empty_evidence() -> None:
+    silence = np.zeros((1, 48000), dtype=np.float32)
+    for pitch in (0.0, 40.0, np.nan, 173.3):
+        with pytest.raises(ValueError, match="Fest-F0"):
+            paritaet.messe_metriken(silence, 48000, (0, 48000), pitch)
 
 
 def test_messe_metriken_liefert_endliche_werte() -> None:

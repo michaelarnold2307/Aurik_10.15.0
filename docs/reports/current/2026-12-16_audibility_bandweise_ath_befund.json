@@ -1,0 +1,120 @@
+{
+  "schema": "aurik.audibility_bandweise_befund/1",
+  "id": "D-K3-185",
+  "datum": "2026-12-16",
+  "aurik_version": "10.15.4",
+  "git_head": "acb352d3ee7d12db03b8f540ba41c676596f69b5",
+  "quell_sha256": {
+    "backend/core/dsp/audibility_targets.py": "d271397e4bfcb9e1882ead74c267921efad31be91fe262354837abe301eafa4d",
+    "backend/core/dsp/masking_model.py": "3dfcfe0aac1c8900ccc5dca809645f1c9a5862d2a0e4d75c98d3c8100a610d82"
+  },
+  "sr": 48000,
+  "seed": [3, 4, 5, 7],
+  "befund": "residual_audibility verglich max(Maskierungsschwelle) gegen max(Rest-Energie) ueber alle Baender 800 Hz-10 kHz; die Schwelle des lautesten Masker-Bands deckte Reste in anderen Baendern ab (Lax-Bias bis ca. 50 dB) - Verstoss gegen §G10 (copilot-instructions.md) 'jede Zeit-Frequenz-Zelle' und Hoerordnung §4 'spektral lokal'.",
+  "fix": "Vergleich je Bark-Band, Schwelle je Band = max(p75-Maskierungsschwelle, Ruhehoerschwelle ath_band_floor_db); berichtet wird das kritische Band (groesster Ueberschuss).",
+  "ruhehoerschwelle": {
+    "modell": "Terhardt (powr_dither._ath_db), Minimum je Band",
+    "kalibrierung": "Vollaussteuerungs-Sinus = 100 dB SPL (zwicker_loudness.DB_SPL_FULL_SCALE)",
+    "energie_db_je_band": [
+      -15.08, -24.86, -28.53, -30.5, -31.86, -32.86, -33.69, -34.36, -34.95,
+      -35.57, -36.26, -37.12, -38.29, -39.8, -41.57, -42.89, -43.02, -42.47,
+      -39.69, -36.88, -35.55, -33.81, -29.29, -16.8, 20.09, 138.9
+    ]
+  },
+  "warum_ath_pflicht": "Ohne Boden faellt die Schwelle in leeren Baendern auf die numerische 1e-12-Energie; ein float32-Boden-Rest wuerde als hoerbar gemeldet (Prototyp: +20 dB statt unhoerbar).",
+  "signalwirkung": "keine - alle Verbraucher von residual_audibility/repair_objective_met/verify_declick_repair sind Report-only (declick_core._log_repair_objective loggt nur, golden_ear_corpus Kalibrierung, verify_witness_kopf_gate Treue-Arm, horordnung_calibration, gebote_verifier).",
+  "offen_klangwirksam_§4": [
+    "backend/core/dsp/audibility_gate.py:212/237 (MPEG-Pfad) und Zwicker-Pfad: gleiches max-ueber-Baender-Muster, zusaetzlich 512-Punkt-Defekt- vs. 4096-Frame-Schwellen-Domaene (D-K3-184-Klasse); Pre-Repair-Skip, entscheidungswirksam.",
+    "backend/core/dsp/masking_model.py band_audibility: max ueber Frames UND Baender getrennt fuer Rest und Schwelle (spektral und zeitlich nicht lokal); Verbraucher backend/core/listening_witness.py:907 (Luftband-Hoerbarkeit)."
+  ],
+  "offen_befund_zeitlich": "residual_audibility: Schwelle = p75 ueber alle Kontext-Frames, Rest im Schwerpunkt-Frame - zeitlich nicht lokal (gemischt strenger/laxer); unveraendert, eigene Messung offen.",
+  "faelle": [
+    {
+      "fall": "hf_ton_8k_-50dBFS_neben_440Hz_-6dBFS",
+      "ueberschuss_alt_db": -2.94,
+      "hoerbar_alt": false,
+      "ueberschuss_neu_db": 45.32,
+      "hoerbar_neu": true,
+      "kritisches_band": 21,
+      "kritisches_band_hz": 8600.0,
+      "ruhehoerschwelle_bindet": true
+    },
+    {
+      "fall": "hf_ton_8k_-70dBFS_neben_440Hz_-6dBFS",
+      "ueberschuss_alt_db": -22.94,
+      "hoerbar_alt": false,
+      "ueberschuss_neu_db": 25.32,
+      "hoerbar_neu": true,
+      "kritisches_band": 21,
+      "kritisches_band_hz": 8600.0,
+      "ruhehoerschwelle_bindet": true
+    },
+    {
+      "fall": "weissrauschen_-80dBFS_neben_440Hz",
+      "ueberschuss_alt_db": -38.65,
+      "hoerbar_alt": false,
+      "ueberschuss_neu_db": 13.67,
+      "hoerbar_neu": true,
+      "kritisches_band": 17,
+      "kritisches_band_hz": 4050.0,
+      "ruhehoerschwelle_bindet": true
+    },
+    {
+      "fall": "weissrauschen_-120dBFS_neben_440Hz",
+      "ueberschuss_alt_db": -78.74,
+      "hoerbar_alt": false,
+      "ueberschuss_neu_db": -27.86,
+      "hoerbar_neu": false,
+      "kritisches_band": 17,
+      "kritisches_band_hz": 4050.0,
+      "ruhehoerschwelle_bindet": true
+    },
+    {
+      "fall": "float32_boden_neben_440Hz",
+      "ueberschuss_alt_db": -99.08,
+      "hoerbar_alt": false,
+      "ueberschuss_neu_db": -47.36,
+      "hoerbar_neu": false,
+      "kritisches_band": 17,
+      "kritisches_band_hz": 4050.0,
+      "ruhehoerschwelle_bindet": true
+    },
+    {
+      "fall": "gleiches_band_1kHz_-48dB_unter_masker",
+      "ueberschuss_alt_db": -36.46,
+      "hoerbar_alt": false,
+      "ueberschuss_neu_db": -36.46,
+      "hoerbar_neu": false,
+      "kritisches_band": 8,
+      "kritisches_band_hz": 1000.0,
+      "ruhehoerschwelle_bindet": false
+    },
+    {
+      "fall": "stationaer_selbst",
+      "ueberschuss_alt_db": 11.45,
+      "hoerbar_alt": true,
+      "ueberschuss_neu_db": 11.93,
+      "hoerbar_neu": true,
+      "kritisches_band": 20,
+      "kritisches_band_hz": 7050.0,
+      "ruhehoerschwelle_bindet": false
+    },
+    {
+      "fall": "inversion_totalverlust",
+      "ueberschuss_alt_db": 17.47,
+      "hoerbar_alt": true,
+      "ueberschuss_neu_db": 17.95,
+      "hoerbar_neu": true,
+      "kritisches_band": 20,
+      "kritisches_band_hz": 7050.0,
+      "ruhehoerschwelle_bindet": false
+    }
+  ],
+  "tests": [
+    "tests/normative/test_audibility_targets.py::test_rest_in_anderem_band_wird_nicht_vom_masker_band_verdeckt (scheitert auf alter Logik)",
+    "tests/normative/test_audibility_targets.py::test_ath_boden_bindet_in_stillen_baendern (scheitert auf alter Logik)",
+    "tests/normative/test_audibility_targets.py::test_bandweise_bleibt_maskierter_rest_unhoerbar (Gegenpin)",
+    "scripts/horordnung_calibration.py Invariante 26"
+  ],
+  "offen_register": "D-K3-186 (audibility_gate, band_audibility, zeitliche Nicht-Lokalitaet) - klangwirksam, nur §4-Verfahren"
+}

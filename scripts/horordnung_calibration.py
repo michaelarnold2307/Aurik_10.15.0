@@ -27,6 +27,14 @@ psychoakustische Eigenschaften bekannt sind:
  19. Temporal-Masking in residual_audibility: Zone hebt effektive Schwelle; ohne Klick keine
  20. SII-Proxy (Hörordnung §3, L1): Tiefpass senkt SII deutlich; identisch ⇒ Delta 0
  21. BMLD-Bonus in residual_audibility (L3): diotisch ≈ 6 dB, inkohärent ≪ — Bonus ≤ 6
+ 22. Referenzkerne (Zwicker-Lautheit, DIN-Schärfe, Daniel-Weber-Rauigkeit): Referenzpegel
+ 23. FM-Vibrato: Rate/Hub/Tiefenerhalt physikalisch bekannter FM-Signale
+ 24. Atem-Kandidaten: Pegel- und Layout-Invarianz
+ 25. Schwerpunkt-Frame in residual_audibility (D-K3-184): Totalverlust hörbar,
+     Delta stationär = Kontext-Frame-Median ±1 dB, Golden-Ear-Rückführung |Drift| ≤ 1 dB
+ 26. Bandweise Hörbarkeit in residual_audibility (D-K3-185): 8-kHz-Rest neben 440-Hz-Masker
+     hörbar, Rest im Masker-Band und Rest unter der Ruhehörschwelle unhörbar
+ 27. Keine hörbare Luftband-Differenz zwischen identischen digitalen Stillen (D-K3-186)
 
 Ausgabe: Bericht; Exit-Code 1 bei verletzter Invariante (Kalibrierungs-Drift).
 
@@ -663,6 +671,72 @@ def main() -> int:
         )
     except (ImportError, ValueError, RuntimeError) as exc:
         failures.append(f"Atem-Kandidatenkalibrierung nicht verfügbar: {exc}")
+
+    try:
+        from backend.core.dsp.audibility_targets import residual_audibility
+        from backend.core.dsp.masking_model import _frame_band_energies
+        from backend.core.golden_ear_corpus import calibration_report
+
+        time_st = np.arange(sr * 2, dtype=np.float64) / sr
+        stationaer = (
+            0.2 * np.sin(2 * np.pi * 440 * time_st)
+            + 0.05 * np.sin(2 * np.pi * 3000 * time_st)
+            + np.random.default_rng(7).normal(0, 0.01, time_st.size)
+        )
+        frames_st, _ = _frame_band_energies(stationaer, sr)
+        report_st = residual_audibility(stationaer, stationaer, sr)
+        median_st = float(np.median(np.asarray(frames_st)[:, int(report_st["critical_band"])]))
+        delta_st = float(report_st["delta_db"])
+        verlust = residual_audibility(-stationaer, stationaer, sr)
+        drifts = [abs(float(row["drift_db"])) for row in calibration_report(stationaer, sr)]
+        grav_ok = abs(delta_st - median_st) <= 1.0 and bool(verlust["audible"]) and max(drifts) <= 1.0
+        if not grav_ok:
+            failures.append("Schwerpunkt-Frame residual_audibility: Domänen-/Rückführungs-Bias (D-K3-184)")
+        print(
+            f"25) Schwerpunkt-Frame: Delta={delta_st:.2f} dB vs. Kontext-Median={median_st:.2f} dB, "
+            f"Totalverlust hörbar={bool(verlust['audible'])}, Golden-Ear-Drift max={max(drifts):.2f} dB "
+            f"{'OK' if grav_ok else 'FAIL'}"
+        )
+    except (ImportError, ValueError, RuntimeError) as exc:
+        failures.append(f"Schwerpunkt-Frame-Kalibrierung nicht verfügbar: {exc}")
+
+    try:
+        from backend.core.dsp.audibility_targets import residual_audibility
+
+        time_bw = np.arange(sr * 2, dtype=np.float64) / sr
+        masker_bw = 0.5 * np.sin(2 * np.pi * 440 * time_bw)
+        hf_rest = residual_audibility(0.003 * np.sin(2 * np.pi * 8000 * time_bw), masker_bw, sr)
+        gleich = residual_audibility(
+            0.002 * np.sin(2 * np.pi * 1000 * time_bw), 0.5 * np.sin(2 * np.pi * 1000 * time_bw), sr
+        )
+        boden = residual_audibility(np.random.default_rng(5).normal(0, 1e-6, time_bw.size), masker_bw, sr)
+        band_ok = (
+            bool(hf_rest["audible"])
+            and not bool(gleich["audible"])
+            and not bool(boden["audible"])
+            and bool(boden["ath_limited"])
+        )
+        if not band_ok:
+            failures.append("Bandweise Hörbarkeit residual_audibility: Masker-Band deckt fremde Bänder (D-K3-185)")
+        print(
+            f"26) Bandweise Hörbarkeit: 8-kHz-Rest {hf_rest['overshoot_db']:+.1f} dB (hörbar), "
+            f"gleiches Band {gleich['overshoot_db']:+.1f} dB, Boden {boden['overshoot_db']:+.1f} dB "
+            f"(Ruhehörschwelle bindet={bool(boden['ath_limited'])}) {'OK' if band_ok else 'FAIL'}"
+        )
+    except (ImportError, ValueError, RuntimeError) as exc:
+        failures.append(f"Bandweise Hörbarkeits-Kalibrierung nicht verfügbar: {exc}")
+
+    try:
+        from backend.core.dsp.masking_model import band_audibility
+
+        silence = np.zeros(sr, dtype=np.float32)
+        null = band_audibility(silence, silence.copy(), sr, 8000.0, 20000.0)
+        null_ok = not null["audible"] and null["delta_db"] < null["threshold_db"]
+        if not null_ok:
+            failures.append("Luftband meldet digitale Mess-Null als hörbar (D-K3-186)")
+        print(f"27) Luftband-Nullkontrolle: {'OK' if null_ok else 'FAIL'}")
+    except (ImportError, ValueError, RuntimeError) as exc:
+        failures.append(f"Luftband-Nullkontrolle nicht verfügbar: {exc}")
 
     print()
     if failures:

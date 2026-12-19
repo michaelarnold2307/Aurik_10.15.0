@@ -231,10 +231,31 @@ def test_beide_builder_liefern_denselben_gate_kontext() -> None:
         assert from_bridge[key] == from_export[key], f"Builder-Drift bei {key}"
     assert from_bridge["defect_residual_audibility"] == audibility_report
     assert from_bridge["audibility_evidence_status"] == "incomplete"
+    assert from_bridge["passed"] is False
+    assert from_bridge["degradation_status"] == "degraded"
+    assert from_bridge["fail_reason"] == "AUDIBILITY_EVIDENCE_INCOMPLETE"
 
     legacy_result = _payload({"audibility_gate": audibility_report})
     assert legacy_result["defect_residual_audibility"] == audibility_report
     assert legacy_result["audibility_evidence_status"] == "incomplete"
+    assert legacy_result["passed"] is False
+
+
+def test_truncated_legacy_masking_report_cannot_reuse_verified_flag() -> None:
+    from backend.core.defect_audibility_gate import evaluate_defect_audibility
+    from backend.core.defect_scanner import DefectType
+
+    report = evaluate_defect_audibility(
+        {dt.value: {"pre": 0.0, "post": 0.0} for dt in DefectType}, scan_scope="whole_song"
+    ).to_metadata()
+    assert _payload({"defect_residual_audibility": report})["passed"] is True
+    report["per_type"]["clicks"].update(status="masked", canon_checked=32, canon_locations=33, canon_audible=False)
+    meta = {"defect_residual_audibility": report}
+    payload = _payload(meta)
+    assert not payload["passed"]
+    assert not payload["defect_residual_audibility"]["gate_verified"]
+    assert not meta["defect_residual_audibility"]["gate_verified"]
+    assert report["gate_verified"] is True
 
 
 @pytest.mark.timeout(30)

@@ -30,6 +30,32 @@ _SPEC.loader.exec_module(_bench)
 SR = _bench.SR
 
 
+def test_zeit_band_sonden_trennen_fremdband_luecke_und_gleichzeitigen_masker():
+    cases = _bench.lokalitaets_sonden()["cases"]
+    for name in ("A_fremdband", "luecke"):
+        cell = cases[name]["lokal"]
+        assert cell["audible"] and not cell["objective_met"]
+        assert cell["band_hz"][0] <= 9000 < cell["band_hz"][1]
+        assert cell["delta_db"] - cell["threshold_db"] == pytest.approx(cell["overshoot_db"])
+    assert cases["durchgehend"]["lokal"]["objective_met"]
+    # Unter Schwelle, aber nicht mit der zusätzlichen Zielmarge von 6 dB.
+    near = cases["nur_lokal"]["lokal"]
+    assert -6 < near["overshoot_db"] <= 0
+    assert not near["audible"] and not near["objective_met"]
+
+
+@pytest.mark.parametrize("position", [0, 4096, -1])
+def test_zeit_band_messung_erfasst_rand_und_naht_und_lehnt_ungepaarte_signale_ab(position):
+    context = np.zeros(8193)
+    rest = context.copy()
+    rest[position] = 0.5
+    cell = _bench.lokale_zelle(context, rest, SR, 800, 10000)
+    assert cell["audible"]
+    assert cell["frame_start_sample"] <= position % rest.size < cell["frame_start_sample"] + 4096
+    with pytest.raises(ValueError, match="zeitaligniert"):
+        _bench.lokale_zelle(context, rest[:-1], SR, 800, 10000)
+
+
 class TestCorpus:
     def test_deterministic_build(self):
         c1 = _bench.build_corpus(duration_s=0.25, n_subaudible=3, n_audible=3, seed=42)

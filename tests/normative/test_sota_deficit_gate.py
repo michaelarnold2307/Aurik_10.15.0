@@ -12,6 +12,7 @@ Quelle: `.github/SOTA_DEFICIT_REGISTER.md`, `scripts/sota_deficit_gate.py`,
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -313,6 +314,30 @@ def test_cli_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--json"]) == 0
     out = capsys.readouterr().out
     assert '"violations"' in out
+
+
+def test_abschluss_unterscheidet_formal_gueltige_restpunkte_von_abnahme(tmp_path, capsys):
+    register = tmp_path / "register.md"
+    rows = [
+        _valid_row(f"D-{klasse}-1", klasse=klasse, status="geschlossen", beleg="`scripts/sota_deficit_gate.py`")
+        for klasse in REQUIRED_CLASSES
+    ]
+    rows.append(
+        _valid_row("D-K3-94", status="bewusst-akzeptiert", klasse="K3", blocker="Begründete Ablehnung mit Beleg")
+    )
+    args = ["--register", str(register), "--json"]
+    register.write_text(_register_text(rows))
+    assert main([*args, "--abschluss"]) == 0
+    assert json.loads(capsys.readouterr().out)["pending_ids"] == []
+    rows.extend([_valid_row("D-K3-186", klasse="K3"), _valid_row("D-K4-16", klasse="K4", status="in-arbeit")])
+    register.write_text(_register_text(rows))
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["violations"] == []
+    assert main([*args, "--abschluss"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["pending_ids"] == ["D-K3-186", "D-K4-16"]
+    assert result["status_counts"]["offen"] == result["status_counts"]["in-arbeit"] == 1
+    assert result["violations"]
 
 
 def test_dreistellige_ids_sind_fuer_das_gate_sichtbar() -> None:

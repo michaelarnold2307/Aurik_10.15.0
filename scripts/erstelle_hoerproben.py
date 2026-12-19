@@ -10,6 +10,8 @@ GPU-Fenster KEINE Wartezeit fürs Anhören entsteht:
   (`vocos_48khz_music_ft.onnx`, Export 2026-11-09). Beide ONNX, CPU.
 * ``m5_rekonstruktion`` — Lücken-Synthese (M5): destruierte Passage
   (künstliche 2-s-Lücke) — A = lineare Interpolation, B = Finetune-Resynthese.
+* ``--gebunden goosebumps_mdem`` — D-K3-65: vollständige Titel über UV3,
+  A = Chunk-Verarbeitung, B = Kandidatenwahl und Morphing nach Assembly.
 
 Quelle: `--verzeichnis` (Default ~/Musik — IHRE repräsentative Musik);
 deterministische Auswahl (Seed 42, §G5 (copilot-instructions.md)),
@@ -56,7 +58,18 @@ def hearing_render_spec(
     models: dict[str, Path]
     parameters: dict[str, Any] = {}
     rate = SR
-    if channel == "cantus":
+    if channel == "goosebumps_mdem":
+        if candidate is not None or baseline is not None:
+            raise ValueError("D-K3-65 vergleicht UV3-Pfade, keine Modell-Checkpoints")
+        models = {}
+        parameters = {
+            "stage": "uv3_chunked",
+            "kwarg": "_p0_1_goosebumps_mdem_pullup",
+            "baseline_flag": False,
+            "candidate_flag": True,
+        }
+        renderer = "_render_goosebumps_mdem"
+    elif channel == "cantus":
         from scripts.verify_cantus_gate import MATERIAL, RESTORABILITY
 
         if candidate is None:
@@ -124,12 +137,14 @@ def hearing_render_spec(
 
 def _phase07_modelle() -> dict[str, Path]:
     """Modellartefakte, die ein Phase-07-Lauf bei Pipeline-Rate laden kann."""
+    from backend.core.dsp.aspade_declipper import DEFAULT_CHECKPOINT
     from backend.core.dsp.musik_declip_kopf import MODELL_PFAD
     from plugins.aspade_declipper_plugin import DEFAULT_MODEL_SUBPATH
     from plugins.cqtdiff_plus_plugin import CQTdiffPlusPlugin
 
     return {
         "music_declip": MODELL_PFAD,
+        "aspade_class": DEFAULT_CHECKPOINT,
         "aspade": ROOT / DEFAULT_MODEL_SUBPATH,
         "cqtdiff": CQTdiffPlusPlugin.MODELS_DIR,
     }
@@ -146,6 +161,8 @@ def _phase07_flag_lauf(audio: np.ndarray, sr: int, flag: str, wert: bool) -> tup
     setattr(mmf, flag, bool(wert))
     try:
         ergebnis = DeclipperPhase().process(audio, sample_rate=int(sr))
+        if not ergebnis.success:
+            raise ValueError(f"Phase 07 fehlgeschlagen ({flag}={wert})")
         return np.asarray(ergebnis.audio, dtype=np.float32), dict(ergebnis.metrics)
     finally:
         setattr(mmf, flag, alt)
@@ -189,12 +206,78 @@ def _render_bigvgan(
     return before, after
 
 
+def _render_goosebumps_mdem(
+    audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray]:
+    from backend.core.unified_restorer_v3 import UnifiedRestorerV3, _should_use_chunked_path
+    from scripts.pruefe_stimuli_gesundheit import hat_pegel_loch, ist_zerstoert, pegel_loch_db, rechteck_signatur
+
+    if not _should_use_chunked_path(
+        len(audio), sr, in_chunked=False, whole_song=os.environ.get("AURIK_WHOLE_SONG") == "1"
+    ):
+        raise ValueError("D-K3-65 benötigt den Chunk-Pfad und einen vollständigen Titel über 120 s")
+
+    def render(active: bool) -> tuple[np.ndarray, int]:
+        result = UnifiedRestorerV3().restore(audio.copy(), sample_rate=sr, **{parameters["kwarg"]: active})
+        meta = result.metadata
+        count = meta.get("chunks_total", 0)
+        report = meta.get("goosebumps_song_level") or {}
+        if (
+            meta.get("chunked_streaming") is not True
+            or not isinstance(count, int)
+            or count < 2
+            or meta.get("chunks_completed") != count
+            or meta.get("p0_1_goosebumps_mdem_pullup") is not active
+            or meta.get("chunk_emotion_runs") != (0 if active else count)
+            or meta.get("chunk_emotion_deferred") != (count if active else 0)
+            or meta.get("mdem_executed") is not True
+            or report.get("evidence_state") != "measured"
+            or (active and report.get("stage") != "selection_before_mdem")
+            or meta.get("degradation_status") in ("critical_degraded", "blocked")
+            or report.get("rollback")
+            or meta.get("drt10_rollback")
+            or meta.get("drt10_teil_rollback")
+        ):
+            raise ValueError(f"D-K3-65: Ausführung nicht belegt oder zurückgenommen (Pull-up={active})")
+        data = np.asarray(result.audio, dtype=np.float32)
+        if data.shape != audio.shape or not np.isfinite(data).all():
+            raise ValueError(f"D-K3-65: ungültige Ausgabeform oder nichtendliche Werte (Pull-up={active})")
+        signature = rechteck_signatur(data)
+        if signature is None or ist_zerstoert(signature):
+            raise ValueError(f"D-K3-65: stumme oder beschädigte Ausgabe (Pull-up={active})")
+        return data, count
+
+    before, n_before = render(parameters["baseline_flag"])
+    after, n_after = render(parameters["candidate_flag"])
+    if n_before != n_after:
+        raise ValueError("D-K3-65: unterschiedliche Chunk-Zahl")
+    loch = pegel_loch_db(before, after, sr)
+    if loch is None or hat_pegel_loch(loch):
+        raise ValueError("D-K3-65: lokales Pegel-Loch im Kandidaten")
+    return before, after
+
+
+def _phase07_vergleich(
+    audio: np.ndarray, sr: int, parameters: dict[str, Any], nachweise: tuple[str, ...]
+) -> tuple[np.ndarray, np.ndarray]:
+    flag = parameters["flag"]
+    before, control = _phase07_flag_lauf(audio.copy(), sr, flag, parameters["baseline_flag"])
+    # Auch die geprüfte Ablehnung durch den Harmonik-Guard ist ein gültiger Bestand, ein Skip nicht.
+    if any(key in control for key in nachweise) or not (
+        control.get("declip_applied") is True or control.get("reason") in ("never_worsen_proxy", "witness_kopf_only")
+    ):
+        raise ValueError(f"Phase 07: Kontrolllauf für {flag} nicht belegt")
+    after, metrics = _phase07_flag_lauf(audio.copy(), sr, flag, parameters["candidate_flag"])
+    if not any(metrics.get(key) is True for key in nachweise):
+        raise ValueError(f"Phase 07: Kandidat {flag} nicht angewandt; kein neues Hörpaar")
+    return before, after
+
+
 def _render_declip(
     audio: np.ndarray, sr: int, models: dict[str, Path], parameters: dict[str, Any]
 ) -> tuple[np.ndarray, np.ndarray]:
-    before, _ = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["baseline_flag"])
-    after, _ = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["candidate_flag"])
-    return before, after
+    # aspade_used gehört zum unabhängigen ONNX-Zweig, nicht zum Flag-Vergleich.
+    return _phase07_vergleich(audio, sr, parameters, ("aspade_class_used", "musik_kopf_used"))
 
 
 def _render_witness(
@@ -202,15 +285,16 @@ def _render_witness(
 ) -> tuple[np.ndarray, np.ndarray]:
     from scripts.verify_witness_kopf_gate import _lade_produktions_semantik
 
-    _, function, status = _lade_produktions_semantik(parameters["class"], models["candidate"], models["witness"])
-    if function is None:
+    module, function, status = _lade_produktions_semantik(parameters["class"], models["candidate"], models["witness"])
+    if module is None or function is None:
         raise ValueError(f"Witness-Render nicht produktionsparitätisch: {status}")
-    before, _ = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["baseline_flag"])
-    after, metrics = _phase07_flag_lauf(audio.copy(), sr, parameters["flag"], parameters["candidate_flag"])
-    if not any(key.startswith("witness_kopf") and key.endswith("_used") and value for key, value in metrics.items()):
-        # Phase 07 ruft die Köpfe nur auf erkanntem Clipping auf (frühe Rückkehr ohne Clips).
-        raise ValueError("Witness-Kopf in Phase 07 nicht angewandt; kein neues Hörpaar")
-    return before, after
+    metric = {
+        "witness_kopf_groove_echo": "witness_kopf_used",
+        "witness_kopf_tape_head": "witness_kopf_tape_used",
+        "witness_kopf_transport_bump": "witness_kopf_transport_used",
+        "witness_kopf_tape_splice_artifact": "witness_kopf_tape_splice_used",
+    }.get(module, f"{module}_used")
+    return _phase07_vergleich(audio, sr, parameters, (metric,))
 
 
 def _belegte_titel(manifest: dict[str, Any], channel: str, counterprobe: bool) -> set[str]:
@@ -233,11 +317,10 @@ def erzeuge_gebundene_proben(
     from filelock import FileLock
 
     from scripts.beleg_identity import hearing_render_identity, write_hearing_render
+    from scripts.hoersitzung import _pfad, n_fuer_signifikanz
+    from scripts.perzeptive_schranke import renderbindung_luecke
 
-    if not sources:
-        raise ValueError("Ein Hörblock benötigt Quelldateien")
-    spec = hearing_render_spec(channel, candidate, baseline, seed=seed)
-    identity = hearing_render_identity(spec)
+    output = output.resolve()
     manifest_path = output / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"sets": {}}
     block = channel + ("_gegenprobe" if counterprobe else "")
@@ -246,32 +329,54 @@ def erzeuge_gebundene_proben(
     doppelt = sorted(_belegte_titel(manifest, channel, counterprobe) & {s.stem for s in sources})
     if doppelt:
         raise ValueError(f"Haupt- und Gegenprobe brauchen verschiedenes Material; bereits belegt: {doppelt}")
-    pairs = []
-    for number, source in enumerate(sources, start=1):
-        pair = write_hearing_render(spec, source, output / block / f"paar_{number:03d}")
-        receipt = json.loads(Path(pair["render_beleg"]).read_text(encoding="utf-8"))
-        if receipt["target"] != identity:
-            raise ValueError("Modell-/Codeidentität zwischen Hörpaaren verändert; kein gemeinsamer Hörblock")
-        pairs.append({"stamm": source.stem, **pair})
-    entry = {
-        "entscheidung": f"{channel}: gebundener Komponentenvergleich, keine Gesamtketten-/Panelfreigabe",
-        "proben": pairs,
-    }
-    with FileLock(str(output / ".manifest.lock"), timeout=30):
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"sets": {}}
-        if block in manifest["sets"]:
-            raise FileExistsError(f"Hörblock {block} wurde zwischenzeitlich veröffentlicht")
-        if _belegte_titel(manifest, channel, counterprobe) & {p["stamm"] for p in pairs}:
-            raise ValueError("Gegenstück-Block wurde zwischenzeitlich mit demselben Material veröffentlicht")
-        manifest["sets"][block] = entry
-        with tempfile.TemporaryDirectory(prefix=".hearing-manifest-", dir=output) as temporary:
-            pending = Path(temporary) / "manifest.json"
+    if len(sources) < n_fuer_signifikanz() or len({s.stem for s in sources}) != len(sources):
+        raise ValueError(f"{channel} benötigt mindestens sechs verschiedene Quelldateien pro Block")
+    spec = hearing_render_spec(channel, candidate, baseline, seed=seed)
+    identity = hearing_render_identity(spec)
+    output.mkdir(parents=True, exist_ok=True)
+    # Ein verworfenes Paar darf den nächsten Versuch nicht durch halbfertige Verzeichnisse blockieren.
+    with tempfile.TemporaryDirectory(prefix=".hearing-block-", dir=output) as temporary:
+        staging = Path(temporary)
+        pairs = []
+        evidence = []
+        for number, source in enumerate(sources, start=1):
+            pair = write_hearing_render(spec, source, staging / block / f"paar_{number:03d}")
+            receipt = json.loads(Path(pair["render_beleg"]).read_text(encoding="utf-8"))
+            if receipt["target"] != identity:
+                raise ValueError("Modell-/Codeidentität zwischen Hörpaaren verändert; kein gemeinsamer Hörblock")
+            evidence.append({"render_evidence": receipt})
+            paths = {k: str(output / Path(v).relative_to(staging)) for k, v in pair.items()}
+            pairs.append({"stamm": source.stem, **paths})
+        with FileLock(str(output / ".manifest.lock"), timeout=30):
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"sets": {}}
+            if block in manifest["sets"] or (output / block).exists():
+                raise FileExistsError(f"Hörblock {block} existiert bereits")
+            if _belegte_titel(manifest, channel, counterprobe) & {p["stamm"] for p in pairs}:
+                raise ValueError("Gegenstück-Block wurde zwischenzeitlich mit demselben Material veröffentlicht")
+            other = channel if counterprobe else channel + "_gegenprobe"
+            other_evidence = [
+                {"render_evidence": json.loads(_pfad(p["render_beleg"], output).read_text(encoding="utf-8"))}
+                for p in manifest["sets"].get(other, {}).get("proben", [])
+            ]
+            reason = renderbindung_luecke(evidence, other_evidence, channel)
+            if reason:
+                raise ValueError(reason)
+            manifest["sets"][block] = {
+                "entscheidung": f"{channel}: gebundener Komponentenvergleich, keine Gesamtketten-/Panelfreigabe",
+                "proben": pairs,
+            }
+            pending = staging / "manifest.json"
             with pending.open("w", encoding="utf-8") as stream:
                 json.dump(manifest, stream, indent=2, ensure_ascii=False, allow_nan=False)
                 stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(pending, manifest_path)
+            (staging / block).rename(output / block)
+            try:
+                os.replace(pending, manifest_path)
+            except OSError:
+                (output / block).rename(staging / block)
+                raise
     return manifest_path
 
 
@@ -306,7 +411,8 @@ def _lade_48k(pfad: Path) -> np.ndarray:
 
         gcd = math.gcd(sr, SR)
         x = resample_poly(x, SR // gcd, sr // gcd)
-    return x.astype(np.float32)
+    result: np.ndarray = x.astype(np.float32)
+    return result
 
 
 def _ausschnitt(audio: np.ndarray, sekunden: float) -> np.ndarray:
@@ -325,7 +431,8 @@ def _mel_torch(audio: np.ndarray) -> np.ndarray:
 
     w = torch.from_numpy(np.asarray(audio, dtype=np.float32)).unsqueeze(0)
     mel = torchaudio.transforms.MelSpectrogram(sample_rate=SR, n_fft=N_FFT, hop_length=HOP, n_mels=N_MELS, power=1.0)(w)
-    return mel.numpy().astype(np.float32)
+    result: np.ndarray = mel.numpy().astype(np.float32)
+    return result
 
 
 def vocode(onnx: Path, mel: np.ndarray) -> np.ndarray:
@@ -334,7 +441,8 @@ def vocode(onnx: Path, mel: np.ndarray) -> np.ndarray:
     sess = ort.InferenceSession(str(onnx), providers=["CPUExecutionProvider"])
     out = sess.run(None, {sess.get_inputs()[0].name: mel})[0]
     audio = np.asarray(out).flatten()
-    return audio[: int(round(10.0 * SR))].astype(np.float32) if len(audio) > SR else audio.astype(np.float32)
+    result: np.ndarray = audio[: 10 * SR].astype(np.float32)
+    return result
 
 
 def erzeuge_c4_proben(
@@ -434,7 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sekunden", type=float, default=10.0)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--nur", default="c4_vocos,m5_rekonstruktion", help="Komma-getrennt: c4_vocos, m5_rekonstruktion")
-    ap.add_argument("--gebunden", help="Kanal: cantus, m9, bigvgan_d3, declip oder registrierte Witness-Klasse")
+    ap.add_argument("--gebunden", help="Kanal: cantus, m9, bigvgan_d3, declip, goosebumps_mdem oder Witness-Klasse")
     ap.add_argument("--modell", type=Path, help="Konkreter Kandidatencheckpoint für gebundene Render")
     ap.add_argument("--basis", type=Path, help="Basischeckpoint des BigVGAN-Vergleichs")
     ap.add_argument(

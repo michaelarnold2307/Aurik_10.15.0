@@ -6,6 +6,8 @@ unter der Maskierungsschwelle liegt — nicht wenn sein Messwert Null ist."
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -20,6 +22,7 @@ from backend.core.defect_audibility_gate import (
     build_defect_reduction_per_type,
     canonical_audibility_verdicts,
     evaluate_defect_audibility,
+    evaluate_full_song_audibility,
     is_fully_masked,
     masking_governed_strength,
     masking_governed_strength_from_report,
@@ -170,8 +173,6 @@ class TestEvaluateAudibility:
         assert rep.required_type_count == len(rep.missing_types) + rep.measured_type_count
 
     def test_reduction_builder_keeps_measured_zero_and_marks_absent_types(self) -> None:
-        from types import SimpleNamespace
-
         from backend.core.defect_scanner import DefectType
 
         zero = SimpleNamespace(severity=0.0, metadata={}, locations=[])
@@ -192,8 +193,6 @@ class TestEvaluateAudibility:
         assert "crackle" in report.missing_types
 
     def test_legacy_defect_types_use_canonical_scores_with_provenance(self) -> None:
-        from types import SimpleNamespace
-
         from backend.core.defect_scanner import DefectType
 
         def score(severity: float) -> SimpleNamespace:
@@ -298,6 +297,71 @@ class TestCanonicalConsolidation:
     def _candidate_data() -> dict:
         # post 0.2 >= thr 0.06 (vinyl) ⇒ Severity-Kandidat für den kanonischen Pfad.
         return {"clicks": _entry(0.5, 0.20)}
+
+    def _final_report(self, audio: np.ndarray, locations: list[tuple[float, float]]) -> DefectAudibilityReport:
+        from backend.core.defect_scanner import DefectType
+
+        scores = {dt: SimpleNamespace(severity=0.0, locations=[]) for dt in DefectType}
+        scores[DefectType.CLICKS] = SimpleNamespace(severity=0.2, locations=locations, metadata={"n_masked_events": 1})
+        scan = SimpleNamespace(scores=scores)
+        return evaluate_full_song_audibility(scan, scan, audio, self.SR, material_key="vinyl")
+
+    def test_final_scan_catches_late_residual_in_either_order(self) -> None:
+        audio = np.tile(self._masked_burst_signal(0.01), 33)
+        audio[-self.SR * 3 // 2 :] = self._masked_burst_signal(1.0)
+        locations = [(1.0 + i * 1.5, 1.03 + i * 1.5) for i in range(33)]
+        for order in (locations, locations[::-1]):
+            report = self._final_report(audio, order)
+            assert not report.gate_verified
+            clicks = report.per_type["clicks"]
+            assert clicks["status"] == "audible"
+            assert clicks["canon_checked"] == clicks["canon_locations"] == 33
+            assert clicks["residual_db"] > 0
+
+    @pytest.mark.parametrize("bad", [(2.0, 2.1), (-0.01, 0.02), (1.1, 1.0), (float("nan"), 1.0)])
+    def test_invalid_location_cannot_certify_masking(self, bad: tuple[float, float]) -> None:
+        report = self._final_report(self._masked_burst_signal(0.01), [(1.0, 1.03), bad])
+        assert not report.gate_verified
+        assert report.missing_types == ["clicks"]
+        assert report.per_type["clicks"]["status"] == "unevaluable"
+        assert report.per_type["clicks"]["canon_checked"] == 1
+        metadata: dict = {}
+        write_defect_audibility_metadata(metadata, report)
+        assert metadata["fail_reason"] == "AUDIBILITY_EVIDENCE_INCOMPLETE"
+
+    def test_final_masking_preserves_mono_layout_and_proves_all_locations(self) -> None:
+        audio = self._masked_burst_signal(0.01)
+        for signal in (audio, audio[None, :], audio[:, None]):
+            report = self._final_report(signal, [(1.0, 1.03)])
+            assert report.gate_verified
+            assert report.per_type["clicks"]["residual_db"] < -6
+            metadata: dict = {"degradation_status": "ok"}
+            write_defect_audibility_metadata(metadata, report)
+            assert metadata["degradation_status"] == "ok"
+
+    def test_final_scan_distinguishes_missing_audio_proxy_and_measured_zero(self) -> None:
+        from backend.core.defect_scanner import DefectType
+
+        scan = SimpleNamespace(scores={dt: SimpleNamespace(severity=0.0, locations=[]) for dt in DefectType})
+
+        def check(audio: np.ndarray) -> DefectAudibilityReport:
+            return evaluate_full_song_audibility(scan, scan, audio, self.SR, material_key="vinyl")
+
+        assert not check(np.array([])).gate_verified
+        assert not check(np.array([np.nan])).gate_verified
+        signal = self._masked_burst_signal(0.01)
+        assert check(signal).gate_verified
+        scan.scores[DefectType.CLICKS].severity = 0.02
+        assert check(signal).missing_types == ["clicks"]
+        scan.scores[DefectType.CLICKS].locations = [(1.0, 1.03)]
+        assert check(signal).gate_verified
+
+    def test_final_scan_measures_single_sample_click(self) -> None:
+        audio = np.zeros(self.SR, dtype=np.float32)
+        audio[self.SR // 2] = 1.0
+        report = self._final_report(audio, [(0.5, 0.5)])
+        assert report.per_type["clicks"]["status"] == "audible"
+        assert report.per_type["clicks"]["canon_checked"] == 1
 
     def test_loud_burst_audible_canonical(self) -> None:
         # Kalibriert (2026-09-27): Maskierungs-Schwelle des 0.3-Maskers liegt bei

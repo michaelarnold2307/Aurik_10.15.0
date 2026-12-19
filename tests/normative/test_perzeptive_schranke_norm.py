@@ -59,12 +59,30 @@ def test_alle_annahme_gates_verdrahten_perzeptive_schranke() -> None:
         "scripts/verify_bigvgan_d3_gate.py": '"bestanden": bool(objektiv_gesamt and perzeptiv_bestanden and volltitel_bestanden)',
         "scripts/verify_cantus_gate.py": "bestanden = (",
         "scripts/verify_m9_gate.py": "bestanden = never_worsen and vorteile >= BENEFIT_MIN_TRACKS and perzeptiv_bestanden and volltitel_bestanden",
+        "scripts/verify_witness_kopf_gate.py": "and bool(volltitel_bestanden)",
     }
     for pfad, muster in erwartet.items():
         text = _text(pfad)
         assert "pruefe_hoerbeleg(" in text, f"{pfad}: Schranke nicht importiert"
         assert "perzeptiv_bestanden" in text, f"{pfad}: perzeptiv_bestanden fehlt"
         assert muster in text, f"{pfad}: Entscheidung ohne perzeptive Schranke (D-K3-155)"
+
+
+def test_alle_annahme_gates_verdrahten_volltitel_schranke() -> None:
+    """D-K3-161 Punkt 4: jedes Annahme-Gate verlangt die Volltitel-gepaarte Messung
+    (fail-closed ohne --volltitel-paare); Witness-Gate nachgerüstet 2026-12-16."""
+    gates = [
+        "scripts/verify_aspade_declipper_gate.py",
+        "scripts/verify_bigvgan_d3_gate.py",
+        "scripts/verify_cantus_gate.py",
+        "scripts/verify_m9_gate.py",
+        "scripts/verify_witness_kopf_gate.py",
+    ]
+    for pfad in gates:
+        text = _text(pfad)
+        assert "pruefe_volltitel(" in text or "_pruefe_volltitel(" in text, f"{pfad}: Volltitel-Prüfer nicht verdrahtet"
+        assert "--volltitel-paare" in text, f"{pfad}: --volltitel-paare fehlt"
+        assert "volltitel_bestanden" in text, f"{pfad}: volltitel_bestanden fehlt"
 
 
 def test_perzeptive_schranke_modul_pin() -> None:

@@ -1,0 +1,1826 @@
+{
+  "schema": "aurik.stimuli_gesundheit_render2/1",
+  "datum": "2026-12-16",
+  "register": ["D-K3-180"],
+  "rolle": "Report-only Gesundheitsnachweis der Neu-Render-Stimuli (render2); kein Gate-Umbau, keine Schwellenänderung",
+  "quellen": [
+    "docs/reports/current/2026-12-16_hoerproben_witness_kopf.json",
+    "docs/reports/current/2026-12-16_hoerproben_gegenprobe.json"
+  ],
+  "signatur_pruefung": {
+    "aufruf": "python -B scripts/pruefe_stimuli_gesundheit.py --dateien <162 WAVs aus den ziel-Ordnern beider Belege> --json <tmp>",
+    "exit": 0,
+    "quell_schema": "aurik.stimuli_gesundheit/2",
+    "kriterium": {
+      "frac_grenze": 0.3,
+      "plateau_grenze": 0.3,
+      "plateau_toleranz": 0.001,
+      "uebersteuert_plateau_report_only": 0.05,
+      "crest_grenze": 2.0,
+      "median_toleranz": 0.01,
+      "pegel_loch_grenze_db": -6.02,
+      "pegel_loch_fail_closed": "witness_*-Blöcke"
+    },
+    "dateien": 162,
+    "zerstoert": 0,
+    "uebersteuert": 0,
+    "crest_min": 1.9255
+  },
+  "pegel_loch_pruefung": {
+    "verfahren": "scripts/pruefe_stimuli_gesundheit.pegel_loch_db/hat_pegel_loch je Paar (probeNN_a/_b, mono-gemittelt, auf gleiche Länge), in BEIDEN Richtungen, weil die A/B-Zuordnung verdeckt ist (konservativ)",
+    "grenze_db": -6.02,
+    "paare": 81,
+    "paare_mit_loch": 0,
+    "tiefstes_loch_db": -5.83,
+    "tiefstes_loch_paar": "study_stimuli/hoerproben/witness_kopf/wow/probe06"
+  },
+  "grenzen": [
+    "Gesund heißt: keine Rechteck-/Plateau-/Pegel-Loch-Signatur (D-K3-180) — kein Hörbefund über die Reparaturqualität.",
+    "wow/probe06 liegt mit −5,83 dB 0,19 dB über der Loch-Grenze — bei der Hörsitzung beachten.",
+    "Die Stimuli-WAVs selbst liegen unter study_stimuli/ (nicht versioniert); Reproduktion über die Quell-Belege (Seed 42, Kopf-SHA)."
+  ],
+  "ergebnisse": [
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.7189,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0067,
+        "plateau": 0.0,
+        "crest": 6.7266,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.755,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.7573,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0063,
+        "plateau": 0.0,
+        "crest": 6.4556,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0065,
+        "plateau": 0.0,
+        "crest": 8.6197,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 5.3402,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 5.3512,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.5017,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0001,
+        "crest": 6.4637,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 7.5654,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/groove_echo/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 7.5878,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.1792,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe01_b.wav",
+      "signatur": {
+        "frac": 0.007,
+        "plateau": 0.0,
+        "crest": 6.1836,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 8.7759,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 8.7181,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 4.5231,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 4.5156,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0051,
+        "plateau": 0.0,
+        "crest": 6.6153,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0053,
+        "plateau": 0.0,
+        "crest": 6.6358,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 6.5743,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 6.5794,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 5.2421,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 6.2734,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0067,
+        "plateau": 0.0,
+        "crest": 6.728,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0066,
+        "plateau": 0.0,
+        "crest": 6.7317,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0063,
+        "plateau": 0.0,
+        "crest": 5.5786,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0059,
+        "plateau": 0.0,
+        "crest": 5.591,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe03_a.wav",
+      "signatur": {
+        "frac": 0.003,
+        "plateau": 0.0,
+        "crest": 8.486,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe03_b.wav",
+      "signatur": {
+        "frac": 0.003,
+        "plateau": 0.0,
+        "crest": 8.4863,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 4.9117,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0083,
+        "plateau": 0.0,
+        "crest": 4.918,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 9.6688,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 9.6851,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.1829,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/clicks/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.1847,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_clog/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0069,
+        "plateau": 0.0,
+        "crest": 6.2443,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_clog/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 6.2686,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_clog/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 1.9255,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_clog/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 1.9265,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 6.9235,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0067,
+        "plateau": 0.0,
+        "crest": 6.9224,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 5.5963,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 8.7136,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 7.7309,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 7.7323,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 4.7862,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 7.0854,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 5.4161,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0074,
+        "plateau": 0.0,
+        "crest": 5.4256,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 5.883,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/phase_rotation/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 5.9033,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/sibilance/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0069,
+        "plateau": 0.0,
+        "crest": 2.7751,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/sibilance/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 2.7751,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 2.1971,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 2.2076,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 7.1193,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 7.2031,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 6.6909,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 6.7,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0067,
+        "plateau": 0.0,
+        "crest": 6.6801,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0064,
+        "plateau": 0.0,
+        "crest": 6.7127,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0074,
+        "plateau": 0.0,
+        "crest": 7.6665,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0075,
+        "plateau": 0.0,
+        "crest": 7.669,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0089,
+        "plateau": 0.0,
+        "crest": 1.9779,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/transport_bump/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0083,
+        "plateau": 0.0,
+        "crest": 2.1062,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0052,
+        "plateau": 0.0,
+        "crest": 2.1818,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0049,
+        "plateau": 0.0001,
+        "crest": 2.3016,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0048,
+        "plateau": 0.0,
+        "crest": 2.2823,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0047,
+        "plateau": 0.0,
+        "crest": 2.3062,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 5.5185,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0001,
+        "crest": 6.444,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0068,
+        "plateau": 0.0,
+        "crest": 7.072,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 7.7662,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 6.6901,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 9.0488,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0081,
+        "plateau": 0.0,
+        "crest": 5.6221,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 6.635,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe01_a.wav",
+      "signatur": {
+        "frac": 0.007,
+        "plateau": 0.0,
+        "crest": 7.4659,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 11.608,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0074,
+        "plateau": 0.0,
+        "crest": 6.5274,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0074,
+        "plateau": 0.0,
+        "crest": 10.281,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0063,
+        "plateau": 0.0,
+        "crest": 2.7881,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0064,
+        "plateau": 0.0,
+        "crest": 2.7881,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0075,
+        "plateau": 0.0,
+        "crest": 5.2022,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0003,
+        "crest": 6.1924,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 2.4078,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0074,
+        "plateau": 0.0033,
+        "crest": 2.6169,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 5.5047,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0001,
+        "crest": 6.5699,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.8392,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0081,
+        "plateau": 0.0,
+        "crest": 5.8529,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 6.4641,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 6.4664,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 4.8409,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 4.8662,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 6.4786,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0075,
+        "plateau": 0.0,
+        "crest": 6.5158,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0075,
+        "plateau": 0.0,
+        "crest": 6.1816,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0074,
+        "plateau": 0.0,
+        "crest": 6.1857,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 5.8083,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 5.8407,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe01_a.wav",
+      "signatur": {
+        "frac": 0.007,
+        "plateau": 0.0,
+        "crest": 5.3595,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0071,
+        "plateau": 0.0,
+        "crest": 5.3692,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0073,
+        "plateau": 0.0,
+        "crest": 7.2322,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 7.258,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe03_a.wav",
+      "signatur": {
+        "frac": 0.008,
+        "plateau": 0.0,
+        "crest": 5.1575,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 6.0331,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0,
+        "crest": 6.2195,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 6.2284,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 2.1002,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0072,
+        "plateau": 0.0,
+        "crest": 2.1009,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0,
+        "crest": 1.9395,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0076,
+        "plateau": 0.0,
+        "crest": 1.9397,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 5.3741,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0008,
+        "crest": 5.0283,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.377,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0081,
+        "plateau": 0.0,
+        "crest": 5.612,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.1638,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0083,
+        "plateau": 0.0,
+        "crest": 5.2945,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.1685,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.3032,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.2844,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe05_b.wav",
+      "signatur": {
+        "frac": 0.008,
+        "plateau": 0.0,
+        "crest": 5.5075,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.2543,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0077,
+        "plateau": 0.0001,
+        "crest": 4.9783,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 5.3741,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe01_b.wav",
+      "signatur": {
+        "frac": 0.008,
+        "plateau": 0.0016,
+        "crest": 4.6221,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.377,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.0993,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.1638,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 4.8496,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.1685,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0083,
+        "plateau": 0.0,
+        "crest": 4.9255,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.2844,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0083,
+        "plateau": 0.0,
+        "crest": 4.9994,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.2543,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0009,
+        "crest": 4.5841,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 5.3741,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0018,
+        "crest": 4.5166,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.377,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 4.9921,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.1638,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 4.7948,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.1685,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 4.8112,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.2844,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 4.8535,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.2543,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0083,
+        "plateau": 0.0012,
+        "crest": 4.5281,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe01_a.wav",
+      "signatur": {
+        "frac": 0.0085,
+        "plateau": 0.0,
+        "crest": 5.3741,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe01_b.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.002,
+        "crest": 4.7876,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe02_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.377,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe02_b.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.3976,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe03_a.wav",
+      "signatur": {
+        "frac": 0.0086,
+        "plateau": 0.0,
+        "crest": 5.1638,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe03_b.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.1089,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe04_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.1685,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe04_b.wav",
+      "signatur": {
+        "frac": 0.0079,
+        "plateau": 0.0,
+        "crest": 5.138,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe05_a.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.2844,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe05_b.wav",
+      "signatur": {
+        "frac": 0.0084,
+        "plateau": 0.0,
+        "crest": 5.2836,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe06_a.wav",
+      "signatur": {
+        "frac": 0.0082,
+        "plateau": 0.0,
+        "crest": 5.2543,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    },
+    {
+      "datei": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe/probe06_b.wav",
+      "signatur": {
+        "frac": 0.0078,
+        "plateau": 0.0012,
+        "crest": 4.745,
+        "decke": 0.0
+      },
+      "zerstoert": false,
+      "uebersteuert": false
+    }
+  ]
+}

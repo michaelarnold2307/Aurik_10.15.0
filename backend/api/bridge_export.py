@@ -39,13 +39,6 @@ def _coerce_list_any(raw: Any) -> list[Any]:
     return list(raw) if isinstance(raw, list) else []
 
 
-def _defect_audibility_evidence(meta: dict[str, Any]) -> dict[str, Any] | None:
-    report = meta.get("defect_residual_audibility")
-    if not isinstance(report, dict):
-        report = meta.get("audibility_gate")
-    return dict(report) if isinstance(report, dict) else None
-
-
 def _hearing_evidence(meta: dict[str, Any]) -> dict[str, Any]:
     evidence: dict[str, Any] = {}
     for name, expected_type in (("phase_hearing", list), ("perceptual_council_evidence", dict)):
@@ -373,7 +366,10 @@ def build_export_quality_gate_payload(
     This is the canonical bridge-side payload builder used by frontend/CLI callers
     before calling ``backend.core.export_workflow.export_audio``.
     """
+    from backend.core.defect_audibility_gate import enforce_audibility_evidence
+
     meta = _export_context_with_measurement(result, reference_audio, sr)
+    enforce_audibility_evidence(meta)
 
     fail_reasons: list[Any] = _coerce_list_any(meta.get("fail_reasons"))
     fqf = _coerce_dict_str_any(meta.get("fallback_quality_floor"))
@@ -384,7 +380,7 @@ def build_export_quality_gate_payload(
     export_gate_thresholds = _coerce_dict_str_any(_export_gate_thresholds_raw)
     _export_gate_signal_signature_raw = meta.get("export_gate_signal_signature")
     export_gate_signal_signature = _coerce_dict_str_any(_export_gate_signal_signature_raw)
-    audibility_report = _defect_audibility_evidence(meta)
+    audibility_report = meta.get("defect_residual_audibility")
 
     fqf_status = str(fqf.get("status", "")).strip().lower()
     fqf_attempts_raw = fqf.get("attempts", 0)
@@ -697,6 +693,8 @@ def build_export_quality_gate_payload(
         if isinstance(meta_obj, dict):
             meta_obj["fail_reason"] = primary_fail_reason
             meta_obj["degradation_status"] = degradation_status
+            if audibility_report is not None:
+                meta_obj["defect_residual_audibility"] = audibility_report
             if fail_reasons and not isinstance(meta_obj.get("fail_reasons"), list):
                 meta_obj["fail_reasons"] = list(fail_reasons)
             meta_obj["quality_gate_payload"] = payload

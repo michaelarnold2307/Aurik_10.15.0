@@ -173,15 +173,86 @@ def witness_kanal_verfuegbar(klasse: str) -> bool:
     return (_ROOT / WITNESS_CHECKPOINT_PFADE[klasse]).is_file()
 
 
-def energie_plausibel(x: np.ndarray, kandidat: np.ndarray, maske: np.ndarray, faktor: float = 0.5) -> bool:
-    """Energie-Plausibilitäts-Guard der Witness-Köpfe (Befund 2026-12-14).
+ENERGIE_FAKTOR = 0.5  # −6 dB: Vorbelegung, Hörpanel offen (Befund 2026-12-14)
+PEGEL_FENSTER_S = 0.25  # Lokal-Fenster für anhaltende Pegel-Löcher
+PEGEL_FRAME_S = 0.01  # Median über 10-ms-Frames: kurze Ereignisse (Klicks) zählen nicht als Pegel
+PEGEL_AKTIV_DB = 10.0  # nur Fenster mit Musik (≥ Median − 10 dB, ≥ −70 dBFS) — Pausen-Rauschen bleibt frei
+PEGEL_BODEN_DBFS = -70.0
+
+
+def lokale_pegel_db(x: np.ndarray, sr: int, fenster_s: float = PEGEL_FENSTER_S) -> np.ndarray:
+    """Pegelverlauf in dB je ``fenster_s``-Fenster: Median der 10-ms-Frame-Energien.
+
+    Der Median macht die Größe robust gegen kurze Ereignisse: ein entfernter
+    Klick senkt die Fenster-RMS, aber nicht den Median — nur ein anhaltendes
+    Loch (mehr als die Hälfte des Fensters) senkt ihn.
+    """
+    arr = np.asarray(x, dtype=np.float64)
+    if arr.ndim == 2:
+        arr = arr.mean(axis=0) if arr.shape[0] <= 8 and arr.shape[0] < arr.shape[1] else arr.mean(axis=1)
+    frame = max(1, round(PEGEL_FRAME_S * sr))
+    n_frames = len(arr) // frame
+    pro_fenster = max(1, round(fenster_s / PEGEL_FRAME_S))
+    n_fenster = n_frames // pro_fenster
+    pegel: np.ndarray
+    if n_fenster == 0:
+        pegel = np.empty(0, dtype=np.float64)
+    else:
+        frames_db = 10.0 * np.log10(np.mean(arr[: n_frames * frame].reshape(n_frames, frame) ** 2, axis=1) + 1e-20)
+        pegel = np.median(frames_db[: n_fenster * pro_fenster].reshape(n_fenster, pro_fenster), axis=1)
+    return pegel
+
+
+def tiefstes_pegel_loch_db(
+    x: np.ndarray,
+    kandidat: np.ndarray,
+    sr: int,
+    *,
+    gain_angleich: bool = False,
+    fenster_s: float = PEGEL_FENSTER_S,
+) -> float | None:
+    """Tiefster lokaler Pegel-Abfall des Kandidaten gegenüber ``x`` in dB (≤ 0 = Abfall).
+
+    Befund 2026-12-16 (Hörsitzung b50c8cd3280c, „Rechtecksignal“): die
+    regionsweite RMS-Prüfung ließ anhaltende Musik-Aussetzer durch — wow
+    −10…−12 dB über ~0,7 s, Gegenproben −17…−42 dB über die ganze
+    Reparatur-Sekunde. Gemessen wird je Fenster mit Musik; ``gain_angleich``
+    zieht den Median-Pegelversatz ab (getrennt normierte Hörpaare).
+    ``None``: keine vergleichbaren Fenster (Länge/Format verschieden, Stille).
+    """
+    lx = lokale_pegel_db(x, sr, fenster_s)
+    lk = lokale_pegel_db(kandidat, sr, fenster_s)
+    if lx.size == 0 or lx.shape != lk.shape:
+        return None
+    hoerbar = lx > PEGEL_BODEN_DBFS
+    if not hoerbar.any():
+        return None
+    aktiv = hoerbar & (lx >= float(np.median(lx[hoerbar])) - PEGEL_AKTIV_DB)
+    if not aktiv.any():
+        return None
+    diff = lk[aktiv] - lx[aktiv]
+    if gain_angleich:
+        diff = diff - float(np.median(diff))
+    return float(np.min(diff))
+
+
+def energie_plausibel(
+    x: np.ndarray,
+    kandidat: np.ndarray,
+    maske: np.ndarray,
+    faktor: float = ENERGIE_FAKTOR,
+    sr: int | None = None,
+) -> bool:
+    """Energie-Plausibilitäts-Guard der Witness-Köpfe (Befund 2026-12-14, lokal 2026-12-16).
 
     Hörsitzung 5bdf8dd63b67: die groove_echo-Reparatur senkte die Energie der
     Trigger-Region auf 6 % (−24 dB) — ein hörbarer Musik-Dropout (0:6 gegen den
     Kandidaten). Eine Reparatur, die die maskierte Regions-Energie um mehr als
     6 dB senkt (Faktor < 0,5), ist kein chirurgischer Eingriff, sondern ein
     Aussetzer — ``False`` (Vorbelegung, Hörpanel offen). Muster: D-K3-160
-    Pegel-Plausibilität.
+    Pegel-Plausibilität. Mit ``sr`` gilt dieselbe Grenze zusätzlich je
+    0,25-s-Musikfenster (``tiefstes_pegel_loch_db``): ein lokales Loch darf
+    sich nicht hinter einer unauffälligen Regions-RMS verstecken.
     """
     x_arr = np.asarray(x, dtype=np.float64)
     k_arr = np.asarray(kandidat, dtype=np.float64)
@@ -190,4 +261,9 @@ def energie_plausibel(x: np.ndarray, kandidat: np.ndarray, maske: np.ndarray, fa
         return True
     e_in = float(np.sqrt(np.mean(x_arr[m] ** 2)) + 1e-12)
     e_out = float(np.sqrt(np.mean(k_arr[m] ** 2)) + 1e-12)
-    return bool(e_out >= faktor * e_in)
+    if e_out < faktor * e_in:
+        return False
+    if sr is None:
+        return True
+    loch = tiefstes_pegel_loch_db(x_arr, k_arr, int(sr))
+    return bool(loch is None or loch >= 20.0 * np.log10(faktor))

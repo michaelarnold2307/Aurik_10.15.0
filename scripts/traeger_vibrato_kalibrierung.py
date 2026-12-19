@@ -71,7 +71,8 @@ REGISTER_ID = "D-K3-176"
 
 def _t(dauer_s: float) -> np.ndarray:
     """Deterministische Zeitachse (identisch zur Produktions-Testkonstruktion)."""
-    return np.arange(int(dauer_s * SR), dtype=np.float64) / SR
+    times: np.ndarray = np.arange(int(dauer_s * SR), dtype=np.float64) / SR
+    return times
 
 
 # ── Synthetik-Sonden (deterministisch, kein RNG) ────────────────────────────
@@ -80,20 +81,25 @@ def _t(dauer_s: float) -> np.ndarray:
 def sonde_stabiler_traeger(f0_hz: float = 1000.0, dauer_s: float = 2.0) -> np.ndarray:
     """C1: stationärer 1-kHz-Sinus (Amplitude 0,4) — Wahrheit: keine Modulation."""
     t = _t(dauer_s)
-    return 0.4 * np.sin(2.0 * np.pi * f0_hz * t)
+    audio: np.ndarray = 0.4 * np.sin(2.0 * np.pi * f0_hz * t)
+    return audio
 
 
 def sonde_wow_fm(f0_hz: float = 1000.0, dauer_s: float = 2.0) -> np.ndarray:
     """C2: 2-Hz-FM mit Tiefe 0,004 (Hub 4 Hz) — exakt die Produktions-Testkonstruktion."""
     t = _t(dauer_s)
     depth_hz = f0_hz * 0.004
-    return 0.4 * np.sin(2.0 * np.pi * f0_hz * t - depth_hz / 2 * np.cos(2.0 * np.pi * 2.0 * t))
+    audio: np.ndarray = 0.4 * np.sin(2.0 * np.pi * f0_hz * t - depth_hz / 2 * np.cos(2.0 * np.pi * 2.0 * t))
+    return audio
 
 
 def sonde_am(f0_hz: float = 1000.0, dauer_s: float = 2.0) -> np.ndarray:
     """C3: 2-Hz-AM mit 50 % Tiefe OHNE Tonhöhenänderung — Wahrheit: keine FM."""
     t = _t(dauer_s)
-    return sonde_stabiler_traeger(f0_hz, dauer_s) * (2.0 / 3.0) * (1.0 + 0.5 * np.sin(2.0 * np.pi * 2.0 * t))
+    audio: np.ndarray = (
+        sonde_stabiler_traeger(f0_hz, dauer_s) * (2.0 / 3.0) * (1.0 + 0.5 * np.sin(2.0 * np.pi * 2.0 * t))
+    )
+    return audio
 
 
 def sonde_polyphonie(f0_hz: float = 220.0, dauer_s: float = 3.0) -> np.ndarray:
@@ -109,7 +115,8 @@ def sonde_polyphonie(f0_hz: float = 220.0, dauer_s: float = 3.0) -> np.ndarray:
         f_p = f0_hz * partial
         depth_hz = f_p * 0.004
         audio += amp * np.sin(2.0 * np.pi * f_p * t - depth_hz / 2 * np.cos(2.0 * np.pi * 2.0 * t))
-    return 0.4 * audio / np.max(np.abs(audio))
+    normalized: np.ndarray = 0.4 * audio / np.max(np.abs(audio))
+    return normalized
 
 
 def sonde_vibrato(
@@ -124,7 +131,8 @@ def sonde_vibrato(
     cents = tiefe_cents * np.sin(2.0 * np.pi * rate_hz * t)
     f_inst = f0_hz * np.exp2(cents / 1200.0)
     phase = 2.0 * np.pi * np.cumsum(f_inst) / SR
-    return 0.4 * np.sin(phase)
+    audio: np.ndarray = 0.4 * np.sin(phase)
+    return audio
 
 
 # ── Produktions-Zeugen (exakte Definitionen, file:line zitiert) ────────────
@@ -180,7 +188,8 @@ def tonhoehen_zeuge(audio: np.ndarray, sr: int, f0_hz: float | None = None) -> d
 
 def _fm_erwartung(times_s: np.ndarray, tiefe: float = 0.004, rate_hz: float = 2.0) -> np.ndarray:
     """Analytische Cent-Kurve der injizierten FM (gleiche Konstruktion wie der Test-Anker)."""
-    return 1200.0 * np.log2(1.0 + tiefe * np.sin(2.0 * np.pi * rate_hz * times_s))
+    cents: np.ndarray = 1200.0 * np.log2(1.0 + tiefe * np.sin(2.0 * np.pi * rate_hz * times_s))
+    return cents
 
 
 def _verletzung(name: str, grund: str) -> dict:
@@ -292,22 +301,36 @@ def sonde_vorbereitet(name: str, audio: np.ndarray, f0_hz: float | None, wahrhei
     """
     zeuge = tonhoehen_zeuge(audio, SR, f0_hz=f0_hz)
     verletzungen: list[dict] = []
-    if zeuge["deviation_cents"].size == 0:
-        verletzungen.append(_verletzung(name, "Tonhöhenzeuge liefert leere Messkurve"))
-    elif not np.all(np.isfinite(zeuge["deviation_cents"])):
-        verletzungen.append(_verletzung(name, "Messkurve nicht endlich"))
+    dev = zeuge["deviation_cents"].astype(np.float64)
+    times = zeuge["times_s"].astype(np.float64)
+    confidence = zeuge["confidence"]
+    if not dev.size or dev.shape != times.shape or dev.shape != confidence.shape:
+        verletzungen.append(_verletzung(name, "Leere oder nicht zeitalignierte Messkurve"))
+    elif not all(np.isfinite(a).all() for a in (dev, times, confidence)) or not np.any(confidence > 0):
+        verletzungen.append(_verletzung(name, "Messkurve nicht endlich oder ohne Konfidenz"))
+    elif not np.all(np.diff(times) > 0) or np.std(dev) == 0:
+        verletzungen.append(_verletzung(name, "Zeitachse oder Modulationsverlauf degeneriert"))
     messwerte = {
         "huellkurven_index": huellkurven_index(audio, SR),
-        "rms_cents": zeuge["rms_cents"],
-        "confidence_mean": zeuge["confidence_mean"],
+        "rms_cents": zeuge["rms_cents"] if not verletzungen else None,
+        "confidence_mean": zeuge["confidence_mean"] if not verletzungen else None,
     }
-    if zeuge["deviation_cents"].size and np.std(zeuge["deviation_cents"]) > 0:
-        expected = _fm_erwartung(zeuge["times_s"], tiefe=wahrheit["tiefe"], rate_hz=wahrheit["rate_hz"])
-        messwerte["corr_zu_wahrheit"] = float(np.corrcoef(zeuge["deviation_cents"], expected)[0, 1])
-        messwerte["wahrheit_rms_cents"] = float(np.std(expected))
+    if not verletzungen:
+        # C5 moduliert logarithmisch in Cent, C4 linear in Hz.
+        if "tiefe_cents" in wahrheit:
+            expected = wahrheit["tiefe_cents"] * np.sin(2.0 * np.pi * wahrheit["rate_hz"] * times)
+        else:
+            expected = _fm_erwartung(times, tiefe=wahrheit["tiefe"], rate_hz=wahrheit["rate_hz"])
+        if np.std(expected) == 0:
+            verletzungen.append(_verletzung(name, "Referenzmodulation nicht auflösbar"))
+        else:
+            messwerte["corr_zu_wahrheit"] = float(np.corrcoef(dev, expected)[0, 1])
+            messwerte["wahrheit_rms_cents"] = float(np.sqrt(np.mean(expected**2)))
+            messwerte["fehler_rms_cents"] = float(np.sqrt(np.mean((dev - expected) ** 2)))
+            messwerte["tiefenverhaeltnis"] = float(np.std(dev) / np.std(expected))
     return {
         "name": name,
-        "status": "vorbereitet",
+        "status": "verletzt" if verletzungen else "vorbereitet",
         "report_only": True,
         "kalibriert": False,
         "kontrakt_anker": "Annahme-Schwellen erst durch Kalibrierungskampagne (D-K3-176)",
@@ -392,7 +415,6 @@ def _messbericht() -> dict:
             sonde_vibrato(),
             440.0,
             {
-                "tiefe": float(np.exp2(50.0 / 1200.0) - 1.0),
                 "rate_hz": 5.5,
                 "tiefe_cents": 50.0,
                 "bedeutung": "musikalisches Vibrato, kein Defekt",

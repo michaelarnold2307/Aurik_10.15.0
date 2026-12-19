@@ -1,0 +1,133 @@
+{
+  "schema": "aurik.hoerproben_gegenprobe/2",
+  "build": {
+    "commit": "acb352d3ee7d12db03b8f540ba41c676596f69b5",
+    "dirty": true
+  },
+  "datum": "2026-12-16",
+  "seed": 42,
+  "quelle": "/media/michael/Software 4TB/Aurik_Standalone/data/wohlklang_sweep_volltitel_20261206/Secretariat - Borderline (kassette).wav",
+  "paare_pro_kanal": 6,
+  "max_positionen": 60,
+  "klassen": {
+    "clicks": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/clicks_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "ced3409e4ad7af4730b90f6b46e81dd0fcdae6f0c0bdf95506da8e44884f3b20",
+      "witness_sha256": "300290b60631516271ca51a273f2f7aa77837814a1e0932f76e7a1d99ee21be0"
+    },
+    "compression_artifacts": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/compression_artifacts_gegenprobe",
+      "verwaist_entfernt": 12,
+      "kopf_sha256": "63bc3417c15fec534e6725eb348268aae68cba3db7d0e5f1df684c093a39d304",
+      "witness_sha256": "4a9928609896247883e6ec21e430b007d8b88d7101ed3e16bf76f71fc81410b2"
+    },
+    "dropout_head_contact": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/dropout_head_contact_gegenprobe",
+      "verwaist_entfernt": 12,
+      "kopf_sha256": "9fa7777bea75b53071764a01abdadd1d4a09c38e704f5f9446ca40342efb9e16",
+      "witness_sha256": "ca4392de9a8cefbf220b2750690cd6774826ecb34d74cc292bfb90fc225b3f02"
+    },
+    "dropout_oxide": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/dropout_oxide_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "9911958a5d555e827f9ecaa39d8e1ba179b7f08b086b0b5400812971347d063b",
+      "witness_sha256": "3207e6ae98a64c2c4b73f268209067be2565bf814fa272d38abe212dda6cf7f1"
+    },
+    "dropouts": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/dropouts_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "7176b506b2217dc75dd2bb9ad8ab5dc744661ea263ffa1d44ca8877e3ac01283",
+      "witness_sha256": "b16f4eab8395879fac55a8b9af28f7eacb3a6dcfd4a8bd5fb59df5c85f232103"
+    },
+    "dynamic_compression_excess": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/dynamic_compression_excess_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "5fb634da5c2e998685bf23a57d54145ce2ab0823c2edadb4599ad91195de9e20",
+      "witness_sha256": "1b5961f49e60ee97ca4af6e4c6f4f7ca6b83954b0e902ae89493ec40b8d71a49"
+    },
+    "groove_echo": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/groove_echo_gegenprobe",
+      "verwaist_entfernt": 2,
+      "kopf_sha256": "918be1c603cd71c99dcc3128d17d638395fba4a4944e774672aa03597a9d8a2a",
+      "witness_sha256": "ecea0b9f3d56dc982f5bb3e97a97ef822920f551520edf4b972e1ca814f8c1e6"
+    },
+    "hum": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/hum_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "f4dd3d5bff605b6512ac1b1521b335ff01b4b4d840ffba59b7ebc5d6fbbec135",
+      "witness_sha256": "2420c4fedff1085b5f1fa16e15d62b030ae9ee061659c784f8c56705159c8219"
+    },
+    "jitter_artifacts": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/jitter_artifacts_gegenprobe",
+      "verwaist_entfernt": 10,
+      "kopf_sha256": "ce266205db1d0389c1312d212f5b8acb125d6a506de3643833364e97503a7848",
+      "witness_sha256": "48bcdc70e6f55743c748525c7d9dcc5ae574adc1ee71f76093cd100a44ff5ce0"
+    },
+    "phase_rotation": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/phase_rotation_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "d58e97ef4e750437c086b5b6e859b3fca849eeb3528db6e4b7f02764711b7559",
+      "witness_sha256": "a4e5e4106528345b02fdef62993c64d5daed53f53ea3e884451cdc3c626c0ef4"
+    },
+    "sibilance": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/sibilance_gegenprobe",
+      "verwaist_entfernt": 12,
+      "kopf_sha256": "ba0c2f6b3690bbc2dcdc120c150df00e4a391455af93a9c235e53f77949915a2",
+      "witness_sha256": "48c43e976b4478d787ca70688f34b95ae8d8d5990402d9fdb2e304b5306cf7cd"
+    },
+    "sticky_shed_residue": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/sticky_shed_residue_gegenprobe",
+      "verwaist_entfernt": 12,
+      "kopf_sha256": "7271018109e4a3f534c762c833ed257039083490d241677ee057b3f539159286",
+      "witness_sha256": "5350e4500ac4125b20a8022c412e2541146f0a924705a537a0ad83fec6c32a2c"
+    },
+    "tape_head_clog": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/tape_head_clog_gegenprobe",
+      "verwaist_entfernt": 12,
+      "kopf_sha256": "15c82c6b4f3ec961194d292f297343b9c34d2200ce5975c0b626b56b2ecbcb5e",
+      "witness_sha256": "f9b976e4472347dc30a739ab5365f48290e55de09c3661848a121f39a8729b2e"
+    },
+    "tape_head_level_dip": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/tape_head_level_dip_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "a9c74fe172b2fc7985894d5adf4184a34ca0ee7e34b3cf1630ef18c0f8588ea8",
+      "witness_sha256": "04a64872bbc308841148833db3a6168478ab3b70f58f11c59d8071f553f6be1d"
+    },
+    "tape_splice_artifact": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/tape_splice_artifact_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "aef90ef8147ca431487c303621bfedb5537740149ec1bda01988e25c723cae35",
+      "witness_sha256": "1c8ca4ca6d12c7f1a9671b44a9234c8137459fdae9c19d201e9d1149666a7d1a"
+    },
+    "transport_bump": {
+      "paare": 0,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/transport_bump_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "c399fd048b96f4d81258e989dffcb5c62135298a0ef516580955e2d25dbe2525",
+      "witness_sha256": "f4efe349c37489d07609f1248f9dc955005a63e03916b92a47e1eebff17dbbdd"
+    },
+    "wow": {
+      "paare": 6,
+      "ziel": "study_stimuli/hoerproben/witness_kopf/wow_gegenprobe",
+      "verwaist_entfernt": 0,
+      "kopf_sha256": "56b806295577404b39294eb27991c5e45eddf8a889f41516076543a746c1db06",
+      "witness_sha256": "84cfd29d5e1a992867de80515c64fbf18827010b041a9cd1321b91a212f3eeff"
+    }
+  }
+}

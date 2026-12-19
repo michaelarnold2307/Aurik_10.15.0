@@ -591,7 +591,14 @@ def _pruefe_paar(paar: Paar) -> tuple[tuple[np.ndarray, np.ndarray, int] | None,
         return None, "leere Datei"
     if np.array_equal(b, k):
         return None, "Bestand und Kandidat sind identisch (A=B) — kein hörbarer Unterschied zu prüfen"
-    from scripts.pruefe_stimuli_gesundheit import ist_zerstoert, rechteck_signatur
+    from scripts.pruefe_stimuli_gesundheit import (
+        PEGEL_LOCH_GRENZE_DB,
+        hat_pegel_loch,
+        ist_witness_block,
+        ist_zerstoert,
+        pegel_loch_db,
+        rechteck_signatur,
+    )
 
     # D-K3-180 (SOTA_DEFICIT_REGISTER.md): Rechteck-/Dauer-Clip-Stimuli messen den Ladedefekt, nicht den Kanal.
     for seite, audio in (("Bestand", b), ("Kandidat", k)):
@@ -600,6 +607,15 @@ def _pruefe_paar(paar: Paar) -> tuple[tuple[np.ndarray, np.ndarray, int] | None,
             return None, (
                 f"{seite} zerstört (Rechteck-/Dauer-Clip-Signatur: frac={sig['frac']:.2f}, "
                 f"Plateau={sig['plateau']:.2f}, Crest={sig['crest']:.2f}) — Stimulus neu erzeugen"
+            )
+    # Hörsitzung b50c8cd3280c (2026-12-16, „Rechtecksignal“): ein Witness-Kandidat mit lokalem
+    # Musik-Aussetzer ist einer, den der Produktions-Guard verwirft — kein Flag-Vergleich (Hörordnung §8d.1).
+    if ist_witness_block(paar.block) and b.shape == k.shape:
+        loch = pegel_loch_db(b, k, sr_b)
+        if hat_pegel_loch(loch):
+            return None, (
+                f"Kandidat mit Pegel-Loch {loch:+.1f} dB (Grenze {PEGEL_LOCH_GRENZE_DB:+.1f} dB je 0,25-s-Fenster) "
+                "— der Produktions-Guard verwirft diese Reparatur; Stimulus neu erzeugen"
             )
     if paar.block == "m5_rekonstruktion":
         luecke = _luecke_ungefuellt_db(k, sr_b)

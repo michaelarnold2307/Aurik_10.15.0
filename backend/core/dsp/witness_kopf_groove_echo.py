@@ -155,7 +155,7 @@ def witness_kopf_groove_echo(
             x = np.pad(x, (0, _FENSTER - len(x)))
 
         ckpt = torch.load(str(_KOPF_CKPT), map_location="cpu", weights_only=False)
-        kopf = WitnessKopf(int(ckpt.get("hidden", 64)), int(ckpt.get("stufen", 4)))
+        kopf = WitnessKopf.aus_checkpoint(ckpt)
         kopf.load_state_dict(ckpt["state_dict"])
         kopf.eval()
         wd = torch.load(str(_WITNESS_CKPT), map_location="cpu", weights_only=False)
@@ -215,10 +215,10 @@ def witness_kopf_groove_echo(
         # Nur der Nicht-Pad-Anteil zählt: das 1-s-Zero-Pad ist Inferenz-Parität,
         # kein Ausgabe-Artefakt (Befund 2026-12-14: Pad-Messung verwarf legitime
         # Dip-Reparaturen).
-        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in]):
+        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in], sr=_TARGET_SR):
             logger.info(
                 "Witness-Kopf groove_echo: Energie-Plausibilität verletzt "
-                "(Regions-Energie um > 6 dB gesenkt) — Eingang bleibt."
+                "(Regions- oder Fenster-Pegel um > 6 dB gesenkt) — Eingang bleibt."
             )
             return None
 

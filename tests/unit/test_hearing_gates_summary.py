@@ -13,7 +13,7 @@ from Aurik10.ui.hearing_gates_summary import (
 
 def _meta(**kw) -> dict:
     base: dict = {
-        "audibility_gate": {"gate_passed": True},
+        "audibility_gate": {"gate_passed": True, "gate_verified": True},
         "wohlklang_ordnung": {"status": "PASS"},
         "einladungs_gate_passed": True,
         "phase_hearing": [
@@ -54,6 +54,15 @@ class TestStatus:
         m = _meta(audibility_gate={"gate_passed": False, "n_audible_unmasked": 3, "improvable_types": ["hum"]})
         assert hearing_gate_status(m) == "red"
 
+    def test_unverified_is_not_reported_as_passed(self) -> None:
+        from Aurik10.i18n import t
+
+        for report in ({"gate_passed": True}, {"gate_passed": True, "gate_verified": False}):
+            meta = _meta(defect_residual_audibility=report)
+            assert hearing_gate_status(meta) == "yellow"
+            assert t("hearing.audibility_unproven") in hearing_gates_details(meta)
+            assert t("hearing.audibility_passed") not in hearing_gates_details(meta)
+
     def test_yellow_corrected(self) -> None:
         m = _meta(einladungs_gate_passed=False, einladungs_gate_corrected=True)
         assert hearing_gate_status(m) == "yellow"
@@ -64,7 +73,10 @@ class TestStatus:
 
     def test_green_m1b_applied(self) -> None:
         # §P1-7: Backend hat die Stufe-2 intern ausgeführt → nicht mehr „gequeued“
-        m = _meta(audibility_gate={"gate_passed": True, "improvable_types": ["clicks"]}, m1b_retry_applied=True)
+        m = _meta(
+            audibility_gate={"gate_passed": True, "gate_verified": True, "improvable_types": ["clicks"]},
+            m1b_retry_applied=True,
+        )
         assert hearing_gate_status(m) == "green"
 
     def test_red_vocal_revert(self) -> None:

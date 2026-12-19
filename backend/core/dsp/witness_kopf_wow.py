@@ -155,7 +155,7 @@ def witness_kopf_wow(
             x = np.pad(x, (0, _FENSTER - len(x)))
 
         ckpt = torch.load(str(_KOPF_CKPT), map_location="cpu", weights_only=False)
-        kopf = WitnessKopf(int(ckpt.get("hidden", 64)), int(ckpt.get("stufen", 4)))
+        kopf = WitnessKopf.aus_checkpoint(ckpt)
         kopf.load_state_dict(ckpt["state_dict"])
         kopf.eval()
         wd = torch.load(str(_WITNESS_CKPT), map_location="cpu", weights_only=False)
@@ -210,9 +210,9 @@ def witness_kopf_wow(
         # kein Aussetzer — > 6 dB Energie-Loch im Nicht-Pad-Anteil ⇒ Eingang bleibt.
         from backend.core.dsp.witness_detektor import energie_plausibel  # pylint: disable=import-outside-toplevel
 
-        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in]):
+        if not energie_plausibel(x[:laenge_in], kandidat[:laenge_in], maske[:laenge_in], sr=_TARGET_SR):
             logger.info(
-                "Witness-Kopf wow: Energie-Plausibilität verletzt (Regions-Energie um > 6 dB gesenkt) — Eingang bleibt."
+                "Witness-Kopf wow: Energie-Plausibilität verletzt (Regions- oder Fenster-Pegel um > 6 dB gesenkt) — Eingang bleibt."
             )
             return None
 

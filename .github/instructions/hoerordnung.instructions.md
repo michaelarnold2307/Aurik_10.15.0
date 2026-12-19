@@ -123,6 +123,11 @@ nie „bestanden". Physikalisch irreduzible Reste werden klassifiziert (§G10
   — `residual_audibility` (Nutzung als `is_audible`) misst mit EINER Messung in
   der `masking_model`-Domäne Hörbarkeit (`audible`), Zielabnahme
   (`objective_met` = `delta_db <= threshold_db − margin_db`, Default-Marge 6 dB)
+  **je Bark-Band** (gemeldet wird das kritische Band; Schwelle je Band =
+  max(Maskierungsschwelle, Ruhehörschwelle `masking_model.ath_band_floor_db`,
+  Kalibrier-Annahme Vollaussteuerungs-Sinus = 100 dB SPL — D-K3-185, Harness-
+  Invariante 26; `audibility_gate`/`band_audibility` noch bandübergreifend,
+  Umstellung klangwirksam über §4 — D-K3-186)
   und liefert die Dosierung über `repair_strength_for` (Stärke ∝
   Hörbarkeits-Überschuss, geclippt [0.25, 1.0], zentral
   §V7 (copilot-instructions.md)-skaliert). Nachgangsprüfung jeder Reparatur:

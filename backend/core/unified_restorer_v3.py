@@ -81,6 +81,7 @@ from backend.core.restoration_policy import (
 )
 
 if TYPE_CHECKING:
+    from backend.core.goosebumps_quality_checker import GoosebumpsResult
     from backend.core.recovery_checkpoint import RecoveryCheckpoint
 
 try:
@@ -277,6 +278,85 @@ def _should_run_end_gate_cascade(
     assemblierten Song aus. Außerhalb des Chunked-Pfads unverändert.
     """
     return bool(violations) and (not chunked_tail_skip or chunked_last)
+
+
+def _goosebumps_metrics(result: "GoosebumpsResult") -> dict[str, float]:
+    return {
+        "score": result.goosebumps_score,
+        "transient_integrity": result.transient_integrity,
+        "micro_dynamics": result.micro_dynamics,
+        "clarity": result.clarity,
+        "authenticity": result.authenticity,
+        "artifact_penalty": result.artifact_penalty,
+    }
+
+
+def _measure_assembled_song_goosebumps(
+    original_audio: np.ndarray,
+    restored_audio: np.ndarray,
+    sample_rate: int,
+    musical_goal_scores: dict[str, float] | None,
+    *,
+    measured_result: "GoosebumpsResult | None" = None,
+) -> tuple[dict[str, Any], float | None]:
+    """Im Hörversuch das Ergebnis der Kandidatenwahl ohne zweite Messung berichten."""
+    report: dict[str, Any] = {
+        "evidence_state": "unproven",
+        "scope": "assembled_audio",
+        "analysis_window": "unavailable",
+    }
+    try:
+        if sample_rate <= 0:
+            raise ValueError(f"invalid sample rate: {sample_rate}")
+
+        from backend.core.goosebumps_quality_checker import _MAX_ANALYSIS_S, measure_goosebumps
+
+        original = np.asarray(original_audio)
+        restored = np.asarray(restored_audio)
+        original_samples = max(original.shape, default=0)
+        restored_samples = max(restored.shape, default=0)
+        compared_samples = min(original_samples, restored_samples)
+        audio_duration = compared_samples / sample_rate
+        analysis_duration = min(audio_duration, float(_MAX_ANALYSIS_S))
+        report.update(
+            {
+                "audio_duration_seconds": round(audio_duration, 3),
+                "analysis_duration_seconds": round(analysis_duration, 3),
+                "analysis_window": "center_60s" if audio_duration > _MAX_ANALYSIS_S else "full_signal",
+            }
+        )
+
+        result = measured_result
+        if result is None:
+            result = measure_goosebumps(original, restored, sample_rate, musical_goal_scores=musical_goal_scores)
+        details = getattr(result, "details", {}) or {}
+        if "error" in details or details.get("skipped"):
+            report["reason"] = str(
+                details.get("reason") or ("measurement_error" if "error" in details else "measurement_skipped")
+            )
+            logger.warning("Song-globaler Goosebumps-Nachweis unbewiesen: %s", report["reason"])
+            return report, None
+
+        score = float(result.goosebumps_score)
+        metrics = _goosebumps_metrics(result)
+        if not all(math.isfinite(value) for value in metrics.values()):
+            raise ValueError("Nicht endliche Goosebumps-Messung")
+        report.update(
+            {
+                "evidence_state": "measured",
+                **metrics,
+                "musical_goals_used": musical_goal_scores is not None,
+            }
+        )
+        return report, score
+    except Exception as exc:
+        logger.warning("Song-globaler Goosebumps-Nachweis fehlgeschlagen: %s", exc, exc_info=True)
+        report["reason"] = type(exc).__name__
+        return report, None
+
+
+def _bronze_post_processing() -> bool:
+    return os.environ.get("AURIK_BRONZE_RESTORATION_PROFILE", "0").strip().lower() in {"1", "true", "yes", "on"}
 
 
 @dataclass
@@ -1706,6 +1786,11 @@ def _build_vocal_scorer_if_gpu():
             exc,
         )
         return None
+
+
+def _whole_song_ram_gib(duration_s: float) -> float:
+    """§v10.746: derselbe Ganzsong-Bedarf für UV3 und die Paritätsmessung."""
+    return 4.0 + 0.12 * duration_s
 
 
 def _should_use_chunked_path(
@@ -8295,7 +8380,7 @@ class UnifiedRestorerV3:
 
                 # NOTFALL: Notbremse vor GPU-Übertragung — RAM-Engpass verhindert OOM-Absturz (nur Überlebens-Entscheidung).
                 _avail746 = float(_ps746.virtual_memory().available / (1024**3))
-                _need746 = 4.0 + 0.12 * _ws_sec
+                _need746 = _whole_song_ram_gib(_ws_sec)
                 if _avail746 < _need746:
                     logger.warning(
                         "🎵 Ganzsong-Modus: RAM-Preflight abgelehnt (frei=%.1f GB < Bedarf ~%.1f GB) — Chunked-Ersatzpfad (§v10.746)",
@@ -8598,6 +8683,9 @@ class UnifiedRestorerV3:
         # für Flüsse ohne Stufe-2/m1b; mit m1b ist sie ohnehin redundant, da die
         # Stufe-2 die Kaskade einmal auf dem assemblierten Song ausführt).
         _chunked_last = bool(kwargs.pop("_chunked_last", False))
+        # D-K3-65: nur der A/B-Arm verschiebt auch den letzten Chunk auf die Assembly.
+        _pullup_requested = kwargs.pop("_p0_1_goosebumps_mdem_pullup", False)
+        _defer_emotion = _chunked_tail_skip and _pullup_requested is True
         from backend.core.dsp.reparatur_phasen_attribution import (
             begin_song as _begin_drt13_song,
         )
@@ -16865,12 +16953,7 @@ class UnifiedRestorerV3:
 
         # --- ExcellenceOptimizer: DSP-Feinoptimierung nach Phasen-Pipeline (§2.2 Spec) ---
         _excellence_result = None
-        _is_bronze_post = os.environ.get("AURIK_BRONZE_RESTORATION_PROFILE", "0").strip().lower() in {
-            "1",
-            "true",
-            "yes",
-            "on",
-        }
+        _is_bronze_post = _bronze_post_processing()
         if _is_bronze_post:
             logger.info(
                 "[Bronze] ExcellenceOptimizer + DSP-Ersatzpfad übersprungen — kein positiver Gain im Bronze-Modus"
@@ -18462,7 +18545,9 @@ class UnifiedRestorerV3:
         # §8.2 EmotionalArcPreservationMetric — Emotionaler Dynamik-Bogen-Erhalt (Punkt 12)
         # §2.31d: < 10 s → EmotionalArcPreservation deaktivieren (kein repr. Arousal/Valence-Verlauf)
         _arc_result = None
-        if _is_very_short:
+        if _defer_emotion:
+            logger.debug("D-K3-65: Bogenbewertung erst nach dem Zusammenfügen")
+        elif _is_very_short:
             logger.info("§2.31d: Audio < 10s → EmotionalArcPreservationMetric deaktiviert")
         else:
             try:
@@ -18663,181 +18748,22 @@ class UnifiedRestorerV3:
         # §8.3 GoosebumpsQualityChecker — Holistische psychoakustische Qualitätsprüfung
         _goosebumps_result = None
         _goosebumps_score: float | None = None
-        try:
-            from backend.core.goosebumps_quality_checker import measure_goosebumps
-
-            _goosebumps_result = measure_goosebumps(
-                original_audio_for_goals,
-                restored_audio,
-                sample_rate,
-                musical_goal_scores=_musical_goal_scores if _musical_goal_scores else None,
-            )
-            _goosebumps_score = _goosebumps_result.goosebumps_score
-            # §v10.200 Depth-adaptive thresholds: tiefere Ketten haben physikalisch
-            # niedrigere erreichbare Scores (Rauschen maskiert Transienten/Mikrodynamik)
-            _td_gb = max(1, int(getattr(self, "_transfer_chain_depth", 1)))
-            if _td_gb >= 4:
-                _gb_excellent = 0.65
-                _gb_good = 0.50
-            elif _td_gb >= 3:
-                _gb_excellent = 0.75
-                _gb_good = 0.60
-            else:
-                _gb_excellent = 0.85
-                _gb_good = 0.70
-            if _goosebumps_score >= _gb_excellent:
-                logger.info(
-                    "✨ GoosebumpsQualityChecker: EXZELLENT — %s",
-                    _goosebumps_result.summary(),
+        if not _defer_emotion:
+            try:
+                restored_audio, _goosebumps_result = self._choose_goosebumps_candidate(
+                    original_audio_for_goals,
+                    restored_audio,
+                    sample_rate,
+                    _musical_goal_scores or None,
+                    self._phase_metadata_accumulator,
+                    _fail_reasons,
                 )
-            elif _goosebumps_score >= _gb_good:
-                logger.info(
-                    "🎵 GoosebumpsQualityChecker: GUT — %s",
-                    _goosebumps_result.summary(),
-                )
-            else:
-                logger.warning(
-                    "⚠️ GoosebumpsQualityChecker: VERBESSERUNGSWÜRDIG — %s",
-                    _goosebumps_result.summary(),
-                )
-                _goosebumps_recovery_meta: dict[str, Any] = {
-                    "attempted": True,
-                    "initial_score": float(_goosebumps_score),
-                    "initial_transient_integrity": float(_goosebumps_result.transient_integrity),
-                    "initial_micro_dynamics": float(_goosebumps_result.micro_dynamics),
-                }
-                _best_gb_audio = restored_audio
-                _best_gb_result = _goosebumps_result
-                _best_gb_name = "current"
-                _best_gb_score = float(_goosebumps_score)
-                _gb_sources: list[tuple[str, Any, float]] = []
-                if getattr(self, "_hpi_best_rollback_audio", None) is not None:
-                    _gb_sources.append(("hpi_best_checkpoint", self._hpi_best_rollback_audio, 0.010))
-                if getattr(self, "_best_carrier_checkpoint", None) is not None:
-                    _gb_sources.append(("best_carrier_checkpoint", self._best_carrier_checkpoint, 0.015))
-                if original_audio_for_goals is not None:
-                    # §v10.113/§v10.118 Goosebumps-HPI-Gate + MetricArbiter:
-                    # Wenn die Restauration bereits gute Qualität erreicht hat,
-                    # wird der Original-Penalty via MetricArbiter bestimmt.
-                    # Der Arbiter löst Konflikte zwischen Goosebumps (quantitativ)
-                    # und HPI/VQI/artifact_freedom (qualitativ).
-                    _hpi_for_arbiter = getattr(self, "_hpi_best_rollback_audio", None)
-                    _af_for_arbiter = getattr(self, "_artifact_freedom_score", 0.0)
-                    _vqi_for_arbiter = (
-                        float((self._phase_metadata_accumulator or {}).get("vqi", 0.0))
-                        if hasattr(self, "_phase_metadata_accumulator")
-                        else 0.0
-                    )
-                    _panns_for_arbiter = float(getattr(self, "_panns_singing", 0.0))
-
-                    try:
-                        from backend.core.metric_arbiter import resolve_metric_conflict
-
-                        _arbiter_verdict = resolve_metric_conflict(
-                            quantitative_score=float(_goosebumps_score),
-                            qualitative_score=float(_af_for_arbiter),
-                            hpi=0.85 if _hpi_for_arbiter is not None else None,
-                            artifact_freedom=_af_for_arbiter if _af_for_arbiter > 0 else None,
-                            vqi=_vqi_for_arbiter if _vqi_for_arbiter > 0 else None,
-                            panns_singing=_panns_for_arbiter,
-                        )
-                        _original_penalty = float(_arbiter_verdict.recommended_penalty)
-                        if _arbiter_verdict.confidence >= 0.85:
-                            logger.info(
-                                "§v10.118 MetricArbiter: %s (confidence=%.2f, penalty=%.3f)",
-                                _arbiter_verdict.reason,
-                                _arbiter_verdict.confidence,
-                                _original_penalty,
-                            )
-                    except Exception as _arb_exc:
-                        # Fallback: §v10.113 heuristic
-                        _has_good_restoration = _hpi_for_arbiter is not None or _af_for_arbiter >= 0.90
-                        _original_penalty = 0.120 if _has_good_restoration else 0.030
-                        logger.warning(
-                            "§G23 MetricArbiter nicht verfügbar, Ersatzpfad heuristic: %s", _arb_exc, exc_info=True
-                        )
-                    _gb_sources.append(("original_audio", original_audio_for_goals, _original_penalty))
-                for _gb_name, _gb_audio_raw, _gb_penalty in _gb_sources:
-                    try:
-                        if (
-                            _gb_audio_raw is None
-                            or not hasattr(_gb_audio_raw, "shape")
-                            or _gb_audio_raw.shape != restored_audio.shape
-                        ):
-                            continue
-                        _gb_source_audio = np.clip(
-                            np.nan_to_num(_gb_audio_raw, nan=0.0, posinf=0.0, neginf=0.0),
-                            -1.0,
-                            1.0,
-                        )
-                        _gb_variants = [(_gb_name, _gb_source_audio, _gb_penalty)]
-                        for _alpha in (0.92, 0.84, 0.76):
-                            _gb_variants.append(
-                                (
-                                    f"blend_{_gb_name}_{_alpha:.2f}",
-                                    np.clip(_alpha * restored_audio + (1.0 - _alpha) * _gb_source_audio, -1.0, 1.0),
-                                    _gb_penalty * (1.0 - _alpha),
-                                )
-                            )
-                        for _variant_name, _variant_audio, _variant_penalty in _gb_variants:
-                            _variant_result = measure_goosebumps(
-                                original_audio_for_goals,
-                                _variant_audio,
-                                sample_rate,
-                                musical_goal_scores=_musical_goal_scores if _musical_goal_scores else None,
-                            )
-                            _variant_score = float(_variant_result.goosebumps_score) - float(_variant_penalty)
-                            if (
-                                float(_variant_result.goosebumps_score) >= _gb_good
-                                and _variant_score > _best_gb_score + 0.02
-                            ) or _variant_score > _best_gb_score + 0.05:
-                                _best_gb_audio = _variant_audio
-                                _best_gb_result = _variant_result
-                                _best_gb_name = _variant_name
-                                _best_gb_score = _variant_score
-                    except Exception as _gb_candidate_exc:
-                        logger.debug("Goosebumps candidate %s fehlgeschlagen: %s", _gb_name, _gb_candidate_exc)
-
-                if _best_gb_name != "current":
-                    restored_audio = _best_gb_audio
-                    _goosebumps_result = _best_gb_result
-                    _goosebumps_score = float(_best_gb_result.goosebumps_score)
-                    logger.info(
-                        "§8.3 Goosebumps-Wiederherstellung: %s gewählt (Wert %.3f→%.3f)",
-                        _best_gb_name,
-                        _goosebumps_recovery_meta["initial_score"],
-                        _goosebumps_score,
-                    )
-                    _goosebumps_recovery_meta["applied"] = True
-                    _goosebumps_recovery_meta["best_candidate"] = _best_gb_name
-                    _goosebumps_recovery_meta["final_score"] = _goosebumps_score
-                    _goosebumps_recovery_meta["resolved"] = _goosebumps_score >= 0.70
-                else:
-                    _goosebumps_recovery_meta["applied"] = False
-                    _goosebumps_recovery_meta["best_candidate"] = "current"
-                    _goosebumps_recovery_meta["final_score"] = float(_goosebumps_score)
-                    _goosebumps_recovery_meta["resolved"] = False
-                self._phase_metadata_accumulator["frisson_goosebumps_recovery"] = dict(_goosebumps_recovery_meta)
-
-                # §8.3 Gänsehaut-Score im Export-Gate: niedrige Werte als fail_reason erfassen
-                if _goosebumps_score < 0.70:
-                    _fail_reasons.append(
-                        {
-                            "component": "GoosebumpsQualityChecker",
-                            "error_code": "GOOSEBUMPS_LOW",
-                            "severity": "degraded",
-                            "goosebumps_score": round(_goosebumps_score, 4),
-                            "transient_integrity": round(_goosebumps_result.transient_integrity, 4),
-                            "micro_dynamics": round(_goosebumps_result.micro_dynamics, 4),
-                            "clarity": round(_goosebumps_result.clarity, 4),
-                            "authenticity": round(_goosebumps_result.authenticity, 4),
-                        }
-                    )
-        except BaseException as _gb_exc:
-            # Non-blocking analytics: timeout/outcome exceptions must not abort restore().
-            if isinstance(_gb_exc, (KeyboardInterrupt, SystemExit, GeneratorExit)):
-                raise
-            logger.debug("GoosebumpsQualityChecker nicht verfügbar: %s", _gb_exc)
+                _goosebumps_score = _goosebumps_result.goosebumps_score
+            except BaseException as _gb_exc:
+                # Non-blocking analytics: timeout/outcome exceptions must not abort restore().
+                if isinstance(_gb_exc, (KeyboardInterrupt, SystemExit, GeneratorExit)):
+                    raise
+                logger.warning("GoosebumpsQualityChecker nicht verfügbar: %s", _gb_exc)
 
         # --- GP-Lernzyklus: Vorbereitung — PQS-Norm + Pareto-Vorschlag (vor MDEM) (§2.5 Spec) ---
         # GPParameterOptimizer.update() wird erst NACH MDEM aufgerufen (Spec §2.5 normativ).
@@ -18989,21 +18915,7 @@ class UnifiedRestorerV3:
         # §2.30 MicroDynamicsEnvelopeMorphing — LUFS-Profil-Rückgewinnung (letzter DSP-Schritt)
         # §Frisson: detect high-potential "Gänsehaut" moments in original audio so MDEM
         # can protect their dynamic peaks from over-attenuation (Blood & Zatorre 2001).
-        _frisson_zones = []
-        try:
-            from backend.core.frisson_candidate_detector import get_frisson_detector
-
-            _frisson_zones = get_frisson_detector().detect(original_audio_for_goals, sample_rate)
-            if _frisson_zones:
-                logger.info(
-                    "§Frisson: %d Gänsehaut-Kandidaten erkannt (%.1f–%.1f s, top_Wert=%.2f)",
-                    len(_frisson_zones),
-                    _frisson_zones[0].start_s,
-                    _frisson_zones[0].end_s,
-                    _frisson_zones[0].score,
-                )
-        except Exception as _fcd_exc:
-            logger.debug("FrissonCandidateDetector nicht verfügbar (nicht blockierend): %s", _fcd_exc)
+        _frisson_zones = [] if _defer_emotion else self._detect_frisson_zones(original_audio_for_goals, sample_rate)
 
         # Hörordnung Ebene 4 (hoerordnung.instructions.md §6): Einladungs-Gate —
         # positiver psychoakustischer Nachweis (Roughness-Spitzen, Sharpness-
@@ -19014,7 +18926,7 @@ class UnifiedRestorerV3:
             restored_audio,
             sample_rate,
             defect_result,
-            skip=bool(_chunked_tail_skip and not _chunked_last),
+            skip=_defer_emotion or bool(_chunked_tail_skip and not _chunked_last),
             reference_audio=original_audio_for_goals,
         )
         if _inviting_ctx is not None and isinstance(getattr(self, "_restoration_context", None), dict):
@@ -19088,12 +19000,15 @@ class UnifiedRestorerV3:
         # den Post-Pipeline-Morphing-Operationen und prüft danach den kumulativen Verlust.
         _pre_mdem_warmth_ref: np.ndarray | None = None
         try:
-            if isinstance(restored_audio, np.ndarray) and not _is_bronze_post:
+            if isinstance(restored_audio, np.ndarray) and not _is_bronze_post and not _defer_emotion:
                 _pre_mdem_warmth_ref = restored_audio.copy()
         except Exception:
             _pre_mdem_warmth_ref = None
 
-        if _is_bronze_post:
+        _mdem_executed = False
+        if _defer_emotion:
+            logger.debug("D-K3-65: Mikro-Dynamik erst nach dem Zusammenfügen")
+        elif _is_bronze_post:
             logger.info("[Bronze] MDEM übersprungen — kein Dynamik-Morphing im Bronze-Modus")
         else:
             try:
@@ -19101,13 +19016,7 @@ class UnifiedRestorerV3:
 
                 _mdem_instance = get_mdem()
                 # Modus-Erkennung: studio2026 wenn kein reines Restoration-Profil
-                _mdem_mode = "restoration"
-                try:
-                    _mode_val = str(self.config.mode.value).lower()
-                    if any(_kw in _mode_val for _kw in ("maximum", "studio", "aggressive")):
-                        _mdem_mode = "studio2026"
-                except Exception as _mode_exc:
-                    logger.debug("MDEM Modus-Erkennung fehlgeschlagen: %s", _mode_exc)
+                _mdem_mode = self._mdem_mode()
                 # §v10.20 Shape-Guard: Truncate auf gemeinsame Länge.
                 # §v10.14: Bei channels-first Layout (2, N) liefert .shape[0]=2 →
                 # verwende die Sample-Achse statt Kanal-Achse.
@@ -19133,6 +19042,7 @@ class UnifiedRestorerV3:
                     frisson_zones=_frisson_zones,  # §Frisson: Gänsehaut-Schutz
                 )
                 restored_audio = np.clip(np.nan_to_num(restored_audio, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
+                _mdem_executed = True
                 _k_step, _n_step = self._next_step(register_new=True)
                 logger.info(
                     "§2.30 MDEM: Mikro-Dynamik-Morphing abgeschlossen (%d/%d, Betriebsart=%s)",
@@ -19148,7 +19058,7 @@ class UnifiedRestorerV3:
         # _restoration_context["silence_mask"] wurde von _execute_pipeline gesetzt.
         try:
             _mdem_silence_mask = (getattr(self, "_restoration_context", None) or {}).get("silence_mask")
-            if _mdem_silence_mask is not None and bool(np.any(_mdem_silence_mask < 0.5)):
+            if not _defer_emotion and _mdem_silence_mask is not None and bool(np.any(_mdem_silence_mask < 0.5)):
                 from backend.core.dsp.silence_mask import apply_silence_preservation as _asp_mdem
 
                 # Hörordnung/§silence-guarantee [FIX 2026-08-23]: Die Mask kann
@@ -19176,7 +19086,7 @@ class UnifiedRestorerV3:
                 measure_emotional_arc,
             )
 
-            if _chunked_tail_skip and not _chunked_last:
+            if _defer_emotion or (_chunked_tail_skip and not _chunked_last):
                 # §P0-1 Slice B (2026-11-05): EmotionalArc ist song-global (§2.45b
                 # (pipeline.instructions.md)) — Messung + Makro-Korrektur laufen
                 # einmal auf dem assemblierten Song (_restore_chunked), nicht auf
@@ -19265,7 +19175,7 @@ class UnifiedRestorerV3:
         # können dabei Energie erhalten (Pegelexplosion trotz Phasen-Loop-Schutz).
         try:
             _arc_silence_mask = (getattr(self, "_restoration_context", None) or {}).get("silence_mask")
-            if _arc_silence_mask is not None and bool(np.any(_arc_silence_mask < 0.5)):
+            if not _defer_emotion and _arc_silence_mask is not None and bool(np.any(_arc_silence_mask < 0.5)):
                 from backend.core.dsp.silence_mask import apply_silence_preservation as _asp_arc
 
                 restored_audio = _asp_arc(original_audio_for_goals, restored_audio, _arc_silence_mask)
@@ -19282,37 +19192,9 @@ class UnifiedRestorerV3:
                 and isinstance(restored_audio, np.ndarray)
                 and restored_audio.shape == _pre_mdem_warmth_ref.shape
             ):
-                from backend.core.dsp.warmth_guard import measure_warmth_band_delta as _wbg_post_mdem
-
-                _wbg_pm_result = _wbg_post_mdem(
-                    _pre_mdem_warmth_ref,
-                    restored_audio,
-                    sample_rate,
-                    cumulative_loss_db=0.0,  # frischer Block (MDEM/EA eigener Scope)
+                restored_audio = self._guard_post_mdem_warmth(
+                    _pre_mdem_warmth_ref, restored_audio, sample_rate, self._phase_metadata_accumulator
                 )
-                if _wbg_pm_result.loss_db > 1.5:
-                    # Proportionaler Blend: bei 1.5 dB = 100 % blend, bei 3.0 dB = 50 % blend
-                    _wbg_pm_factor = float(np.clip(1.0 - (_wbg_pm_result.loss_db - 1.5) / 3.0, 0.3, 0.9))
-                    restored_audio = np.clip(
-                        (_wbg_pm_factor * restored_audio + (1.0 - _wbg_pm_factor) * _pre_mdem_warmth_ref).astype(
-                            np.float32
-                        ),
-                        -1.0,
-                        1.0,
-                    )
-                    logger.warning(
-                        "§V25-POST WBG: MDEM+EmotionalArc Wärmeverlust=%.2f dB > 1.5 dB → blend=%.2f",
-                        _wbg_pm_result.loss_db,
-                        _wbg_pm_factor,
-                    )
-                    if isinstance(getattr(self, "_phase_metadata_accumulator", None), dict):
-                        self._phase_metadata_accumulator["post_mdem_warmth_loss_db"] = round(_wbg_pm_result.loss_db, 3)
-                        self._phase_metadata_accumulator["post_mdem_warmth_blend"] = round(_wbg_pm_factor, 3)
-                else:
-                    logger.debug(
-                        "§V25-POST WBG: MDEM+EmotionalArc Wärmeverlust=%.2f dB ≤ 1.5 dB — kein Blend nötig",
-                        _wbg_pm_result.loss_db,
-                    )
         except Exception as _wbg_pm_exc:
             logger.debug("§V25-POST WBG nicht blockierend: %s", _wbg_pm_exc)
 
@@ -24007,18 +23889,10 @@ class UnifiedRestorerV3:
                 "segment_adaptive": (_sap_result.as_dict() if _sap_result is not None else None),
                 # §GOAL_EXPORT_COMPLIANCE: Finale Ziel-Compliance-Prüfung
                 "goal_export_compliance": _gec_meta,
-                "goosebumps": (
-                    {
-                        "score": _goosebumps_result.goosebumps_score,
-                        "transient_integrity": _goosebumps_result.transient_integrity,
-                        "micro_dynamics": _goosebumps_result.micro_dynamics,
-                        "clarity": _goosebumps_result.clarity,
-                        "authenticity": _goosebumps_result.authenticity,
-                        "artifact_penalty": _goosebumps_result.artifact_penalty,
-                    }
-                    if _goosebumps_result is not None
-                    else None
-                ),
+                "chunked_streaming": False,
+                "emotion_deferred": _defer_emotion,
+                "goosebumps": _goosebumps_metrics(_goosebumps_result) if _goosebumps_result is not None else None,
+                "mdem_executed": _mdem_executed,
                 # §2.49 Artifact Freedom Gate
                 "artifact_freedom_report": {
                     "score": getattr(self, "_artifact_freedom_score", 1.0),
@@ -24739,16 +24613,6 @@ class UnifiedRestorerV3:
             except Exception as _summary_exc:
                 logger.debug("Restoration summary uebersprungen: %s", _summary_exc)
 
-        # --- Aggressive end-of-run memory cleanup (OOM hardening) ---
-        # §PERF-R (2026-09-18): Im Chunked-Pfad läuft der Cleanup nur noch
-        # EINMAL je Song (in _restore_chunked nach der Song-Assembly) —
-        # ein Per-Chunk-Cleanup evakuierte nach JEDEM Chunk alle warmen
-        # Modelle (force_evict_all) und erzwang Modell-Reloads bzw. stille
-        # ML→DSP-Fallbacks in den Folge-Chunks (Produktionsbefund).
-        if not _chunked_tail_skip:
-            with contextlib.suppress(Exception):
-                result.metadata["memory_cleanup"] = self._run_end_of_song_cleanup()
-
         # §8.2 / §2.16 / §2.29 — Spec-Felder in RestorationResult schreiben
         result.emotional_arc = _arc_result
         # §8.2 v10.0.0 Emotionale Psychoakustik: Makro-Dynamik-Korrektur Status speichern
@@ -24902,21 +24766,25 @@ class UnifiedRestorerV3:
             # MUSHRA 50/75 → 67% Strength (moderate Korrektur)
             # MUSHRA 30/75 → 40% Strength (starke Korrektur, Minimum 30%)
             _wm_ratio = _wm_mushra / max(_wm_threshold, 1.0)
-            self._wohlklang_strength_multiplier = float(
-                np.clip(_wm_ratio, 0.30, 0.95)
-            )  # §G-DB7 base 0.50, proportional SOTA
+            _retry_multiplier = float(np.clip(_wm_ratio, 0.30, 0.95))
             logger.warning(
                 "⚡ Wohlklang-Garantie: MUSHRA %.1f < %.0f (%s) — "
                 "automatischer Re-Ausfuehrung mit %.0f%% Strengths (Versuch %d/2)",
                 _wm_mushra,
                 _wm_threshold,
                 _wm_mat,
-                self._wohlklang_strength_multiplier * 100,
+                _retry_multiplier * 100,
                 self._wohlklang_retry_count + 1,
             )
             # §2.53b: Denker-Plan bleibt über den Wohlklang-Re-Run hinweg Source of Truth.
             _retry_kwargs = dict(kwargs)
             _retry_kwargs["_song_continuation"] = True
+            if _chunked_tail_skip:
+                _retry_kwargs["_chunked_tail_skip"] = True
+                _retry_kwargs["_chunked_last"] = _chunked_last
+                _retry_kwargs["_p0_1_goosebumps_mdem_pullup"] = _defer_emotion
+            elif _whole_song:
+                _retry_kwargs["whole_song"] = True
             if _precomputed_phase_plan:
                 _retry_kwargs["precomputed_phase_plan"] = list(_precomputed_phase_plan)
 
@@ -24930,9 +24798,7 @@ class UnifiedRestorerV3:
             try:
                 from backend.core.mert_mushra_proxy import estimate_mushra_proxy as _estimate_mushra_blend
 
-                _wm_blend = _compute_wohlklang_blend(
-                    audio, self._wohlklang_best_audio, self._wohlklang_strength_multiplier
-                )
+                _wm_blend = _compute_wohlklang_blend(audio, self._wohlklang_best_audio, _retry_multiplier)
                 _blend_proxy = _estimate_mushra_blend(audio, _wm_blend, sr=sample_rate)
                 _blend_mushra = float(getattr(_blend_proxy, "proxy_score", 0.0) or 0.0)
                 if _blend_mushra >= _wm_threshold:
@@ -24954,21 +24820,19 @@ class UnifiedRestorerV3:
                 logger.debug("Wohlklang-Blend nicht verfügbar: %s", _blend_exc)
 
             if _blend_attempt_ok and _blend_audio is not None:
-                result = RestorationResult(
-                    audio=_blend_audio,
-                    config=result.config,
-                    material_type=result.material_type,
-                    defect_scores=dict(result.defect_scores),
-                    phases_executed=list(result.phases_executed),
-                    total_time_seconds=result.total_time_seconds,
-                    rt_factor=result.rt_factor,
-                    quality_estimate=result.quality_estimate,
-                    warnings=list(result.warnings),
-                    metadata=dict(result.metadata),
-                )
+                result = dataclasses.replace(result, audio=_blend_audio)
+                result.metadata["wohlklang_blend"] = {
+                    "factor": _retry_multiplier,
+                    "mushra": _blend_mushra,
+                    "candidate_metrics_stage": "before_blend",
+                }
             else:
-                _retry_result = self.restore(audio, sample_rate, progress_callback, **_retry_kwargs)
-                self._wohlklang_strength_multiplier = 1.0  # Reset
+                _previous_multiplier = self._wohlklang_strength_multiplier
+                self._wohlklang_strength_multiplier = _retry_multiplier
+                try:
+                    _retry_result = self.restore(audio, sample_rate, progress_callback, **_retry_kwargs)
+                finally:
+                    self._wohlklang_strength_multiplier = _previous_multiplier
                 _retry_mushra = float(getattr(self, "_mqa_mushra", 0.0) or 0.0)
                 if _retry_mushra > self._wohlklang_best_mushra:
                     logger.info(
@@ -24983,19 +24847,7 @@ class UnifiedRestorerV3:
                         self._wohlklang_best_mushra,
                         _retry_mushra,
                     )
-                    result = RestorationResult(
-                        audio=self._wohlklang_best_audio,
-                        config=result.config,
-                        material_type=result.material_type,
-                        defect_scores=dict(result.defect_scores),
-                        phases_executed=list(result.phases_executed),
-                        total_time_seconds=result.total_time_seconds,
-                        rt_factor=result.rt_factor,
-                        quality_estimate=result.quality_estimate,
-                        warnings=list(result.warnings),
-                        metadata=dict(result.metadata),
-                    )
-                self._wohlklang_strength_multiplier = 1.0
+                    result = dataclasses.replace(result, audio=self._wohlklang_best_audio)
 
         # §T3 End-Garantie: terminaler 100-%-Callback — unabhängig von Phasenzahl,
         # Skips, Deferrals oder Planänderungen erreicht jeder Fortschritts-Konsument
@@ -25189,6 +25041,11 @@ class UnifiedRestorerV3:
             )
             _final_budget["final_audibility_scan_s"] = round(time.perf_counter() - _final_scan_started, 4)
             _log_final_audibility(_final_audibility_report)
+
+        # §PERF-R: erst nach der endgültigen Auswahl, nie zwischen zwei Versuchen desselben Songs.
+        if not _chunked_tail_skip and not _song_continuation:
+            result.metadata["memory_cleanup"] = self._run_end_of_song_cleanup()
+            result.metadata["uv3_phases_executed"] = list(result.phases_executed)
 
         return result
 
@@ -48881,6 +48738,184 @@ class UnifiedRestorerV3:
             if _ctx_shift is not None and isinstance(getattr(self, "_restoration_context", None), dict):
                 self._restoration_context["chunk_start_sample"] = _ctx_shift
 
+    def _choose_goosebumps_candidate(
+        self,
+        original: np.ndarray,
+        restored: np.ndarray,
+        sample_rate: int,
+        goals: dict[str, float] | None,
+        metadata: dict[str, Any],
+        fail_reasons: list[dict[str, Any]],
+        *,
+        assembled: bool = False,
+    ) -> tuple[np.ndarray, "GoosebumpsResult"]:
+        """§8.3: dieselbe Kandidatenwahl für den Bestand und den Hörversuch D-K3-65."""
+        from backend.core.goosebumps_quality_checker import measure_goosebumps
+
+        def measure(candidate: np.ndarray) -> "GoosebumpsResult":
+            result = measure_goosebumps(original, candidate, sample_rate, musical_goal_scores=goals)
+            if assembled:
+                details = result.details or {}
+                if "error" in details or details.get("skipped"):
+                    raise ValueError(str(details.get("reason") or details.get("error") or "measurement_skipped"))
+                if not all(math.isfinite(value) for value in _goosebumps_metrics(result).values()):
+                    raise ValueError("Nicht endliche Goosebumps-Messung")
+            return result
+
+        initial = measure(restored)
+        score = float(initial.goosebumps_score)
+        depth = max(1, int(getattr(self, "_transfer_chain_depth", 1)))
+        excellent, good = (0.65, 0.50) if depth >= 4 else (0.75, 0.60) if depth >= 3 else (0.85, 0.70)
+        if score >= excellent:
+            logger.info("✨ GoosebumpsQualityChecker: EXZELLENT — %s", initial.summary())
+            return restored, initial
+        if score >= good:
+            logger.info("🎵 GoosebumpsQualityChecker: GUT — %s", initial.summary())
+            return restored, initial
+
+        logger.warning("⚠️ GoosebumpsQualityChecker: VERBESSERUNGSWÜRDIG — %s", initial.summary())
+        sources: list[tuple[str, np.ndarray, float]] = []
+        if assembled:
+            # Checkpoints, VQI und Artefaktfreiheit auf self gehören zum letzten Chunk.
+            # Nur das tatsächlich gemessene Song-Ziel als qualitativen Zeugen verwenden.
+            if not goals or "natuerlichkeit" not in goals or not math.isfinite(float(goals["natuerlichkeit"])):
+                raise ValueError("Natürlichkeit des Songs nicht gemessen")
+            from backend.core.metric_arbiter import resolve_metric_conflict
+
+            verdict = resolve_metric_conflict(
+                quantitative_score=score, qualitative_score=float(goals["natuerlichkeit"])
+            )
+            penalty = float(verdict.recommended_penalty)
+        else:
+            hpi_audio = getattr(self, "_hpi_best_rollback_audio", None)
+            carrier = getattr(self, "_best_carrier_checkpoint", None)
+            if hpi_audio is not None:
+                sources.append(("hpi_best_checkpoint", hpi_audio, 0.010))
+            if carrier is not None:
+                sources.append(("best_carrier_checkpoint", carrier, 0.015))
+            af = float(getattr(self, "_artifact_freedom_score", 0.0))
+            vqi = float((getattr(self, "_phase_metadata_accumulator", None) or {}).get("vqi", 0.0))
+            try:
+                from backend.core.metric_arbiter import resolve_metric_conflict
+
+                verdict = resolve_metric_conflict(
+                    quantitative_score=score,
+                    qualitative_score=af,
+                    hpi=0.85 if hpi_audio is not None else None,
+                    artifact_freedom=af if af > 0 else None,
+                    vqi=vqi if vqi > 0 else None,
+                    panns_singing=float(getattr(self, "_panns_singing", 0.0)),
+                )
+                penalty = float(verdict.recommended_penalty)
+                if verdict.confidence >= 0.85:
+                    logger.info(
+                        "§v10.118 MetricArbiter: %s (confidence=%.2f, penalty=%.3f)",
+                        verdict.reason,
+                        verdict.confidence,
+                        penalty,
+                    )
+            except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                penalty = 0.120 if hpi_audio is not None or af >= 0.90 else 0.030
+                logger.warning("MetricArbiter nicht verfügbar, Ersatzpfad Heuristik: %s", exc, exc_info=True)
+        sources.append(("original_audio", original, penalty))
+        best_audio, best_result, best_name, best_score = restored, initial, "current", score
+        for name, source, cost in sources:
+            if getattr(source, "shape", None) != restored.shape:
+                continue
+            try:
+                clean = np.clip(np.nan_to_num(source, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
+                # Volltitel-Varianten nacheinander erzeugen, nicht alle im RAM halten.
+                for alpha in (0.0, 0.92, 0.84, 0.76):
+                    variant = clean if not alpha else np.clip(alpha * restored + (1.0 - alpha) * clean, -1.0, 1.0)
+                    measured = measure(variant)
+                    variant_score = float(measured.goosebumps_score) - cost * (1.0 - alpha)
+                    if (
+                        measured.goosebumps_score >= good and variant_score > best_score + 0.02
+                    ) or variant_score > best_score + 0.05:
+                        best_audio, best_result, best_score = variant, measured, variant_score
+                        best_name = f"blend_{name}_{alpha:.2f}" if alpha else name
+            except (AttributeError, TypeError, ValueError, RuntimeError, ArithmeticError) as exc:
+                if assembled:
+                    raise
+                logger.warning("Goosebumps-Kandidat %s fehlgeschlagen: %s", name, exc)
+
+        final = float(best_result.goosebumps_score)
+        metadata["frisson_goosebumps_recovery"] = {
+            "attempted": True,
+            "initial_score": score,
+            "initial_transient_integrity": float(initial.transient_integrity),
+            "initial_micro_dynamics": float(initial.micro_dynamics),
+            "applied": best_name != "current",
+            "best_candidate": best_name,
+            "final_score": final,
+            "resolved": best_name != "current" and final >= 0.70,
+        }
+        if best_name != "current":
+            logger.info("§8.3 Goosebumps-Wiederherstellung: %s gewählt (Wert %.3f→%.3f)", best_name, score, final)
+        if final < 0.70:
+            fail_reasons.append(
+                {
+                    "component": "GoosebumpsQualityChecker",
+                    "error_code": "GOOSEBUMPS_LOW",
+                    "severity": "degraded",
+                    "goosebumps_score": round(final, 4),
+                    "transient_integrity": round(best_result.transient_integrity, 4),
+                    "micro_dynamics": round(best_result.micro_dynamics, 4),
+                    "clarity": round(best_result.clarity, 4),
+                    "authenticity": round(best_result.authenticity, 4),
+                }
+            )
+        return best_audio, best_result
+
+    @staticmethod
+    def _detect_frisson_zones(original: np.ndarray, sample_rate: int) -> list[Any]:
+        try:
+            from backend.core.frisson_candidate_detector import get_frisson_detector
+
+            zones = get_frisson_detector().detect(original, sample_rate)
+            if zones:
+                logger.info(
+                    "§Frisson: %d Gänsehaut-Kandidaten erkannt (%.1f–%.1f s, top_Wert=%.2f)",
+                    len(zones),
+                    zones[0].start_s,
+                    zones[0].end_s,
+                    zones[0].score,
+                )
+            return list(zones)
+        except (ImportError, AttributeError, TypeError, ValueError, RuntimeError, ArithmeticError) as exc:
+            logger.warning("Frisson-Erkennung nicht verfügbar, ohne Schutzzonen: %s", exc)
+            return []
+
+    def _mdem_mode(self) -> str:
+        try:
+            mode = str(self.config.mode.value).lower()
+            if any(key in mode for key in ("maximum", "studio", "aggressive")):
+                return "studio2026"
+        except (AttributeError, TypeError, ValueError) as exc:
+            logger.warning("MDEM-Modus nicht erkennbar, verwende Restaurierung: %s", exc)
+        return "restoration"
+
+    @staticmethod
+    def _guard_post_mdem_warmth(
+        reference: np.ndarray, audio: np.ndarray, sample_rate: int, metadata: dict[str, Any]
+    ) -> np.ndarray:
+        from backend.core.dsp.warmth_guard import measure_warmth_band_delta
+
+        delta = measure_warmth_band_delta(reference, audio, sample_rate, cumulative_loss_db=0.0)
+        if delta.loss_db > 1.5:
+            blend = float(np.clip(1.0 - (delta.loss_db - 1.5) / 3.0, 0.3, 0.9))
+            audio = np.clip((blend * audio + (1.0 - blend) * reference).astype(np.float32), -1.0, 1.0)
+            logger.warning(
+                "§V25-POST WBG: MDEM+EmotionalArc Wärmeverlust=%.2f dB > 1.5 dB → blend=%.2f", delta.loss_db, blend
+            )
+            metadata["post_mdem_warmth_loss_db"] = round(delta.loss_db, 3)
+            metadata["post_mdem_warmth_blend"] = round(blend, 3)
+        else:
+            logger.debug(
+                "§V25-POST WBG: MDEM+EmotionalArc Wärmeverlust=%.2f dB ≤ 1.5 dB — kein Blend nötig", delta.loss_db
+            )
+        return audio
+
     def _run_inviting_gate_measure(
         self,
         restored_audio: np.ndarray,
@@ -49198,6 +49233,60 @@ class UnifiedRestorerV3:
                 "panel_status": "vorbelegung_hoerpanel_offen",
             }
 
+    @staticmethod
+    def _chunk_emotion_state(result: RestorationResult) -> str:
+        """Ein fehlgeschlagener lokaler Versuch ist kein Nachweis für Deferral."""
+        meta = getattr(result, "metadata", None)
+        if not isinstance(meta, dict) or meta.get("drt10_rollback") or meta.get("drt10_teil_rollback"):
+            return "unproven"
+        measured = getattr(result, "goosebumps_result", None)
+        if meta.get("emotion_deferred") is True and measured is None and meta.get("mdem_executed") is False:
+            return "deferred"
+        if measured is None or meta.get("mdem_executed") is not True or meta.get("emotion_deferred") is not False:
+            return "unproven"
+        details = getattr(measured, "details", None)
+        if not isinstance(details, dict) or "error" in details or details.get("skipped"):
+            return "unproven"
+        try:
+            return "executed" if all(math.isfinite(v) for v in _goosebumps_metrics(measured).values()) else "unproven"
+        except (AttributeError, TypeError, ValueError) as exc:
+            logger.warning("D-K3-65: Ungültige Chunk-Messung: %s", exc)
+            return "unproven"
+
+    def _morph_assembled_song(
+        self,
+        original: np.ndarray,
+        restored: np.ndarray,
+        sample_rate: int,
+        transcription: Any,
+        frisson_zones: list[Any],
+    ) -> np.ndarray:
+        """D-K3-65: MDEM arbeitet bei 48 kHz, die Assembly bei Import-Rate (C, N)."""
+        from backend.core.micro_dynamics_envelope_morphing import get_mdem
+        from backend.core.resampling_utils import resample_audio, resample_to_48k
+
+        timeline = None
+        if transcription is not None:
+            from backend.core.phoneme_timeline import PhonemeTimeline
+
+            # Die Transkription vor dem Chunking hat absolute Wortzeiten.
+            timeline = PhonemeTimeline.build_from_transcription(transcription)
+        reference, rate = resample_to_48k(original, sample_rate)
+        candidate, _ = resample_to_48k(restored, sample_rate)
+        mode = self._mdem_mode()
+        morphed = get_mdem().morph(
+            candidate, reference, rate, mode=mode, phoneme_timeline=timeline, frisson_zones=frisson_zones
+        )
+        if morphed.shape != candidate.shape or not np.all(np.isfinite(morphed)):
+            raise ValueError("MDEM-Ausgabe nicht endlich oder Layout verändert")
+        if rate != sample_rate:
+            # Nur die Änderung zurückführen; ein Null-Eingriff bleibt bitidentisch.
+            delta = resample_audio(morphed - candidate, rate, sample_rate)
+            morphed = restored + delta[..., : restored.shape[-1]]
+        logger.info("§2.30 MDEM: Mikro-Dynamik nach Zusammenfügen abgeschlossen (Betriebsart=%s)", mode)
+        result: np.ndarray = np.asarray(np.clip(morphed, -1.0, 1.0), dtype=np.float32)
+        return result
+
     def _restore_chunked(
         self,
         audio: np.ndarray,
@@ -49230,6 +49319,9 @@ class UnifiedRestorerV3:
             # assemblierten Song aus. _chunked_last wird im Loop gesetzt.
             _chunk_kwargs["_chunked_tail_skip"] = True
             _chunk_kwargs["_chunked_last"] = False
+            # D-K3-65: interner A/B-Versuch, keine Aktivierung vor der Hörfreigabe.
+            _pullup = kwargs.pop("_p0_1_goosebumps_mdem_pullup", False) is True
+            _chunk_kwargs["_p0_1_goosebumps_mdem_pullup"] = _pullup
 
             # §SOTA-Analogie-Korrektur 2026-09-17 (ANA-6): Song-Struktur EINMAL
             # auf dem GESAMTEN Song berechnen — vorher lief die §2.52b-Analyse
@@ -49496,6 +49588,7 @@ class UnifiedRestorerV3:
                 _first_chunk, sample_rate, progress_callback=_first_pc or progress_callback, **_chunk_kwargs
             )
             _capture_drt13_chunk(_first_result, 0)
+            _chunk_emotion_states = [self._chunk_emotion_state(_first_result)]
 
             # ── §v10.702 B3: Pre-Analysis-State einfrieren für deterministische Folge-Chunks ──  # §G135, §G136 Wiederholungs-Reproduzierbarkeit
             # §v10.703 B17: Sichere deepcopy — filtert nicht-picklebare Objekte (thread.lock etc.)
@@ -49655,6 +49748,7 @@ class UnifiedRestorerV3:
                         chunk, sample_rate, progress_callback=_chunk_pc or progress_callback, **_chunk_kwargs
                     )
                     _capture_drt13_chunk(_res, i)
+                    _chunk_emotion_states.append(self._chunk_emotion_state(_res))
                     results.append(_ChunkResult(_res.audio, sample_rate, i, start, end))
                     _all_warnings.extend(getattr(_res, "warnings", []) or [])
                     _all_phases_exec.extend(getattr(_res, "phases_executed", []) or [])
@@ -49832,12 +49926,95 @@ class UnifiedRestorerV3:
             _p01_gates_meta: dict = {}
             _song_arc_result = None
             _p01_snapshot = output.copy()
+            _song_gb_result = None
+            _song_emotion_meta: dict[str, Any] = {}
+            _song_emotion_failures: list[dict[str, Any]] = []
+            _song_mdem_executed = False
+            _song_goosebumps_report: dict[str, Any] = {
+                "scope": "assembled_audio",
+                "analysis_window": "unavailable",
+                "evidence_state": "unproven",
+                "reason": "song_evaluation_unavailable",
+            }
             try:
                 _p01_ctx = getattr(self, "_restoration_context", None) or {}
                 _p01_mat = getattr(_first_result, "material_type", MaterialType.UNKNOWN)
                 _p01_mat_str = str(getattr(_p01_mat, "value", _p01_mat) or "digital").lower()
                 _p01_frisson = _p01_ctx.get("frisson_zones")
                 _p01_is_studio = bool(self.is_studio_mode())
+                _arc_original, _arc_input = audio, output
+                _song_silence = None
+                _song_pre_mdem = None
+                if _pullup:
+                    from backend.core.audio_layout import to_channels_first, to_samples_first
+
+                    _arc_original, _arc_input = to_channels_first(audio), to_channels_first(output)
+                    _p01_frisson = []
+                    try:
+                        if _chunk_count != len(chunks) or _arc_original.shape != _arc_input.shape:
+                            raise ValueError("incomplete_assembly")
+                        if _chunk_emotion_states.count("deferred") != len(chunks):
+                            raise ValueError("chunk_deferral_unproven")
+                        if not isinstance(_song_goals, dict) or not _song_goals:
+                            raise ValueError("missing_song_goals")
+                        if not all(math.isfinite(float(value)) for value in _song_goals.values()):
+                            raise ValueError("invalid_song_goals")
+                        _p01_frisson = self._detect_frisson_zones(_arc_original, sample_rate)
+                        _selected, _song_gb_result = self._choose_goosebumps_candidate(
+                            _arc_original,
+                            _arc_input,
+                            sample_rate,
+                            _song_goals,
+                            _song_emotion_meta,
+                            _song_emotion_failures,
+                            assembled=True,
+                        )
+                        if _bronze_post_processing():
+                            _arc_input = _selected
+                            _song_emotion_meta["mdem_skip_reason"] = "bronze"
+                        else:
+                            from backend.core.dsp.silence_mask import apply_silence_preservation, compute_silence_mask
+
+                            _song_pre_mdem = _selected
+                            _song_silence = compute_silence_mask(_arc_original, sample_rate, material_key=_p01_mat_str)
+                            if (
+                                _song_silence.shape != (_arc_original.shape[-1],)
+                                or not np.isfinite(_song_silence).all()
+                            ):
+                                raise ValueError("invalid_silence_mask")
+                            _morphed = self._morph_assembled_song(
+                                _arc_original,
+                                _selected,
+                                sample_rate,
+                                _chunk_kwargs.get("_precomputed_lge_trans"),
+                                _p01_frisson,
+                            )
+                            if np.any(_song_silence < 0.5):
+                                _morphed = apply_silence_preservation(_arc_original, _morphed, _song_silence)
+                            _arc_input = _morphed
+                            _song_mdem_executed = True
+                        _song_goosebumps_report, _ = _measure_assembled_song_goosebumps(
+                            _arc_original, _selected, sample_rate, _song_goals, measured_result=_song_gb_result
+                        )
+                        _song_goosebumps_report["stage"] = "selection_before_mdem"
+                        if not _song_mdem_executed:
+                            _song_goosebumps_report.update(evidence_state="unproven", reason="bronze")
+                    except (
+                        ImportError,
+                        KeyError,
+                        ValueError,
+                        TypeError,
+                        AttributeError,
+                        RuntimeError,
+                        ArithmeticError,
+                    ) as exc:
+                        logger.warning("D-K3-65: Song-Versuch nicht ausführbar, keine Übernahme: %s", exc)
+                        _song_goosebumps_report.update(evidence_state="unproven", reason=str(exc))
+                        _arc_input = to_channels_first(_p01_snapshot)
+                        _song_mdem_executed = False
+                        _song_gb_result = None
+                        _song_emotion_meta.clear()
+                        _song_emotion_failures.clear()
 
                 # 1) EmotionalArc song-weit: Messung + adaptive Makro-Korrektur
                 #    (dieselbe zentrale Stärke-Policy wie §8.2 im Per-Chunk-Tail).
@@ -49849,8 +50026,14 @@ class UnifiedRestorerV3:
                         measure_emotional_arc as _p01_measure_arc,
                     )
 
-                    _song_arc_result = _p01_measure_arc(audio, output, sample_rate, frisson_zones=_p01_frisson)
-                    if _song_arc_result is not None and not _song_arc_result.skipped:
+                    _song_arc_result = _p01_measure_arc(
+                        _arc_original, _arc_input, sample_rate, frisson_zones=_p01_frisson
+                    )
+                    if (
+                        _song_arc_result is not None
+                        and not _song_arc_result.skipped
+                        and not (_pullup and _bronze_post_processing())
+                    ):
                         if not _song_arc_result.arc_preserved:
                             _p01_arc_gain_db, _p01_arc_damp = 6.0, 0.70
                         else:
@@ -49864,16 +50047,16 @@ class UnifiedRestorerV3:
                             _p01_arc_damp = min(0.80, _p01_arc_damp + 0.05)
                         else:
                             _p01_arc_damp = max(0.50, _p01_arc_damp - 0.05)
-                        output, _p01_arc_corrected = _p01_correct_arc(
-                            audio,
-                            output,
+                        _arc_input, _p01_arc_corrected = _p01_correct_arc(
+                            _arc_original,
+                            _arc_input,
                             sample_rate,
                             max_gain_db=_p01_arc_gain_db,
                             damping=_p01_arc_damp,
                             frisson_zones=_p01_frisson,
                         )
-                        output = np.clip(
-                            np.nan_to_num(np.asarray(output, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0),
+                        _arc_input = np.clip(
+                            np.nan_to_num(np.asarray(_arc_input, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0),
                             -1.0,
                             1.0,
                         )
@@ -49892,6 +50075,25 @@ class UnifiedRestorerV3:
                         )
                 except Exception as _p01_eap_exc:
                     logger.warning("§P0-1 Slice B: EmotionalArc song-weit nicht verfügbar: %s", _p01_eap_exc)
+                    if _pullup:
+                        _song_goosebumps_report["rollback"] = "emotional_arc"
+
+                if _song_mdem_executed and _song_pre_mdem is not None and _song_silence is not None:
+                    try:
+                        if np.any(_song_silence < 0.5):
+                            _arc_input = apply_silence_preservation(_arc_original, _arc_input, _song_silence)
+                        _arc_input = self._guard_post_mdem_warmth(
+                            _song_pre_mdem, _arc_input, sample_rate, _song_emotion_meta
+                        )
+                        if _arc_input.shape != _arc_original.shape or not np.isfinite(_arc_input).all():
+                            raise ValueError("invalid_guard_output")
+                    except (ImportError, ValueError, TypeError, AttributeError, RuntimeError, ArithmeticError) as exc:
+                        logger.warning("D-K3-65: Song-Schutz fehlgeschlagen, zurück zum Snapshot: %s", exc)
+                        _song_goosebumps_report["rollback"] = "post_mdem_guard"
+                output = to_samples_first(_arc_input) if _pullup else _arc_input
+                if _song_goosebumps_report.get("rollback"):
+                    output = _p01_snapshot
+                    _song_arc_result = None
 
                 # 2) VQI + Singer-ID song-weit (§2.35c/§0p) — zentrale Schwellen
                 #    (Singer-ID 0.92, Material-Floor via get_vqi_material_floor)
@@ -49960,6 +50162,7 @@ class UnifiedRestorerV3:
                         _p01_rb_sid = float(_p01_rb_res.get("singer_identity_cosine", 0.85))
                         if _p01_rb_vqi > _song_vqi_score or (_p01_sid < 0.92 and _p01_rb_sid >= 0.92):
                             output = _p01_snapshot
+                            _p01_gates_meta["rollback"] = "vqi"
                             _song_vqi_score = _p01_rb_vqi
                             _p01_sid = _p01_rb_sid
                             _song_arc_result = None
@@ -50113,6 +50316,10 @@ class UnifiedRestorerV3:
                     logger.warning("§P0-1 Slice B: Song-Wohlklang-Audit nicht verfügbar: %s", _p01_wo_exc)
             except Exception as _p01_exc:
                 logger.warning("§P0-1 Slice B: Song-Level Perceptual-Gates nicht blockierend: %s", _p01_exc)
+                if _pullup:
+                    output = _p01_snapshot
+                    _song_arc_result = None
+                    _song_goosebumps_report["rollback"] = "song_gates"
 
             # §P1-8 (2026-09-08): Nach der song-globalen m1b die
             # Export-Finalisierung auf das FINALE Audio anwenden.
@@ -50195,10 +50402,15 @@ class UnifiedRestorerV3:
             _meta["phase_hearing"] = self._phase_hearing_snapshot()
             _meta["memory_cleanup"] = _cleanup_report
             _meta["chunked_streaming"] = True
+            _meta["uv3_phases_executed"] = list(_all_phases_exec)
             _meta["chunks_total"] = len(chunks)
             _meta["chunks_completed"] = _chunk_count
             _meta["p0_1_song_end_gate_applied"] = bool(_song_end_gate_applied)
             _meta["p0_1_song_perceptual_gates"] = dict(_p01_gates_meta)
+            _meta["p0_1_goosebumps_mdem_pullup"] = _pullup
+            _meta.pop("emotion_deferred", None)
+            _meta["chunk_emotion_runs"] = _chunk_emotion_states.count("executed")
+            _meta["chunk_emotion_deferred"] = _chunk_emotion_states.count("deferred")
             if _m1b_chunked_flag:
                 _meta["m1b_retry_applied"] = True
                 _meta["m1b_retry_types"] = list(_m1b_chunked_types)
@@ -50300,6 +50512,41 @@ class UnifiedRestorerV3:
                 write_defect_audibility_metadata as _write_song_audibility_metadata,
             )
 
+            if not _pullup:
+                _song_goals_for_goosebumps = _song_goals or getattr(_first_result, "musical_goals", None)
+                _song_goosebumps_report, _song_goosebumps_score = _measure_assembled_song_goosebumps(
+                    audio,
+                    output,
+                    sample_rate,
+                    _song_goals_for_goosebumps if isinstance(_song_goals_for_goosebumps, dict) else None,
+                )
+                logger.info(
+                    "Chunk-Assembly Goosebumps: %s (score=%s, window=%s; report-only)",
+                    _song_goosebumps_report["evidence_state"],
+                    f"{_song_goosebumps_score:.4f}" if _song_goosebumps_score is not None else "unavailable",
+                    _song_goosebumps_report["analysis_window"],
+                )
+            if _p01_gates_meta.get("rollback"):
+                _song_goosebumps_report["rollback"] = _p01_gates_meta["rollback"]
+            if _meta.get("drt10_rollback") or _meta.get("drt10_teil_rollback"):
+                _song_goosebumps_report["rollback"] = "drt10" if _meta.get("drt10_rollback") else "drt13"
+            if _pullup:
+                # Erst nach DRT-10/13 buchen: Befunde eines verworfenen Kandidaten gelten nicht für den Export.
+                if _song_goosebumps_report.get("rollback"):
+                    _song_goosebumps_report.update(evidence_state="unproven", reason="rollback")
+                    _song_gb_result = None
+                    _song_emotion_meta.clear()
+                    _song_emotion_failures.clear()
+                _meta.update(_song_emotion_meta)
+                _meta["mdem_executed"] = _song_mdem_executed
+                _meta["goosebumps"] = _goosebumps_metrics(_song_gb_result) if _song_gb_result is not None else None
+                _meta["fail_reasons"] = [*(_meta.get("fail_reasons") or []), *_song_emotion_failures]
+                if _song_emotion_failures and _meta.get("degradation_status") in (None, "ok"):
+                    from backend.core.pipeline_health_state import pipeline_health_from_fail_reasons
+
+                    _meta["degradation_status"] = pipeline_health_from_fail_reasons(_meta["fail_reasons"]).value
+            _meta["goosebumps_song_level"] = _song_goosebumps_report
+
             _song_scan_started = time.perf_counter()
             _song_defect_scan_started = time.perf_counter()
             _song_defect_scan_seconds = 0.0
@@ -50377,7 +50624,7 @@ class UnifiedRestorerV3:
                 rt_factor=getattr(_first_result, "rt_factor", 0.0),
                 warnings=_all_warnings,
                 metadata=_meta,
-                musical_goals=_song_goals or getattr(_first_result, "musical_goals", None),
+                musical_goals=_song_goals if _pullup else _song_goals or getattr(_first_result, "musical_goals", None),
                 era_decade=getattr(_first_result, "era_decade", None),
                 confidence=getattr(_first_result, "confidence", 1.0),
                 restorability=getattr(_first_result, "restorability", None),
@@ -50385,7 +50632,12 @@ class UnifiedRestorerV3:
                     _song_arc_result if _song_arc_result is not None else getattr(_first_result, "emotional_arc", None)
                 ),
                 temporal_coherence=getattr(_first_result, "temporal_coherence", None),
-                goosebumps_score=getattr(_first_result, "goosebumps_score", None),
+                goosebumps_score=(
+                    getattr(_song_gb_result, "goosebumps_score", None)
+                    if _pullup
+                    else getattr(_first_result, "goosebumps_score", None)
+                ),
+                goosebumps_result=_song_gb_result,
                 excellence=getattr(_first_result, "excellence", None),
                 pqs_result=getattr(_first_result, "pqs_result", None),
             )

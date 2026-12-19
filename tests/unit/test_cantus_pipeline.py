@@ -485,6 +485,41 @@ def test_smoke_dataset_deterministic():
     assert not torch.equal(a["degraded"], c["degraded"]), "Epoch-Seed der Degradation wirkt nicht"
 
 
+@pytest.mark.parametrize("failure", ["training", "validation", "checkpoint", "noop"])
+def test_cantus_failed_epoch_cannot_certify_or_erase_a_previous_run(tmp_path, monkeypatch, failure):
+    tc = _load_script("train_cantus")
+    monkeypatch.setattr(tc, "_resolve_checkpoint_dir", lambda smoke: tmp_path)
+    monkeypatch.setattr(tc, "_apply_resource_ceiling", lambda: None)
+    monkeypatch.setattr(tc, "_system_mem_available_gb", lambda: 16.0)
+    report = tmp_path / "train_report_pretrain.json"
+    latest = tmp_path / "checkpoint_latest.pt"
+    args = ["--smoke", "--cpu", "--epochs=1", "--steps-per-epoch=1"]
+    if failure == "noop":
+        assert tc.main(args) == 0
+        tc._pruefe_phasenwechsel(
+            torch.load(latest, map_location="cpu", weights_only=True), "fine_tune", latest, tc._sha256_file(latest)
+        )
+        args += ["--resume", str(latest)]
+        reason = "no_epochs"
+    else:
+        report.write_text('{"vorher": true}')
+        if failure == "training":
+            monkeypatch.setattr(tc.MultiObjectiveLoss, "forward", lambda *a: (torch.tensor(float("nan")), {}, None))
+            reason = "no_optimizer_steps"
+        else:
+            monkeypatch.setattr(tc, "_evaluate", lambda *a: float("inf"))
+            reason = "nonfinite_validation"
+            if failure == "checkpoint":
+                args.append("--checkpoint-every=1")
+    previous = report.read_bytes()
+    assert tc.main(args) == 3
+    assert report.read_bytes() == previous
+    assert latest.exists() == (failure == "noop")
+    stopped = json.loads((tmp_path / "train_report_pretrain_abbruch.json").read_text())
+    assert stopped["stopped_reason"] == reason and "checkpoint_sha256" not in stopped
+    assert stopped["epochen_trainiert"] == 0
+
+
 def test_smoke_checkpoint_dir_never_touches_production(tmp_path, monkeypatch):
     """`--smoke` darf NIE Produktions-Checkpoints/-Reports überschreiben.
 

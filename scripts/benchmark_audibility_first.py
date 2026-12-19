@@ -13,6 +13,7 @@ injiziert / erkannt / übersprungen (subaudible) / Wall-Clock.
 Deterministisch (Seed 42, §G5 (GEBOTE.md)). Nutzung:
 
     python3 -B scripts/benchmark_audibility_first.py [--duration-s 3] [--out <pfad>]
+    python3 -B scripts/benchmark_audibility_first.py --lokalitaet --out <pfad>
 
 Autor: Aurik Testing Team
 """
@@ -51,7 +52,8 @@ def _base_signal(n: int, rng: np.random.Generator) -> np.ndarray:
     und audible Defekte ununterscheidbar werden (Befund 2026-09-15 beim
     Benchmark-Bau — dokumentiert, nicht weggebügelt).
     """
-    return rng.normal(0, 0.0005, n).astype(np.float32)
+    base: np.ndarray = rng.normal(0, 0.0005, n).astype(np.float32)
+    return base
 
 
 def _inject_defect(sig: np.ndarray, pos: int, amplitude: float, rng: np.random.Generator) -> None:
@@ -156,11 +158,107 @@ def run_case(phase, case: dict, sr: int) -> dict:
     return out
 
 
+def lokale_zelle(context: np.ndarray, residual: np.ndarray, sr: int, lo_hz: float, hi_hz: float) -> dict:
+    """D-K3-186: simultaner Bark-Vergleich ohne zeitliche/binaurale Freisetzung, nur Messzeuge."""
+    from backend.core.dsp.masking_model import (
+        _N_FFT,
+        _frame_band_energies,
+        ath_band_floor_db,
+        bark_band_edges,
+        compute_masking_threshold_db,
+    )
+
+    if context.ndim != 1 or not context.size or context.shape != residual.shape:
+        raise ValueError("Kontext und Rest müssen zeitalignierte Mono-Signale sein")
+    if sr <= 0 or not 0 <= lo_hz < hi_hz <= sr / 2 or not np.isfinite(context).all() or not np.isfinite(residual).all():
+        raise ValueError("Ungültiges Messband oder nichtendliches PCM")
+    hop = _N_FFT // 2
+
+    def frames(x: np.ndarray) -> np.ndarray:
+        # Versetzte Hann-Fenster: auch Impulse auf der Naht und im letzten Teilframe erfassen.
+        padded = np.pad(x, (hop, hop + (-len(x)) % hop))
+        windows: np.ndarray = np.lib.stride_tricks.sliding_window_view(padded, _N_FFT)[::hop].reshape(-1)
+        return windows
+
+    edges = bark_band_edges(sr)
+    bands = np.flatnonzero((edges[:-1] < hi_hz) & (edges[1:] > lo_hz))
+    masking, _ = compute_masking_threshold_db(frames(context), sr)
+    threshold = np.maximum(masking, ath_band_floor_db(sr))
+    delta, _ = _frame_band_energies(frames(residual), sr)
+    excess = (delta - threshold)[:, bands]
+    if not np.isfinite(excess).all():
+        raise ValueError("Nichtendlicher Zeit-Band-Vergleich")
+    frame, index = np.unravel_index(np.argmax(excess), excess.shape)
+    band = bands[index]
+    value = float(excess[frame, index])
+    return {
+        "frame_start_sample": int(frame * hop - hop),
+        "band_hz": [float(edges[band]), float(edges[band + 1])],
+        "delta_db": float(delta[frame, band]),
+        "threshold_db": float(threshold[frame, band]),
+        "overshoot_db": value,
+        "audible": value > 0,
+        "objective_met": value <= -6.0,
+    }
+
+
+def lokalitaets_sonden() -> dict:
+    """Vergleiche A (Vorprüfung), B (Luftband) und C (Rest) mit bekannten, getrennten Signalen."""
+    from backend.core.dsp.audibility_gate import _DEFAULT_CONTEXT_MS, _defect_audibility_zwicker, defect_audibility
+    from backend.core.dsp.audibility_targets import residual_audibility
+    from backend.core.dsp.masking_model import _N_FFT, band_audibility
+    from backend.core.dsp.zwicker_loudness import DB_SPL_FULL_SCALE
+
+    t = np.arange(16 * _N_FFT) / SR
+    start, end = 8 * _N_FFT, 9 * _N_FFT
+    residual = np.zeros_like(t)
+    residual[start:end] = 0.003 * np.sin(2 * np.pi * 9000 * t[start:end]) * np.hanning(_N_FFT)
+    masker = 0.2 * np.sin(2 * np.pi * 9000 * t)
+    gap = masker.copy()
+    gap[start - 2 * _N_FFT : end + 2 * _N_FFT] = 0
+    remote = 0.2 * np.sin(2 * np.pi * 1500 * t)
+    remote[start:end] = 0
+    width = int(_DEFAULT_CONTEXT_MS * SR / 1000)
+    # A: wie im Produktionspfad ist nur das markierte Ereignis aus dem Kontext entfernt.
+    before = remote[start - width : end + width].astype(np.float32)
+    signal = (remote + residual).astype(np.float32)
+    cases = {
+        "A_fremdband": {
+            "mpeg1": defect_audibility(signal, SR, start, end),
+            "zwicker": _defect_audibility_zwicker(signal, SR, start, end, before, 800, 10000),
+            "lokal": lokale_zelle(remote, residual, SR, 800, 10000),
+        }
+    }
+    for label, ctx in (("luecke", gap), ("durchgehend", masker), ("nur_lokal", masker - gap)):
+        cases[label] = {
+            "B_luftband": band_audibility(ctx, ctx + residual, SR, 8000, 20000),
+            "C_rest": residual_audibility(residual, ctx, SR, lo_hz=8000, hi_hz=20000, temporal_masking=False),
+            "lokal": lokale_zelle(ctx, residual, SR, 8000, 20000),
+        }
+    return {
+        "schema": "aurik.audibility_lokalitaet/1",
+        "register": "D-K3-186",
+        "report_only": True,
+        "sr": SR,
+        "peak_1_sine_db_spl_assumed": DB_SPL_FULL_SCALE,
+        "cases": cases,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="§SOTA-R4 Audibility-First-Benchmark")
     parser.add_argument("--duration-s", type=float, default=3.0)
     parser.add_argument("--out", type=str, default="output/audibility_first_benchmark/audibility_first_report.json")
+    parser.add_argument("--lokalitaet", action="store_true", help="Nur D-K3-186-Sonden; keine Reparatur")
     args = parser.parse_args()
+    if args.lokalitaet:
+        probes = lokalitaets_sonden()
+        target = Path(args.out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("x", encoding="utf-8") as fh:
+            json.dump(probes, fh, indent=2, ensure_ascii=False, allow_nan=False)
+        print(f"D-K3-186: {target} (nur Vergleichsmessung)")
+        return 0
 
     from backend.core.phases.phase_01_click_removal import ClickRemovalPhase
 

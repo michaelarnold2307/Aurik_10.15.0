@@ -6,7 +6,14 @@
 cd "$(dirname "$0")/.." || exit 1
 PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
 export PYTHONPATH=.
-R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
+kette_rc=0
+R() {
+  local rc=0
+  "$PY" -B scripts/train_job_runner.py "$@" || rc=$?
+  echo "JOB_EXIT=$rc"
+  if [ "$rc" -ne 0 ] && [ "$kette_rc" -eq 0 ]; then kette_rc=$rc; fi
+  return "$rc"
+}
 
 # Pflicht-Checks (Lehre 2026-12-15): kein anderes Training UND keine Hörpaar-
 # Erzeugung parallel — deren phase_68-RAM-Prüfung deferiert sonst (wertloser Lauf).
@@ -66,28 +73,23 @@ echo "=== R3: KP-8 Cantus pretrain (Full-Preset, GPU) ==="
 # D-K3-103-Erbe (2026-11-18): Batch 8 = 22,77 GiB Peak → CUDA-OOM auf
 # torch 2.11/ROCm 7.2. Kanonischer Fix wie R4/R5: Batch 2 × Grad-Accum 4
 # (effektive Batch 8, Trainingsdynamik äquivalent) + expandable_segments.
-# ACHTUNG Manifest-Drift: der alte pretrain-Erfolg (train_job_c2_cantus_pretrain.json,
-# Befehl ohne Batch-Flags) matcht diesen Befehl NICHT mehr → Kette-Neulauf
-# trainiert pretrain neu (korrekt: der alte Checkpoint-Stand existiert nicht mehr;
-# die saubere Neu-Leiter läuft ohnehin als _v2-Jobs, siehe Handover Punkt 35/36).
+# D-K4-16: Nur abgeschlossene Vorgänger dürfen den gemeinsamen
+# checkpoint_latest.pt an die nächste Cantus-Phase übergeben.
 if [ -n "$CANTUS_DATA" ]; then
   R --name c2_cantus_pretrain --ckpt-dir models/cantus --phase pretrain \
     --cmd "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True $PY -B scripts/train_cantus.py --phase=pretrain --preset=full --freeze-encoder --epochs=50 --batch-size 2 --grad-accum 4 --data $CANTUS_DATA" \
     --resume-cmd "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True $PY -B scripts/train_cantus.py --phase=pretrain --preset=full --freeze-encoder --epochs=50 --batch-size 2 --grad-accum 4 --data $CANTUS_DATA --resume models/cantus/checkpoint_latest.pt" \
-    --timeout-s 43200 --retries 1
+    --timeout-s 43200 --retries 1 || exit $?
 else
-  echo "Cantus-Paar-Manifest fehlt (data/cantus_pairs/manifest.jsonl) — R3 uebersprungen (datenblockiert, SOTA-M14)."
+  echo "ABBRUCH: Cantus-Paar-Manifest fehlt (data/cantus_pairs/manifest.jsonl) — R3 bis R5 datenblockiert."
+  exit 2
 fi
 
 echo "=== R4: KP-8 Cantus fine_tune (Phase 2, GPU) ==="
-if [ -n "$CANTUS_DATA" ]; then
-  R --name c2_cantus_finetune --ckpt-dir models/cantus --phase fine_tune \
-    --cmd "env PYTHONPATH=. $PY -B scripts/train_cantus.py --phase=fine_tune --preset=full --singmos-loss --epochs=30 --batch-size 2 --grad-accum 4 --data $CANTUS_DATA --resume models/cantus/checkpoint_latest.pt" \
-    --resume-cmd "env PYTHONPATH=. $PY -B scripts/train_cantus.py --phase=fine_tune --preset=full --singmos-loss --epochs=30 --batch-size 2 --grad-accum 4 --data $CANTUS_DATA --resume models/cantus/checkpoint_latest.pt" \
-    --timeout-s 43200 --retries 1
-else
-  echo "Cantus-Paar-Manifest fehlt (data/cantus_pairs/manifest.jsonl) — R4 uebersprungen (datenblockiert, SOTA-M14)."
-fi
+R --name c2_cantus_finetune --ckpt-dir models/cantus --phase fine_tune \
+    --cmd "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True $PY -B scripts/train_cantus.py --phase=fine_tune --preset=full --singmos-loss --epochs=30 --batch-size 2 --grad-accum 4 --data $CANTUS_DATA --resume models/cantus/checkpoint_latest.pt" \
+    --resume-cmd "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True $PY -B scripts/train_cantus.py --phase=fine_tune --preset=full --singmos-loss --epochs=30 --batch-size 2 --grad-accum 4 --data $CANTUS_DATA --resume models/cantus/checkpoint_latest.pt" \
+    --timeout-s 43200 --retries 1 || exit $?
 
 # domain_adapt braucht ECHTE degradierte Vocal-Paare; die synthetischen
 # cantus_pairs sind dafuer die falsche Domaene (§V7 (copilot-instructions.md)).
@@ -109,9 +111,10 @@ if [ -n "$CANTUS_REAL" ]; then
   R --name c2_cantus_domain --ckpt-dir models/cantus --phase domain_adapt \
     --cmd "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True $PY -B scripts/train_cantus.py --phase=domain_adapt --preset=full --epochs=20 --batch-size 2 --grad-accum 4 --data $CANTUS_REAL --resume models/cantus/checkpoint_latest.pt" \
     --resume-cmd "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True $PY -B scripts/train_cantus.py --phase=domain_adapt --preset=full --epochs=20 --batch-size 2 --grad-accum 4 --data $CANTUS_REAL --resume models/cantus/checkpoint_latest.pt" \
-    --timeout-s 43200 --retries 1
+    --timeout-s 43200 --retries 1 || exit $?
 else
   echo "Reale degradierte Vocal-Paare fehlen (data/cantus_real, data/real_degraded_vocals) — R5 uebersprungen (datenblockiert, SOTA-M14)."
+  if [ "$kette_rc" -eq 0 ]; then kette_rc=2; fi
 fi
 
 echo "=== R6: KP-10 RT60-Regressor ==="
@@ -138,3 +141,4 @@ else
   echo "Symphonia-Manifest fehlt — R7 uebersprungen (datenblockiert)"
 fi
 echo "=== KETTE-1-ENDE ==="
+exit "$kette_rc"

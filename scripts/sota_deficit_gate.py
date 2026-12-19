@@ -23,6 +23,7 @@ Symptom).
 Nutzung:
   python scripts/sota_deficit_gate.py             # fail-closed (Exit 1 bei Verstoß)
   python scripts/sota_deficit_gate.py --json      # Maschinen-Ausgabe
+  python scripts/sota_deficit_gate.py --abschluss # zusätzlich keine offenen/laufenden Defizite
 """
 
 from __future__ import annotations
@@ -73,6 +74,7 @@ HEADER_CELLS: tuple[str, ...] = ("ID", "Artefakt", "Klasse", "Domäne", "Evidenz
 FLAG_DATEI_REL = Path("backend") / "core" / "music_model_flags.py"
 PARITY_REL = Path(".github") / "WETTBEWERBS_PARITAET.md"
 PHASEN_REL = Path("backend") / "core" / "phases"
+INFRA_REL = Path("backend") / "core"  # P5: Infrastruktur-Module `phase_*.py` (D-K4-18)
 
 
 @dataclass(frozen=True)
@@ -386,6 +388,39 @@ def validate_phase_coverage(root: Path = ROOT) -> list[str]:
     return problems
 
 
+def validate_infra_coverage(root: Path = ROOT) -> list[str]:
+    """K4-Vollständigkeits-Prüfung (P5): jedes Infra-Modul `backend/core/phase_*.py`
+    ist gebucht.
+
+    Kriterium (D-K4-18, Scope-Entscheidung Option a nach D-K4-12-Muster): Der
+    Modul-Name (``phase_…`` ohne ``.py``) erscheint wörtlich in mindestens einer
+    der drei kanonischen Buchungs-Quellen (Register, Parität, B3-Beschluss-/
+    Mess-Belege). Enumeration = ``backend/core/phase_*.py`` (NICHT das
+    Phasen-Unterverzeichnis ``backend/core/phases/``, das ist P4). Ohne lokalen
+    ``backend/core`` (CI-Checkout ohne backend) gibt es nichts zu prüfen.
+    """
+    infra_dir = root / INFRA_REL
+    if not infra_dir.is_dir():
+        return []
+    module = sorted(p.name[:-3] for p in infra_dir.glob("phase_*.py"))
+    if not module:
+        return []
+    register_path = root / REGISTER.relative_to(ROOT)
+    register_text = register_path.read_text(encoding="utf-8") if register_path.is_file() else ""
+    parity_path = root / PARITY_REL
+    parity_text = parity_path.read_text(encoding="utf-8") if parity_path.is_file() else ""
+    b3_text = _b3_beleg_text(root)
+    problems: list[str] = []
+    for mod in module:
+        gebucht = mod in register_text or mod in parity_text or mod in b3_text
+        if not gebucht:
+            problems.append(
+                f"(P5) Infra-Modul `{mod}`: keine Register-Zeile, Paritäts-Zeile oder "
+                f"B3-Beschluss-Beleg — Buchungs-Pflicht (D-K4-18)"
+            )
+    return problems
+
+
 def _b3_beleg_text(root: Path) -> str:
     """Rohtext aller B3-Beschluss- und Mess-Belege (Namen-Suche)."""
     verzeichnis = root / "docs" / "reports" / "current"
@@ -454,11 +489,14 @@ def audit(register_path: Path = REGISTER, root: Path = ROOT) -> dict:
         + validate_path_coverage(root)
         + validate_flag_coverage(root)
         + validate_phase_coverage(root)
+        + validate_infra_coverage(root)
     )
     return {
         "register": str(register_path),
         "entries": len(entries),
         "classes": sorted(set(declared)),
+        "status_counts": {status: sum(e.status == status for e in entries) for status in STATUS_ENUM},
+        "pending_ids": [e.id for e in entries if e.status in ("offen", "in-arbeit")],
         "violations": violations,
     }
 
@@ -468,19 +506,25 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="SOTA-Defizit-Register-Gate (WP-0)")
     parser.add_argument("--register", default=str(REGISTER), help="Pfad zum Defizit-Register")
     parser.add_argument("--json", action="store_true", help="Ergebnis als JSON ausgeben")
+    parser.add_argument("--abschluss", action="store_true", help="Auch offene und laufende Defizite als Fehler werten")
     parser.add_argument("--quiet", action="store_true", help="Nur Exit-Code, keine Ausgabe")
     args = parser.parse_args(argv)
 
     result = audit(Path(args.register))
+    pending = result.get("pending_ids", [])
+    if args.abschluss and pending:
+        result["violations"].append(f"(Abschluss) {len(pending)} Defizite nicht abgeschlossen: {', '.join(pending)}")
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif not args.quiet:
         print(f"SOTA-Defizit-Register: {result['entries']} Einträge, Klassen {', '.join(result['classes']) or '—'}")
+        if "status_counts" in result:
+            print("  " + ", ".join(f"{count} {status}" for status, count in result["status_counts"].items()))
         if result["violations"]:
             for violation in result["violations"]:
                 print(f"  ❌ {violation}")
         else:
-            print("  ✅ keine Verstöße")
+            print("  ✅ keine Registerverstöße (kein Klangnachweis)")
     return 1 if result["violations"] else 0
 
 

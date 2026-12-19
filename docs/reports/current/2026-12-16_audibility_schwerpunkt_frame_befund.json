@@ -1,0 +1,247 @@
+{
+  "schema": "aurik.audibility_schwerpunkt_frame_befund/1",
+  "register": "D-K3-184",
+  "aurik_version": "10.15.4",
+  "seed": 7,
+  "sr": 48000,
+  "kontext_frame_median_db_stationaer": 35.95,
+  "faelle": {
+    "stationaer_rest_gleich_kontext": {
+      "alt": {
+        "delta_db": 7.75,
+        "threshold_db": 24.48,
+        "overshoot_db": -16.73,
+        "audible": false,
+        "objective_met": true
+      },
+      "neu": {
+        "delta_db": 35.94,
+        "threshold_db": 24.48,
+        "overshoot_db": 11.45,
+        "audible": true,
+        "objective_met": false
+      }
+    },
+    "treue_inversion_rest_minus_2x": {
+      "alt": {
+        "delta_db": 13.77,
+        "threshold_db": 24.48,
+        "overshoot_db": -10.71,
+        "audible": false,
+        "objective_met": true
+      },
+      "neu": {
+        "delta_db": 41.96,
+        "threshold_db": 24.48,
+        "overshoot_db": 17.47,
+        "audible": true,
+        "objective_met": false
+      }
+    },
+    "treue_null_rest_minus_1x": {
+      "alt": {
+        "delta_db": 7.75,
+        "threshold_db": 24.48,
+        "overshoot_db": -16.73,
+        "audible": false,
+        "objective_met": true
+      },
+      "neu": {
+        "delta_db": 35.94,
+        "threshold_db": 24.48,
+        "overshoot_db": 11.45,
+        "audible": true,
+        "objective_met": false
+      }
+    },
+    "treue_identitaet_rest_0": {
+      "alt": {
+        "delta_db": -200.0,
+        "threshold_db": 0.0,
+        "overshoot_db": -200.0,
+        "audible": false,
+        "objective_met": true
+      },
+      "neu": {
+        "delta_db": -200.0,
+        "threshold_db": 0.0,
+        "overshoot_db": -200.0,
+        "audible": false,
+        "objective_met": true
+      }
+    },
+    "treue_rauschen_minus40db": {
+      "alt": {
+        "delta_db": -26.2,
+        "threshold_db": 24.48,
+        "overshoot_db": -50.68,
+        "audible": false,
+        "objective_met": true
+      },
+      "neu": {
+        "delta_db": 0.87,
+        "threshold_db": 24.48,
+        "overshoot_db": -23.61,
+        "audible": false,
+        "objective_met": true
+      }
+    },
+    "klick_pos1000": {
+      "alt": {
+        "delta_db": 9.14,
+        "threshold_db": -13.51,
+        "overshoot_db": 22.66,
+        "audible": true,
+        "objective_met": false
+      },
+      "neu": {
+        "delta_db": 26.34,
+        "threshold_db": -13.51,
+        "overshoot_db": 39.85,
+        "audible": true,
+        "objective_met": false
+      }
+    },
+    "klick_pos20000": {
+      "alt": {
+        "delta_db": 9.14,
+        "threshold_db": -13.51,
+        "overshoot_db": 22.66,
+        "audible": true,
+        "objective_met": false
+      },
+      "neu": {
+        "delta_db": 26.34,
+        "threshold_db": -13.51,
+        "overshoot_db": 39.85,
+        "audible": true,
+        "objective_met": false
+      }
+    },
+    "klick_pos47000": {
+      "alt": {
+        "delta_db": 9.14,
+        "threshold_db": -13.51,
+        "overshoot_db": 22.66,
+        "audible": true,
+        "objective_met": false
+      },
+      "neu": {
+        "delta_db": 26.34,
+        "threshold_db": -13.51,
+        "overshoot_db": 39.85,
+        "audible": true,
+        "objective_met": false
+      }
+    }
+  },
+  "golden_ear_neu": [
+    {
+      "defect_class": "shellac_sprung",
+      "target_margin_db": -6.0,
+      "measured_margin_db": -6.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "shellac_sprung",
+      "target_margin_db": 0.0,
+      "measured_margin_db": 0.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "shellac_sprung",
+      "target_margin_db": 4.0,
+      "measured_margin_db": 4.0,
+      "drift_db": 0.0,
+      "audible": true
+    },
+    {
+      "defect_class": "shellac_knister",
+      "target_margin_db": -6.0,
+      "measured_margin_db": -6.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "shellac_knister",
+      "target_margin_db": 0.0,
+      "measured_margin_db": 0.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "shellac_knister",
+      "target_margin_db": 4.0,
+      "measured_margin_db": 4.0,
+      "drift_db": 0.0,
+      "audible": true
+    },
+    {
+      "defect_class": "bandklemmung",
+      "target_margin_db": -6.0,
+      "measured_margin_db": -6.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "bandklemmung",
+      "target_margin_db": 0.0,
+      "measured_margin_db": -0.0,
+      "drift_db": -0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "bandklemmung",
+      "target_margin_db": 4.0,
+      "measured_margin_db": 4.0,
+      "drift_db": 0.0,
+      "audible": true
+    },
+    {
+      "defect_class": "digital_dropout_kette",
+      "target_margin_db": -6.0,
+      "measured_margin_db": -6.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "digital_dropout_kette",
+      "target_margin_db": 0.0,
+      "measured_margin_db": -0.0,
+      "drift_db": -0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "digital_dropout_kette",
+      "target_margin_db": 4.0,
+      "measured_margin_db": 4.0,
+      "drift_db": 0.0,
+      "audible": true
+    },
+    {
+      "defect_class": "bandrauschen",
+      "target_margin_db": -6.0,
+      "measured_margin_db": -6.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "bandrauschen",
+      "target_margin_db": 0.0,
+      "measured_margin_db": 0.0,
+      "drift_db": 0.0,
+      "audible": false
+    },
+    {
+      "defect_class": "bandrauschen",
+      "target_margin_db": 4.0,
+      "measured_margin_db": 4.0,
+      "drift_db": 0.0,
+      "audible": true
+    }
+  ],
+  "golden_ear_alt_befund": "measured_margin_db = 6.0 für jede Klasse und jedes Ziel (Echo von margin_db), audible True, drift 12/6/2 dB",
+  "produktionswirkung": "signalneutral: einziger Produktionsverbraucher declick_core._log_repair_objective (Report-Log); golden_ear_corpus ohne Produktionsaufrufer"
+}

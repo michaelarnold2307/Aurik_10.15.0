@@ -2,8 +2,8 @@
 
 Reine Funktionen über result.metadata (kein PySide-Import → unit-testbar).
 Konsumierte Keys (aus unified_restorer_v3.py):
-  * metadata["audibility_gate"] = {gate_passed, threshold, n_audible_unmasked,
-    n_masked, n_resolved, improvable_types, …}
+  * metadata["defect_residual_audibility"] (vormals "audibility_gate") =
+    {gate_passed, gate_verified, threshold, n_audible_unmasked, n_masked, n_resolved, improvable_types, …}
   * metadata["einladungs_gate_passed"/"_corrected"/"_sharpness_jump"/…]
   * metadata["wohlklang_ordnung"] = {status, violated_goals, detail, violations}
   * metadata["vocal_drive_*"] (vocal_drive_telemetry-Felder)
@@ -18,7 +18,9 @@ from Aurik10.i18n import t
 
 
 def _ag(meta: dict) -> dict:
-    v = meta.get("audibility_gate") or {}
+    v = meta.get("defect_residual_audibility")
+    if v is None:
+        v = meta.get("audibility_gate")
     return v if isinstance(v, dict) else {}
 
 
@@ -85,6 +87,7 @@ def hearing_gate_status(meta: dict) -> str:
         # Lokale Kandidaten können von nachgelagerten Gates verworfen worden sein.
         or bool(phase_violations)
         or ag.get("gate_passed") is not True
+        or ag.get("gate_verified") is not True
         or _wo(meta).get("status") != "PASS"
         or (meta.get("einladungs_gate_passed") is not True and _inv(meta).get("passed") is not True)
     ):
@@ -106,7 +109,7 @@ def hearing_gates_details(meta: dict) -> list[str]:
     ag = _ag(meta)
     wo = _wo(meta)
     if ag:
-        if ag.get("gate_passed") is True:
+        if ag.get("gate_passed") is True and ag.get("gate_verified") is True:
             out.append(t("hearing.audibility_passed"))
         elif ag.get("gate_passed") is False:
             out.append(t("hearing.audibility_residual"))

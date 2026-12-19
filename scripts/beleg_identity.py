@@ -213,6 +213,13 @@ def hearing_render_identity(spec: HearingRenderSpec) -> dict[str, Any]:
             }
         )
     )
+    if spec.channel == "goosebumps_mdem":
+        from plugins.apollo_phase0_integration import phase0_render_binding
+
+        binding = phase0_render_binding()
+        if not binding or not binding.get("digest"):
+            raise ValueError("D-K3-65: Phase-0-Bindung für den UV3-Vergleich fehlt")
+        identity["phase0_render_binding"] = {"schema": binding["schema"], "digest": binding["digest"]}
     return identity
 
 
@@ -264,6 +271,16 @@ def _hearing_render_worker(spec: HearingRenderSpec, source: Path) -> tuple[np.nd
         raise ValueError("Renderausgabe nicht endlich oder nicht längen-/layouttreu")
     if np.array_equal(*outputs):
         raise ValueError("Render ist A=B: kein unterscheidbares Hörpaar")
+    from scripts.pruefe_stimuli_gesundheit import hat_pegel_loch, ist_zerstoert, pegel_loch_db, rechteck_signatur
+
+    for role, data in zip(("Bestand", "Kandidat"), outputs, strict=True):
+        signature = rechteck_signatur(data)
+        if signature is None or ist_zerstoert(signature):
+            raise ValueError(f"{role}: stummer oder zerstörter Hörstimulus")
+    if "class" in spec.parameters:
+        hole = pegel_loch_db(outputs[0], outputs[1], spec.sample_rate)
+        if hole is None or hat_pegel_loch(hole):
+            raise ValueError("Witness-Vergleich: Pegel-Loch oder keine vergleichbaren Musikfenster")
     if stamps != _render_stamps(spec, source) or identity != hearing_render_identity(spec):
         raise ValueError("Code, Quelle oder Modell während des Renderns verändert; Beleg verworfen")
     evidence = {
