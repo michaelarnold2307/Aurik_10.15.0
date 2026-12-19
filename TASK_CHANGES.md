@@ -1,6 +1,6 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-19 16:38 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-19 17:05 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
@@ -8,9 +8,9 @@
 | Status | Pfad | Art |
 |---|---|---|
 | M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
-| M | `TASK_CHANGES.md` | modifiziert |
-| M | `docs/PLAN_ABSCHLUSS_MAXIMALE_PRODUKTREIFE.md` | modifiziert |
-| M | `docs/reports/current/2026-12-19_n7_n12_freigabevorlage.md` | modifiziert |
+| A | `docs/reports/current/2026-12-19_beschaffung_declip_hf.md` | neu |
+| M | `scripts/pruefe_stimuli_gesundheit.py` | modifiziert |
+| M | `tests/unit/test_pruefe_stimuli_gesundheit.py` | modifiziert |
 
 ## Entscheidungen
 

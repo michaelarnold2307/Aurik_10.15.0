@@ -197,6 +197,16 @@ def test_schmalband_durchreichung_kein_befund() -> None:
     assert hat_schmalband_artefakt(None) is False
 
 
+def test_dateien_modus_gesund_exit_0(tmp_path: Path) -> None:
+    """Regression: --dateien-Modus mit gesunden Dateien darf nicht an n_schmalband scheitern (Bug 2026-12-19)."""
+    p = tmp_path / "gesund.wav"
+    sf.write(str(p), _musik(11), SR, subtype="PCM_24")
+    assert main(["--dateien", str(p)]) == 0
+    kaputt = tmp_path / "kaputt.wav"
+    sf.write(str(kaputt), _rechteck(_musik(12)), SR, subtype="PCM_24")
+    assert main(["--dateien", str(kaputt)]) == 3
+
+
 def test_sitzung_schmalband_nur_fuer_witness_fail_closed(tmp_path: Path) -> None:
     """D-K3-180-Muster: Schmalband-Artefakt sperrt witness_*-Paare, sonst report-only."""
     sitzung = tmp_path / "sitzung_z"

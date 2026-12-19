@@ -368,6 +368,7 @@ def main(argv: list[str] | None = None) -> int:
         ergebnisse = [pruefe_datei(p) for p in args.dateien]
         n_zerstoert = sum(1 for e in ergebnisse if e["zerstoert"])
         n_loch = 0
+        n_schmalband = 0
         for e in ergebnisse:
             logger.info("%s %s %s", "ZERSTÖRT" if e["zerstoert"] else "gesund", e["signatur"], e["datei"])
 
