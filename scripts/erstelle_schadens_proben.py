@@ -626,6 +626,15 @@ def main(argv: list[str] | None = None) -> int:
         if r not in REZEPTE:
             print(f"Unbekanntes Rezept: {r} (erlaubt: {REZEPTE})")
             return 2
+    if not args.float32 and any(r in ("clipping", "clipping_severe") for r in rezepte):
+        # Int16-Befund 2026-12-20 (D-K4-1): PCM_16 spaltet das 0,9-Plateau in
+        # ±29489/±29490 und zerstückelt schwere Flat-Top-Läufe — Trigger-Material
+        # (Phase-07-Challenger) verlangt Float32-WAV. Nur Warnung: Bestands-Korpora
+        # bleiben PCM_16 und bit-identisch (§G5 (copilot-instructions.md)).
+        logger.warning(
+            "PCM_16-Ausgabe kann Flat-Top-Läufe zerstückeln (int16 spaltet das Plateau "
+            "in ±29489/±29490; Befund 2026-12-20) — für Trigger-Material --float32 verwenden"
+        )
 
     manifest: dict = {
         "schema": "aurik.schadensproben/1",

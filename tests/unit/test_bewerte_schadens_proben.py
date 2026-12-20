@@ -230,3 +230,97 @@ def test_float32_paket_haelt_schwere_laeufe_ganz(tmp_path) -> None:
         lauf = lauf + 1 if m else 0
         laengster = max(laengster, lauf)
     assert laengster >= int(0.05 * sr), f"Float32-Datei zerstückelt den schweren Lauf: {laengster} Samples"
+    # Int16-Warnung (Befund 2026-12-20): PCM_16 + Clipping-Rezept muss warnen,
+    # damit Trigger-Material nicht stillschweigend fragmentiert wird.
+    aus_pcm = tmp_path / "aus_pcm"
+    r_warn = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(skript),
+            "--verzeichnis",
+            str(tmp_path),
+            "--ausgang",
+            str(aus_pcm),
+            "--rezepte",
+            "clipping_severe",
+            "--nur-schaden",
+            "--sekunden",
+            "0",
+            "--songs",
+            "1",
+            "--seed",
+            "42",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert r_warn.returncode == 0
+    assert "PCM_16-Ausgabe kann Flat-Top" in r_warn.stderr, "Warnung fehlt bei PCM_16 + Clipping-Rezept"
+
+
+def test_declip_trigger_preflight_filtert_fragmentierte_dateien(tmp_path) -> None:
+    """D-K4-1-Lauf-Vermeidung: das statische Preflight muss fragmentierte
+    (int16-) Dateien OHNE Modell-Lauf erkennen und Float32-Dateien bestehen
+    lassen — bevor Probe/Render Minuten verbrennen (Befundkette 2026-12-20)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import numpy as np
+    import soundfile as sf
+
+    from scripts.declip_trigger_preflight import pruefe_datei
+
+    sr = 48000
+    # 30 s: die 3 schweren Fenster decken sonst ~20 % eines Kurzsignals ab und
+    # drücken den Crest unter 2,0 — auf echten Titeln sind es <0,2 %.
+    t = np.arange(sr * 30, dtype=np.float32) / sr
+    # Musik-ähnliche Quelle: bandbegrenztes Rauschen mit Laut/Leise-Hüllkurve.
+    # Ein Sinus wäre ungeeignet: seine Hüllkurve drückt das 93. Perzentil weit
+    # unter den Peak → der 0,9-Normierungsfaktor verstärkt das Gesamtsignal →
+    # Ausgangs-Crest kollabiert (gemessen: 1,97). Rauschform ergibt Crest 2,18.
+    rng_src = np.random.default_rng(7)
+    heiss = rng_src.normal(0, 1, sr * 30).astype(np.float32)
+    heiss = np.convolve(heiss, np.ones(64, dtype=np.float32) / 64, mode="same")
+    env = (0.1 + 0.9 * np.sin(2 * np.pi * 0.1 * t) ** 2).astype(np.float32)
+    heiss = (heiss * env).astype(np.float32)
+    heiss = (heiss / np.max(np.abs(heiss)) * 0.9).astype(np.float32)
+    sf.write(str(tmp_path / "quelle.wav"), heiss, sr)
+    skript = str(Path(__file__).resolve().parents[2] / "scripts" / "erstelle_schadens_proben.py")
+
+    def generiere(aus: Path, float32: bool) -> Path:
+        cmd = [
+            sys.executable,
+            "-B",
+            skript,
+            "--verzeichnis",
+            str(tmp_path),
+            "--ausgang",
+            str(aus),
+            "--rezepte",
+            "clipping_severe",
+            "--nur-schaden",
+            "--sekunden",
+            "0",
+            "--songs",
+            "1",
+            "--seed",
+            "42",
+        ]
+        if float32:
+            cmd.append("--float32")
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+        assert r.returncode == 0, r.stderr[-500:]
+        return next(aus.glob("*.wav"))
+
+    gut = pruefe_datei(generiere(tmp_path / "aus_f32", True))
+    assert gut["ok"], f"Float32-Datei muss bestehen: {gut['fehler']}"
+    assert gut["lauf_max_ms"] >= 50.0
+    schlecht = pruefe_datei(generiere(tmp_path / "aus_pcm16", False))
+    assert not schlecht["ok"], "int16-Datei muss durchfallen"
+    # int16 ergibt exakt 2 Nachbar-Level (29489/29490) — der Lauf-Kriterium-Check
+    # fängt die Zerstückelung (Fenster < 50 ms), nicht der >2-Ebenen-Check.
+    assert any("Lauf" in f for f in schlecht["fehler"]), schlecht["fehler"]
