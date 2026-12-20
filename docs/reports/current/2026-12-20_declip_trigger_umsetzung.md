@@ -89,11 +89,16 @@ Damit die heute bezahlten Lehrgelder nicht noch einmal bezahlt werden:
    aufgefallen. Nur Dateien mit Exit 0 gehen in Probe/Render.
 2. **Generator-Warnung:** PCM_16 + clipping/clipping_severe warnt jetzt —
    Trigger-Material immer mit `--float32` erzeugen (Bestand bleibt PCM_16).
-3. **Render pro Datei:** die Challenger-Akzeptanz ist über Format-Varianten
-   instabil (Du bist der Größte und Gdansk kippten JA→NEIN); ein Batch-Render
-   bricht beim ersten Reject alles ab. Der gebundene Render wird je Datei
-   einzeln aufgerufen (`--dateien <datei> --anzahl 1`), Rejects kosten dann
-   nur die eine Datei.
+3. **Render-Blöcke aus bestätigten Dateien:** die Challenger-Akzeptanz ist
+   über Format-Varianten instabil (Du bist der Größte und Gdansk kippten
+   JA→NEIN); ein Block bricht beim ersten Reject ab. Der gebundene Block
+   verlangt ≥ 6 Dateien pro Aufruf (Signifikanz-Regel `n_fuer_signifikanz()`,
+   Einzel-Datei-Aufrufe blockt die CLI). Praktische Regel: Preflight + Probe
+   VOR dem Block, Block nur aus probierten Trigger-Dateien; das
+   Manifest-Dedup (`_belegte_titel`) erlaubt Nachlegen weiterer Dateien ohne
+   Neu-Render der fertigen. **HAUPT-BLOCK GESTARTET 2026-12-20 19:11**
+   (6 Dateien, `--anzahl 6 --seed 42`, `/tmp/declip_render.log`);
+   Gegen-Block folgt nach Probe der 2 Pool-Titel.
 4. **GPU-Stall-Entscheidungsregel:** lange GPU-Läufe bekommen einen
    45-min-Stall-Wachhund; bei Stall mit MIOpen-GEMM-Fallback-Loops
    (Titel 1, 2026-12-20: 3,7 h + 45 min) wird automatisch auf CPU gewechselt
