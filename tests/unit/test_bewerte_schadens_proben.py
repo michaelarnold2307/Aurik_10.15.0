@@ -96,3 +96,40 @@ def test_main_fail_closed_ohne_manifest(tmp_path, capsys) -> None:
 
     assert main(["--verzeichnis", str(tmp_path)]) == 2
     assert "FEHLT" in capsys.readouterr().out
+
+
+def test_schaden_rezepte_bleiben_unter_vollaussteuerung() -> None:
+    """D-K3-187-Wurzel: Klicker/Rauschen dürfen heiße Quellen nicht übersteuern.
+
+    Gemessen 2026-12-20: 4/13 Sweep-Korpus-Titel hatten Peak 1,12–1,27 —
+    übersteuerte Stimuli. Die End-Peak-Decke (0,99, lineare Skalierung) in
+    `schaden_rezept` muss für alle Rezepte gelten, ohne das kalibrierte
+    Clipping-Rezept (Peak exakt 0,9) zu verändern.
+    """
+    from scripts.erstelle_schadens_proben import schaden_rezept
+
+    sr = 48000
+    t = np.arange(sr * 8, dtype=np.float32) / sr
+    heiss = (0.9 * np.sin(2 * np.pi * 220 * t) + 0.8 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    heiss *= (0.5 + 0.5 * np.sin(2 * np.pi * 0.5 * t)).astype(np.float32)
+    for rezept in (
+        "vinyl",
+        "kassette",
+        "clipping",
+        "hum",
+        "wowflutter",
+        "kompression",
+        "kammfilter",
+        "verzerrung",
+        "clicks",
+        "pitch_drift",
+        "dropout",
+        "raum",
+        "amp_drift",
+    ):
+        y = schaden_rezept(heiss.copy(), rezept, np.random.default_rng(7))
+        peak = float(np.max(np.abs(y)))
+        assert peak <= 0.9905, f"{rezept} übersteuert: Peak {peak:.3f}"
+    # Clipping-Rezept behält seine kalibrierte Decke (0,9) — Pin gegen Regression
+    y_clip = schaden_rezept(heiss.copy(), "clipping", np.random.default_rng(7))
+    assert float(np.max(np.abs(y_clip))) == pytest.approx(0.9, abs=1e-6)

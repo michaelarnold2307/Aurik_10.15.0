@@ -305,7 +305,23 @@ def _warne_uebersteuerung(audio: np.ndarray, pfad: Path) -> None:
 
 
 def schaden_rezept(x: np.ndarray, rezept: str, rng) -> np.ndarray:
-    """Komposit-Schaden — deterministisch über rng (§G5 (copilot-instructions.md))."""
+    """Komposit-Schaden + End-Peak-Decke 0,99 (D-K3-187-Wurzel, D-K3-181-Muster).
+
+    Deterministisch über rng (§G5 (copilot-instructions.md)). Klicker/Rauschen
+    addieren Energie auf heiße Quellen — ohne Decke entstehen Übersteuerungs-
+    Stimuli (Peak > 1,0; gemessen 2026-12-20 auf 4/13 Sweep-Korpus-Titeln bis
+    1,27). Lineare Skalierung statt Hard-Clip: keine neuen Flat-Tops; das
+    Clipping-Rezept (kalibrierter Peak 0,9) bleibt unberührt.
+    """
+    y = _schaden_rezept_roh(x, rezept, rng)
+    _pk = float(np.max(np.abs(y)))
+    if _pk > 0.99:
+        y = (y / _pk * 0.99).astype(np.float32)
+    return y
+
+
+def _schaden_rezept_roh(x: np.ndarray, rezept: str, rng) -> np.ndarray:
+    """Roh-Rezepte ohne Decke — wird nur über schaden_rezept aufgerufen."""
     from scripts.ohr_panel import defekt_variante
 
     x = np.asarray(x, dtype=np.float32)

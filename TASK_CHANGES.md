@@ -1,6 +1,6 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-20 09:57 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-20 11:03 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
@@ -8,7 +8,10 @@
 | Status | Pfad | Art |
 |---|---|---|
 | M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
-| A | `docs/reports/current/2026-12-20_daten_versorgung_audit.md` | neu |
+| M | `TASK_CHANGES.md` | modifiziert |
+| A | `docs/reports/current/2026-12-20_dk3187_forensik_hypothesen.md` | neu |
+| M | `scripts/erstelle_schadens_proben.py` | modifiziert |
+| M | `tests/unit/test_bewerte_schadens_proben.py` | modifiziert |
 
 ## Entscheidungen
 
