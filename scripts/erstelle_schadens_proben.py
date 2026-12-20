@@ -562,6 +562,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mode", default="balanced", help="Denker-Modus (balanced/…), nur Restauration")
     ap.add_argument("--nur-schaden", action="store_true", help="Nur beschädigen, KEINE Restauration (sofort)")
     ap.add_argument(
+        "--float32",
+        action="store_true",
+        help=(
+            "Schaden als Float32-WAV schreiben (D-K4-1-Trigger-Material: int16-Quantisierung "
+            "spaltet sonst das 0,9-Plateau in zwei Nachbar-Level und zerstückelt die schweren "
+            "Flat-Top-Läufe; Bestand bleibt PCM_16)"
+        ),
+    )
+    ap.add_argument(
         "--sweep-korpus",
         action="store_true",
         help="Volltitel-Korpus mit Quellenbelegen und einem Rezept je Song; braucht --nur-schaden --sekunden 0 --songs >=10",
@@ -595,6 +604,12 @@ def main(argv: list[str] | None = None) -> int:
     # CPU-Vertrag VOR allen backend-Importen (GPU-Kette läuft parallel).
     os.environ.setdefault("AURIK_FORCE_CPU", "1")
     os.environ.setdefault("AURIK_NO_RT_LIMIT", "1")
+
+    # D-K4-1-Trigger-Material (2026-12-20): int16-Quantisierung spaltet das
+    # 0,9-Plateau in zwei Nachbar-Level (±0,9·32767 → 29489/29490) und
+    # zerstückelt die schweren Flat-Top-Läufe — Float32-WAV hält die Pins
+    # exakt. Bestand (PCM_16) bleibt Default und bit-identisch.
+    _subtype = "FLOAT" if getattr(args, "float32", False) else None
 
     import soundfile as sf
 
@@ -664,9 +679,9 @@ def main(argv: list[str] | None = None) -> int:
             _warne_uebersteuerung(schaden, schaden_pfad)
             if rezept == "stereo_imbalance":
                 # (C, N) → (Frames, Kanäle) für sf.write — Stereo bleibt Stereo.
-                sf.write(str(schaden_pfad), _schreib_layout(schaden), SR)
+                sf.write(str(schaden_pfad), _schreib_layout(schaden), SR, subtype=_subtype)
             else:
-                sf.write(str(schaden_pfad), schaden, SR)
+                sf.write(str(schaden_pfad), schaden, SR, subtype=_subtype)
             restauriert_pfad: Path | None = None
             if not args.nur_schaden:
                 restored = restauriere_schnipsel(schaden, SR, str(schaden_pfad), args.mode)

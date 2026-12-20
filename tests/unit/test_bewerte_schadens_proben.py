@@ -171,3 +171,62 @@ def test_clipping_severe_hat_schwere_flat_top_laeufe() -> None:
     y_basis = schaden_rezept(heiss.copy(), "clipping", np.random.default_rng(11))
     assert laengster_lauf(y_basis) < int(0.05 * sr), "Basis-Rezept darf keine schweren Läufe bekommen"
     assert float(np.max(np.abs(y_basis))) == pytest.approx(0.9, abs=1e-6)
+
+
+def test_float32_paket_haelt_schwere_laeufe_ganz(tmp_path) -> None:
+    """D-K4-1-Trigger-Material: PCM_16-Quantisierung spaltet das 0,9-Plateau
+    (±0,9·32767 → 29489/29490) und zerstückelt die schweren Flat-Top-Läufe
+    (gemessen 2026-12-20: 5,6 ms statt 190 ms auf int16-Dateien). `--float32`
+    muss die Pins exakt halten, damit der längste Lauf an der Phasen-Schwelle
+    (p99,5) die Fensterlänge behält.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import soundfile as sf
+
+    sr = 48000
+    t = np.arange(sr * 2, dtype=np.float32) / sr
+    heiss = (0.9 * np.sin(2 * np.pi * 220 * t) + 0.8 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    heiss *= (0.5 + 0.5 * np.sin(2 * np.pi * 0.5 * t)).astype(np.float32)
+    quell = tmp_path / "quelle.wav"
+    sf.write(str(quell), heiss, sr)
+    aus = tmp_path / "aus"
+    skript = Path(__file__).resolve().parents[2] / "scripts" / "erstelle_schadens_proben.py"
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(skript),
+            "--verzeichnis",
+            str(tmp_path),
+            "--ausgang",
+            str(aus),
+            "--rezepte",
+            "clipping_severe",
+            "--nur-schaden",
+            "--sekunden",
+            "0",
+            "--songs",
+            "1",
+            "--seed",
+            "42",
+            "--float32",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr[-600:]
+    datei = next(aus.glob("*.wav"))
+    a, _ = sf.read(str(datei), dtype="float64", always_2d=True)
+    x = a.mean(axis=1)
+    p995 = float(np.percentile(np.abs(x), 99.5))
+    mask = np.abs(x) >= p995 - 1e-6
+    lauf = laengster = 0
+    for m in mask:
+        lauf = lauf + 1 if m else 0
+        laengster = max(laengster, lauf)
+    assert laengster >= int(0.05 * sr), f"Float32-Datei zerstückelt den schweren Lauf: {laengster} Samples"
