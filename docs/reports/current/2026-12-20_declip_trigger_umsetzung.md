@@ -69,10 +69,33 @@ Trainings-Korpora (k398, rezepte, ganz, Declip-Alt-Paket) waren sauber —
 kein weiterer Bestand betroffen.
 
 ## 5. Bewertung
-
 - Die Erkenntnis „Challenger läuft mangels 50-ms-Läufen nie an" ist jetzt in
   eine **produktive Maßnahme** umgesetzt: Das Material, das den gebundenen
   §4-Render trägt, existiert, ist verifiziert und triggert den Kandidaten
   nachweislich (Boogie).
 - Offen: 12/12-Probe (läuft), ggf. Rezept-Verstärkung für einzelne Dateien,
   dann gebundener Render + §4-A/B nach dem Sweep.
+
+## 6. Lauf-Vermeidungs-Regeln (Erkenntnisse 2026-12-20, Commit `7c10a499`)
+
+Damit die heute bezahlten Lehrgelder nicht noch einmal bezahlt werden:
+
+1. **Statisches Trigger-Preflight VOR jedem Probe-/Render-Lauf:**
+   `scripts/declip_trigger_preflight.py --verzeichnis <paket>` prüft die
+   Phase-07-Eingangsbedingungen (Peak ≤ 0,99; Clip-Anteil ≥ 1 % an der
+   Histogramm-Schwelle P99,5; durchgehender Clip-Lauf ≥ 50 ms; Plateau-Ebene
+   dominant; Crest ≥ 2,0) ohne Modell-Lauf. Der Int16-Befund (PCM_16
+   zerstückelt Flat-Top-Läufe) wäre damit sofort statt nach drei Probe-Läufen
+   aufgefallen. Nur Dateien mit Exit 0 gehen in Probe/Render.
+2. **Generator-Warnung:** PCM_16 + clipping/clipping_severe warnt jetzt —
+   Trigger-Material immer mit `--float32` erzeugen (Bestand bleibt PCM_16).
+3. **Render pro Datei:** die Challenger-Akzeptanz ist über Format-Varianten
+   instabil (Du bist der Größte und Gdansk kippten JA→NEIN); ein Batch-Render
+   bricht beim ersten Reject alles ab. Der gebundene Render wird je Datei
+   einzeln aufgerufen (`--dateien <datei> --anzahl 1`), Rejects kosten dann
+   nur die eine Datei.
+4. **GPU-Stall-Entscheidungsregel:** lange GPU-Läufe bekommen einen
+   45-min-Stall-Wachhund; bei Stall mit MIOpen-GEMM-Fallback-Loops
+   (Titel 1, 2026-12-20: 3,7 h + 45 min) wird automatisch auf CPU gewechselt
+   statt erneut auf GPU zu starten. Der Wachhund killt die Python-PID direkt
+   (Subshell-Kill ließ den alten Sweep weiterlaufen — behobener Bug).

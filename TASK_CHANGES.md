@@ -1,16 +1,13 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-20 17:08 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-20 18:14 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `.github/FILE_REGISTRY.md` | modifiziert |
-| A | `scripts/declip_trigger_preflight.py` | neu |
-| M | `scripts/erstelle_schadens_proben.py` | modifiziert |
-| M | `tests/unit/test_bewerte_schadens_proben.py` | modifiziert |
+| M | `docs/reports/current/2026-12-20_declip_trigger_umsetzung.md` | modifiziert |
 
 ## Entscheidungen
 
