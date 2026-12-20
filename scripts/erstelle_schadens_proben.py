@@ -353,21 +353,25 @@ def _schaden_rezept_roh(x: np.ndarray, rezept: str, rng) -> np.ndarray:
         # PLUS schwere Flat-Top-Läufe. Der Phase-07-Challenger (A-SPADE-Klasse/
         # Musik-Kopf) läuft nur bei `has_severe_runs` = durchgehender Clip-Lauf
         # ≥ 50 ms (0,05·SR Samples). Reale schwere Übersteuerung = lauter
-        # Abschnitt komplett an der Decke: 2 Fenster à 60–150 ms werden auf das
-        # 0,9-Plateau gepinnt, Rail-to-Rail über die Nulldurchgänge hinweg
-        # (np.where statt sign: |y| bleibt konstant 0,9 ⇒ Masken-Lauf =
-        # Fensterlänge). Plateau-Decke 0,9 und Histogramm-Schwelle bleiben
-        # identisch zum Basis-Rezept; End-Peak-Decke 0,99 greift nicht
-        # (0,9 < 0,99).
+        # Abschnitt komplett an der Decke: 3 Fenster à 80–200 ms werden auf das
+        # Basis-Plateau gepinnt, Rail-to-Rail über die Nulldurchgänge hinweg
+        # (|y| bleibt konstant auf Plateau-Niveau ⇒ Masken-Lauf = Fensterlänge).
+        # Befund 2026-12-20 (gemessen): Literal 0,9 ergibt float32 0,89999998 —
+        # UNTER der adaptiven Histogramm-Schwelle 0,900024 ⇒ Fenster fielen aus
+        # der Clip-Maske (Läufe nur 3,4–4,7 ms). Das Fenster wird deshalb exakt
+        # auf das NACH der Normierung gemessene Basis-Plateau gepinnt
+        # (`_plateau = max(|y|)`), identischer float32-Wert ⇒ Schwelle schließt
+        # Fenster zuverlässig ein. End-Peak-Decke 0,99 greift nicht (0,9 < 0,99).
         _thr = float(np.percentile(np.abs(x), 93.0))
         y = np.clip(x, -_thr, _thr)
         y = (y / (float(np.abs(y).max()) + 1e-9) * 0.9).astype(np.float32)
+        _plateau = float(np.max(np.abs(y)))
         _n = y.shape[-1]
-        for _ in range(2):
-            _d = int(rng.integers(int(0.06 * SR), int(0.15 * SR)))
+        for _ in range(3):
+            _d = int(rng.integers(int(0.08 * SR), int(0.20 * SR)))
             _s = int(rng.integers(0, max(1, _n - _d)))
             _seg = y[..., _s : _s + _d]
-            y[..., _s : _s + _d] = np.where(_seg >= 0.0, 0.9, -0.9).astype(np.float32)
+            y[..., _s : _s + _d] = np.where(_seg >= 0.0, _plateau, -_plateau).astype(np.float32)
         return y
     if rezept == "mp3_128":
         return _mp3_128(x)

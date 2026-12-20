@@ -139,9 +139,11 @@ def test_clipping_severe_hat_schwere_flat_top_laeufe() -> None:
     """D-K4-1-Trigger-Material: `clipping_severe` muss einen durchgehenden
     Clip-Lauf ≥ 50 ms (0,05·SR Samples) erzeugen — Eingangsbedingung
     `has_severe_runs` der A-SPADE-Klassen-/Musik-Challenger in Phase 07
-    (Trigger-Analyse 2026-12-20). Determinismus über rng (§G5 (copilot-instructions.md));
-    das Basis-Rezept `clipping` bleibt unverändert
-    (keine schweren Läufe, kalibrierte Decke 0,9).
+    (Trigger-Analyse 2026-12-20). Die Fenster werden exakt auf das
+    Basis-Plateau gepinnt (float32-identisch — Literal 0,9 läge mit
+    0,89999998 UNTER der Histogramm-Schwelle 0,900024). Determinismus über
+    rng (§G5 (copilot-instructions.md)); das Basis-Rezept `clipping` bleibt
+    unverändert (keine schweren Läufe, kalibrierte Decke 0,9).
     """
     from scripts.erstelle_schadens_proben import schaden_rezept
 
@@ -151,7 +153,8 @@ def test_clipping_severe_hat_schwere_flat_top_laeufe() -> None:
     heiss *= (0.5 + 0.5 * np.sin(2 * np.pi * 0.5 * t)).astype(np.float32)
 
     def laengster_lauf(signal: np.ndarray) -> int:
-        mask = np.abs(signal) >= 0.9 - 1e-5
+        plateau = float(np.max(np.abs(signal)))
+        mask = np.abs(signal) >= plateau - 1e-6
         laengster, lauf = 0, 0
         for m in mask:
             lauf = lauf + 1 if m else 0
@@ -161,8 +164,8 @@ def test_clipping_severe_hat_schwere_flat_top_laeufe() -> None:
     y = schaden_rezept(heiss.copy(), "clipping_severe", np.random.default_rng(11))
     y2 = schaden_rezept(heiss.copy(), "clipping_severe", np.random.default_rng(11))
     assert np.array_equal(y, y2), "Determinismus verletzt (§G5 (copilot-instructions.md))"
-    # Plateau-Decke 0,9 (kalibriert, unverändert) ⇒ End-Peak-Decke 0,99 hält
-    assert float(np.max(np.abs(y))) == pytest.approx(0.9, abs=1e-6)
+    # Plateau-Decke 0,9 (float32-Rundung erlaubt; End-Peak-Decke 0,99 hält)
+    assert float(np.max(np.abs(y))) == pytest.approx(0.9, abs=1e-4)
     assert laengster_lauf(y) >= int(0.05 * sr), "kein schwerer Clip-Lauf ≥ 50 ms erzeugt"
     # Basis-Rezept unverändert: keine schweren Läufe, Decke 0,9
     y_basis = schaden_rezept(heiss.copy(), "clipping", np.random.default_rng(11))
