@@ -1,6 +1,6 @@
 {
   "schema": "aurik.train_job/1",
-  "run_id": "domain_adapt-20261216T174651Z-f8bbee",
+  "run_id": "domain_adapt-20261219T181241Z-4a24da",
   "name": "c2_cantus_domain",
   "phase": "domain_adapt",
   "seed": null,
@@ -10,19 +10,11 @@
   "retries": 1,
   "versuche": [
     {
-      "exit_code": 1,
-      "sekunden": 5.6,
+      "exit_code": 0,
+      "sekunden": 2013.8,
       "timed_out": false,
-      "output_tail": "ytorch/c10/hip/HIPAllocatorConfig.h:40.)\n  return t.to(\nTraceback (most recent call last):\n  File \"/media/michael/Software 4TB/Aurik_Standalone/scripts/train_cantus.py\", line 1190, in <module>\n    sys.exit(main())\n  File \"/media/michael/Software 4TB/Aurik_Standalone/scripts/train_cantus.py\", line 1186, in main\n    return train(args)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/scripts/train_cantus.py\", line 912, in train\n    model = create_cantus(**_model_kwargs(model_cfg)).to(device)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1384, in to\n    return self._apply(convert)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 934, in _apply\n    module._apply(fn)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 934, in _apply\n    module._apply(fn)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 934, in _apply\n    module._apply(fn)\n  [Previous line repeated 1 more time]\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 965, in _apply\n    param_applied = fn(param)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1370, in convert\n    return t.to(\ntorch.OutOfMemoryError: CUDA out of memory. Tried to allocate 20.00 MiB. GPU 0 has a total capacity of 23.98 GiB of which 0 bytes is free. Of the allocated memory 517.01 MiB is allocated by PyTorch, and 108.99 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)\n",
+      "output_tail": "htNorm.apply(module, name, dim)\nINFO backend.core.dsp.muq_mulan_torch_rocm: §SOTA-ML-V8 MuQ-MuLan-Audio-Turm auf ROCm geladen (Radeon RX 7900 XTX)\nINFO backend.core.ml_memory_budget: ml_memory_Grenze: 'FCPE' allocated 0.1 GB  →  total 0.1 / 10.4 GB used.\nINFO backend.core.ml_model_readiness: ml_model_readiness SELBSTTEST: 39/39 Checks validiert (0 Attribut-Fehler, 0 Import-Fehler)\nINFO backend.core.gpu_model_registry: §v10.40c GPU-Policy: fcpe.onnx → CPU erzwungen (Registry: cpu)\nINFO plugins.fcpe_plugin: fcpe_plugin: ONNX model geladen: fcpe.onnx (provider=CPUExecutionProvider)\nINFO backend.core.plugin_lifecycle_manager: PluginLifecycleManager: initialisiert (RAM eviction Schwelle 75 %)\nINFO backend.core.dsp.fcpe_torch_rocm: §SOTA-ML-V7 FCPE-Kern auf ROCm geladen (Radeon RX 7900 XTX)\nINFO __main__: epoch=1/20 val=2.8182 (best=inf)\nINFO __main__: epoch=2/20 val=2.5535 (best=2.8182)\nINFO __main__: epoch=3/20 val=2.5941 (best=2.5535)\nINFO __main__: epoch=4/20 val=2.6973 (best=2.5535)\nINFO __main__: epoch=5/20 val=2.7457 (best=2.5535)\nINFO __main__: epoch=6/20 val=2.4428 (best=2.5535)\nINFO __main__: epoch=7/20 val=2.3779 (best=2.4428)\nINFO __main__: epoch=8/20 val=2.1509 (best=2.3779)\nINFO __main__: epoch=9/20 val=2.1947 (best=2.1509)\nINFO __main__: epoch=10/20 val=2.5934 (best=2.1509)\nINFO __main__: epoch=11/20 val=2.5296 (best=2.1509)\nINFO __main__: epoch=12/20 val=2.1362 (best=2.1509)\nINFO __main__: epoch=13/20 val=2.3902 (best=2.1362)\nINFO __main__: epoch=14/20 val=2.2247 (best=2.1362)\nINFO __main__: epoch=15/20 val=2.1675 (best=2.1362)\nINFO __main__: epoch=16/20 val=2.3841 (best=2.1362)\nINFO __main__: epoch=17/20 val=2.6490 (best=2.1362)\nINFO __main__: epoch=18/20 val=2.1010 (best=2.1362)\nINFO __main__: epoch=19/20 val=2.8336 (best=2.1010)\nINFO __main__: epoch=20/20 val=2.1922 (best=2.1010)\nINFO __main__: Fertig: best_val=2.1010 — Report: /media/michael/Software 4TB/Aurik_Standalone/models/cantus/train_report_domain_adapt.json\nLoading weights from local directory\n",
       "versuch": 1,
-      "befehl": "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=domain_adapt --preset=full --epochs=20 --batch-size 2 --grad-accum 4 --data data/cantus_real --resume models/cantus/checkpoint_latest.pt"
-    },
-    {
-      "exit_code": 1,
-      "sekunden": 6.4,
-      "timed_out": false,
-      "output_tail": "ytorch/c10/hip/HIPAllocatorConfig.h:40.)\n  return t.to(\nTraceback (most recent call last):\n  File \"/media/michael/Software 4TB/Aurik_Standalone/scripts/train_cantus.py\", line 1190, in <module>\n    sys.exit(main())\n  File \"/media/michael/Software 4TB/Aurik_Standalone/scripts/train_cantus.py\", line 1186, in main\n    return train(args)\n  File \"/media/michael/Software 4TB/Aurik_Standalone/scripts/train_cantus.py\", line 912, in train\n    model = create_cantus(**_model_kwargs(model_cfg)).to(device)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1384, in to\n    return self._apply(convert)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 934, in _apply\n    module._apply(fn)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 934, in _apply\n    module._apply(fn)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 934, in _apply\n    module._apply(fn)\n  [Previous line repeated 1 more time]\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 965, in _apply\n    param_applied = fn(param)\n  File \"/home/michael/.local/share/aurik/venv_rocm72/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1370, in convert\n    return t.to(\ntorch.OutOfMemoryError: CUDA out of memory. Tried to allocate 20.00 MiB. GPU 0 has a total capacity of 23.98 GiB of which 0 bytes is free. Of the allocated memory 517.01 MiB is allocated by PyTorch, and 108.99 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)\n",
-      "versuch": 2,
       "befehl": "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=domain_adapt --preset=full --epochs=20 --batch-size 2 --grad-accum 4 --data data/cantus_real --resume models/cantus/checkpoint_latest.pt"
     }
   ],
@@ -30,8 +22,8 @@
   "checkpoint_hashes": {
     "cantus_dit.onnx": "ea2556b23dd511bb8e73eb231efd06bfdfd3128f4bf941f3550bdf5b6d7820cc",
     "cantus_dit_v3_kandidat.onnx": "6494ea34df94d4d12622e3168b33b6bd1ebd77bf00b172ae32ea29270b40e949",
-    "checkpoint_best.pt": "f6b6ee4be6263199d56fd821f2990cc4044dc175c643dfa29c3f91d0427c69bf",
-    "checkpoint_latest.pt": "20a6cbbdda67c2149069645e9d40df8e5ea680a5e45ad69a2d5fb2b8075ff15b"
+    "checkpoint_best.pt": "27dadd8a5b44ccc6741afe0e13bf6ce0203dc8833d0eb141fff2bc005e9329a4",
+    "checkpoint_latest.pt": "78f58ae27a51ef8cf932c8454ef90505e600803cd43751cbf408398ff2f1bfe1"
   },
-  "ergebnis": "fehlgeschlagen"
+  "ergebnis": "erfolgreich"
 }

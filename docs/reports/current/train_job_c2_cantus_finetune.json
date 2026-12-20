@@ -8,6 +8,22 @@
   "resume_befehl": "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=fine_tune --preset=full --singmos-loss --epochs=30 --batch-size 2 --grad-accum 4 --data data/cantus_pairs/manifest.jsonl --resume models/cantus/checkpoint_latest.pt",
   "timeout_s": 43200.0,
   "retries": 1,
-  "versuche": [],
-  "quelle": "scripts/train_job_runner.py"
+  "versuche": [
+    {
+      "exit_code": 0,
+      "sekunden": 15529.9,
+      "timed_out": false,
+      "output_tail": " ROCm geladen (Radeon RX 7900 XTX)\nINFO backend.core.ml_memory_budget: ml_memory_Grenze: 'FCPE' allocated 0.1 GB  →  total 0.1 / 10.4 GB used.\nINFO backend.core.ml_model_readiness: ml_model_readiness SELBSTTEST: 39/39 Checks validiert (0 Attribut-Fehler, 0 Import-Fehler)\nINFO backend.core.gpu_model_registry: §v10.40c GPU-Policy: fcpe.onnx → CPU erzwungen (Registry: cpu)\nINFO plugins.fcpe_plugin: fcpe_plugin: ONNX model geladen: fcpe.onnx (provider=CPUExecutionProvider)\nINFO backend.core.plugin_lifecycle_manager: PluginLifecycleManager: initialisiert (RAM eviction Schwelle 75 %)\nINFO backend.core.dsp.fcpe_torch_rocm: §SOTA-ML-V7 FCPE-Kern auf ROCm geladen (Radeon RX 7900 XTX)\nINFO __main__: epoch=9/30 val=4.0268 (best=4.4139)\nINFO __main__: epoch=10/30 val=3.7106 (best=4.0268)\nINFO __main__: epoch=11/30 val=4.4371 (best=3.7106)\nINFO __main__: epoch=12/30 val=3.8751 (best=3.7106)\nINFO __main__: epoch=13/30 val=4.6968 (best=3.7106)\nINFO __main__: epoch=14/30 val=4.2466 (best=3.7106)\nINFO __main__: epoch=15/30 val=4.7471 (best=3.7106)\nINFO __main__: epoch=16/30 val=4.3834 (best=3.7106)\nINFO __main__: epoch=17/30 val=3.9902 (best=3.7106)\nINFO __main__: epoch=18/30 val=4.0887 (best=3.7106)\nINFO __main__: epoch=19/30 val=4.3883 (best=3.7106)\nINFO __main__: epoch=20/30 val=4.4422 (best=3.7106)\nINFO __main__: epoch=21/30 val=4.4585 (best=3.7106)\nINFO __main__: epoch=22/30 val=4.3215 (best=3.7106)\nINFO __main__: epoch=23/30 val=4.4970 (best=3.7106)\nINFO __main__: epoch=24/30 val=4.3649 (best=3.7106)\nINFO __main__: epoch=25/30 val=3.9058 (best=3.7106)\nINFO __main__: epoch=26/30 val=4.3876 (best=3.7106)\nINFO __main__: epoch=27/30 val=4.0103 (best=3.7106)\nINFO __main__: epoch=28/30 val=4.0781 (best=3.7106)\nINFO __main__: epoch=29/30 val=4.4223 (best=3.7106)\nINFO __main__: epoch=30/30 val=4.5541 (best=3.7106)\nINFO __main__: Fertig: best_val=3.7106 — Report: /media/michael/Software 4TB/Aurik_Standalone/models/cantus/train_report_fine_tune.json\nLoading weights from local directory\n",
+      "versuch": 1,
+      "befehl": "env PYTHONPATH=. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True /home/michael/.local/share/aurik/venv_rocm72/bin/python -B scripts/train_cantus.py --phase=fine_tune --preset=full --singmos-loss --epochs=30 --batch-size 2 --grad-accum 4 --data data/cantus_pairs/manifest.jsonl --resume models/cantus/checkpoint_latest.pt"
+    }
+  ],
+  "quelle": "scripts/train_job_runner.py",
+  "checkpoint_hashes": {
+    "cantus_dit.onnx": "ea2556b23dd511bb8e73eb231efd06bfdfd3128f4bf941f3550bdf5b6d7820cc",
+    "cantus_dit_v3_kandidat.onnx": "6494ea34df94d4d12622e3168b33b6bd1ebd77bf00b172ae32ea29270b40e949",
+    "checkpoint_best.pt": "524bcb8a7f0e78f8cdfaac303d1dc5320bfbb89e1af0ba0b02620e9c7f0b9053",
+    "checkpoint_latest.pt": "93a454a340b7fc84bdaf0b3a19df38009503caff4ab8c8560037de071d25d70a"
+  },
+  "ergebnis": "erfolgreich"
 }
