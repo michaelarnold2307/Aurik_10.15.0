@@ -133,3 +133,38 @@ def test_schaden_rezepte_bleiben_unter_vollaussteuerung() -> None:
     # Clipping-Rezept behält seine kalibrierte Decke (0,9) — Pin gegen Regression
     y_clip = schaden_rezept(heiss.copy(), "clipping", np.random.default_rng(7))
     assert float(np.max(np.abs(y_clip))) == pytest.approx(0.9, abs=1e-6)
+
+
+def test_clipping_severe_hat_schwere_flat_top_laeufe() -> None:
+    """D-K4-1-Trigger-Material: `clipping_severe` muss einen durchgehenden
+    Clip-Lauf ≥ 50 ms (0,05·SR Samples) erzeugen — Eingangsbedingung
+    `has_severe_runs` der A-SPADE-Klassen-/Musik-Challenger in Phase 07
+    (Trigger-Analyse 2026-12-20). Determinismus über rng (§G5 (copilot-instructions.md));
+    das Basis-Rezept `clipping` bleibt unverändert
+    (keine schweren Läufe, kalibrierte Decke 0,9).
+    """
+    from scripts.erstelle_schadens_proben import schaden_rezept
+
+    sr = 48000
+    t = np.arange(sr * 8, dtype=np.float32) / sr
+    heiss = (0.9 * np.sin(2 * np.pi * 220 * t) + 0.8 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    heiss *= (0.5 + 0.5 * np.sin(2 * np.pi * 0.5 * t)).astype(np.float32)
+
+    def laengster_lauf(signal: np.ndarray) -> int:
+        mask = np.abs(signal) >= 0.9 - 1e-5
+        laengster, lauf = 0, 0
+        for m in mask:
+            lauf = lauf + 1 if m else 0
+            laengster = max(laengster, lauf)
+        return laengster
+
+    y = schaden_rezept(heiss.copy(), "clipping_severe", np.random.default_rng(11))
+    y2 = schaden_rezept(heiss.copy(), "clipping_severe", np.random.default_rng(11))
+    assert np.array_equal(y, y2), "Determinismus verletzt (§G5 (copilot-instructions.md))"
+    # Plateau-Decke 0,9 (kalibriert, unverändert) ⇒ End-Peak-Decke 0,99 hält
+    assert float(np.max(np.abs(y))) == pytest.approx(0.9, abs=1e-6)
+    assert laengster_lauf(y) >= int(0.05 * sr), "kein schwerer Clip-Lauf ≥ 50 ms erzeugt"
+    # Basis-Rezept unverändert: keine schweren Läufe, Decke 0,9
+    y_basis = schaden_rezept(heiss.copy(), "clipping", np.random.default_rng(11))
+    assert laengster_lauf(y_basis) < int(0.05 * sr), "Basis-Rezept darf keine schweren Läufe bekommen"
+    assert float(np.max(np.abs(y_basis))) == pytest.approx(0.9, abs=1e-6)

@@ -94,6 +94,7 @@ REZEPTE = (
     "lautheit",
     "amp_drift",
     "stereo_imbalance",
+    "clipping_severe",
 )
 
 
@@ -347,6 +348,27 @@ def _schaden_rezept_roh(x: np.ndarray, rezept: str, rng) -> np.ndarray:
         _thr = float(np.percentile(np.abs(x), 93.0))
         y = np.clip(x, -_thr, _thr)
         return (y / (float(np.abs(y).max()) + 1e-9) * 0.9).astype(np.float32)
+    if rezept == "clipping_severe":
+        # D-K4-1-Trigger-Material (Trigger-Analyse 2026-12-20): Basis-Clipping
+        # PLUS schwere Flat-Top-Läufe. Der Phase-07-Challenger (A-SPADE-Klasse/
+        # Musik-Kopf) läuft nur bei `has_severe_runs` = durchgehender Clip-Lauf
+        # ≥ 50 ms (0,05·SR Samples). Reale schwere Übersteuerung = lauter
+        # Abschnitt komplett an der Decke: 2 Fenster à 60–150 ms werden auf das
+        # 0,9-Plateau gepinnt, Rail-to-Rail über die Nulldurchgänge hinweg
+        # (np.where statt sign: |y| bleibt konstant 0,9 ⇒ Masken-Lauf =
+        # Fensterlänge). Plateau-Decke 0,9 und Histogramm-Schwelle bleiben
+        # identisch zum Basis-Rezept; End-Peak-Decke 0,99 greift nicht
+        # (0,9 < 0,99).
+        _thr = float(np.percentile(np.abs(x), 93.0))
+        y = np.clip(x, -_thr, _thr)
+        y = (y / (float(np.abs(y).max()) + 1e-9) * 0.9).astype(np.float32)
+        _n = y.shape[-1]
+        for _ in range(2):
+            _d = int(rng.integers(int(0.06 * SR), int(0.15 * SR)))
+            _s = int(rng.integers(0, max(1, _n - _d)))
+            _seg = y[..., _s : _s + _d]
+            y[..., _s : _s + _d] = np.where(_seg >= 0.0, 0.9, -0.9).astype(np.float32)
+        return y
     if rezept == "mp3_128":
         return _mp3_128(x)
     if rezept == "hum":
