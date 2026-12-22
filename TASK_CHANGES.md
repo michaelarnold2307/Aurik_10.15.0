@@ -1,15 +1,15 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-22 13:34 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-22 17:21 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `.github/FILE_REGISTRY.md` | modifiziert |
-| A | `scripts/verify_utmos_musik_gate.py` | neu |
-| A | `tests/unit/test_verify_utmos_musik_gate.py` | neu |
+| M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
+| M | `docs/SOTA_HANDOVER.md` | modifiziert |
+| ?? | `docs/reports/current/2026-12-22_utmos_f8_drt_gate.json` | ungetrackt |
 
 ## Entscheidungen
 

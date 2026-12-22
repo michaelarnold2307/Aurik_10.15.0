@@ -1,0 +1,37 @@
+{
+  "schema": "aurik.utmos_f8_drt_gate/1",
+  "datum": "2026-12-22",
+  "gate_bestanden": false,
+  "kriterien": {
+    "korr_min": 0.15,
+    "delta_min": 0.15,
+    "korr_erreicht": 0.13649019454801536,
+    "delta_erreicht": 0.2405865329340128
+  },
+  "n_segmente": 4246,
+  "gewicht_finetune": "/media/michael/Software 4TB/Aurik_Standalone/models/fusion_stage3_wo_somos/fold0_s42_best_model.pth",
+  "gewicht_sprach": "/media/michael/Software 4TB/Aurik_Standalone/models/utmosv2/fold0_s42_best_model.pth",
+  "device": "cuda",
+  "je_quelle": {
+    "aurik_aes": {
+      "n": 139,
+      "r_finetune": 0.42719344286279504,
+      "r_sprach": 0.16967832911369413
+    },
+    "aurik_musiceval": {
+      "n": 2101,
+      "r_finetune": 0.14628731091566344,
+      "r_sprach": 0.027314650901484182
+    },
+    "aurik_odaq": {
+      "n": 42,
+      "r_finetune": -0.24018439354235144,
+      "r_sprach": 0.5144052310295335
+    },
+    "aurik_songeval": {
+      "n": 1964,
+      "r_finetune": 0.29659290687185813,
+      "r_sprach": -0.1757057057653951
+    }
+  }
+}

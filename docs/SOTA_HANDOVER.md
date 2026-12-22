@@ -97,6 +97,14 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
 - **Commit-SKIPs heute (beabsichtigt):** `aurik-wohlklang-system-gate` (Nachweis
   offen bis Ganz-Sweep 13/13, D-K3-187) und `snyk-guard` (kein SNYK_TOKEN —
   kostenpflichtige Option, User-Entscheid); alle übrigen Gates grün.
+- **Ketten-Fortschritt 2026-12-22 abends (autonom):** **DRT-Gate gemessen** —
+  `docs/reports/current/2026-12-22_utmos_f8_drt_gate.json`: gate_bestanden **false**
+  (r_finetune **0,1365** < 0,15 knapp verfehlt; Vorsprung vs. Sprach-Original
+  **+0,2406**; je Quelle aes +0,26/musiceval +0,12/songeval +0,47/odaq −0,75 bei
+  n=42) — kein Flag-Flip, Entscheidung beim §4-Hör-Gate (Register D-K4-4 gebucht).
+  **UTMOS-Substrat 72/72 Shards vollständig** (205 GB, 0 incomplete — D-K4-15
+  gebucht). **Ganz-Sweep 13/13 läuft** (CPU, Start 17:03, Log
+  `/tmp/kette_20261222.log`); klassen_paare/Studio-2026 warten auf SWEEP_ENDE.
 
 **Historie 2026-12-16 — SeedVR2 verworfen, Abschluss-Wellen 1–6 gestartet, Sweep-Watchdog-Fail-fast:**
 (1) **SeedVR2:** `models/seedvr2/` (ByteDance-Seed/SeedVR2-7B, `video-to-video`-
