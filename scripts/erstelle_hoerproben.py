@@ -20,6 +20,10 @@ deterministische Auswahl (Seed 42, §G5 (copilot-instructions.md)),
 
 from __future__ import annotations
 
+import threading
+
+_PHASE07_FLAG_LOCK = threading.Lock()
+
 import argparse
 import json
 import os
@@ -158,14 +162,18 @@ def _phase07_flag_lauf(audio: np.ndarray, sr: int, flag: str, wert: bool) -> tup
     alt = getattr(mmf, flag)
     if not isinstance(alt, bool):
         raise ValueError(f"Kein boolesches Produktionsflag: {flag}")
-    setattr(mmf, flag, bool(wert))
-    try:
-        ergebnis = DeclipperPhase().process(audio, sample_rate=int(sr))
-        if not ergebnis.success:
-            raise ValueError(f"Phase 07 fehlgeschlagen ({flag}={wert})")
-        return np.asarray(ergebnis.audio, dtype=np.float32), dict(ergebnis.metrics)
-    finally:
-        setattr(mmf, flag, alt)
+    # D-K4-1-RACE-FIX (2026-12-20): gebundene Render laufen im Thread-Pool —
+    # paralleles Umschalten des globalen Flags korrumpierte Baseline-/Kandidaten-
+    # Läufe gegenseitig ("Kandidat nicht angewandt" trotz sequenziellem OK).
+    with _PHASE07_FLAG_LOCK:
+        setattr(mmf, flag, bool(wert))
+        try:
+            ergebnis = DeclipperPhase().process(audio, sample_rate=int(sr))
+            if not ergebnis.success:
+                raise ValueError(f"Phase 07 fehlgeschlagen ({flag}={wert})")
+            return np.asarray(ergebnis.audio, dtype=np.float32), dict(ergebnis.metrics)
+        finally:
+            setattr(mmf, flag, alt)
 
 
 def _render_cantus(
