@@ -66,6 +66,38 @@ D-K3-65/150/186 und D-K4-16 sind jetzt in Arbeit. Die
 ersetzen frühere Angaben zur Hörbereitschaft. D-K3-178 bleibt in Arbeit.
 Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
 
+**Stand 2026-12-22 (Declip-Hörblock v2, Race-Fix, Buchungen, Ketten):**
+- **D-K4-1-Hörblock v2 FERTIG (12/12):** `study_stimuli/hoerproben/declip_gebunden_v2/`
+  (declip 6 + gegenprobe 6, je Paar render.json-Beleg); ersetzt den v1-Block
+  (vor dem Race-Fix gerendert). **§4-A/B BEREIT (menschlich)** — Runbook
+  `docs/guides/DECLIP_SIGNOFF_RUNBOOK.md`; Flag `use_aspade_declipper` bleibt AUS
+  bis zum Sign-off.
+- **Produktions-Befunde (Register D-K4-1):** **Flag-Race** — die gebundenen
+  Render laufen im Thread-Pool, paralleles Umschalten des globalen Flags
+  `use_aspade_declipper` korrumpierte Baseline-/Kandidaten-Läufe gegenseitig
+  („Kandidat nicht angewandt“ trotz sequenziellem OK); Fix `_PHASE07_FLAG_LOCK`
+  in `scripts/erstelle_hoerproben.py`, Commit `f9c72326`, Vertragstests
+  `test_hoerproben_b3c4.py` 32/32. **Renderziel-Kopplung** — gebundene Hörsets
+  tragen je Paar den Render-Beleg; `hoersitzung` verifiziert das gemeinsame
+  Renderziel fail-closed; der v2-Block ist durchgängig render-gebunden.
+- **Buchungs-Commits:** `f9c72326` (Race-Fix), `e9e6ada8` (Register-Buchungen +
+  Sweep-Beleg-Archivierung: alle 17 alten `*_wohlklang_ordnungs_sweep.jsonl` auf
+  `*_archiv_*`-Namen mit Bindestrichen — außerhalb des Gate-Globs; SOTA-Gate grün).
+- **Autonome Ketten (Logs unter /tmp):** UTMOS-Substrat-Rest-Download
+  (`/tmp/hf_substrat_rest.log`, 11 fehlende Shards 053/062–071);
+  **DRT-Korrelations-Gate UTMOS-F8** auf GPU (`scripts/verify_utmos_musik_gate.py`,
+  D-K4-4: r ≥ 0,15 und Vorsprung ≥ +0,15 vs. Sprach-Original, Log
+  `/tmp/drt_gate_20261222.log`); danach automatisch der **Ganz-Sweep 13/13 auf
+  CPU** (Marker `/tmp/drt_gate_done.marker` → `sweep_resume_watchdog.py`,
+  frischer Belegpfad `docs/reports/current/2026-12-22_wohlklang_ordnungs_sweep.jsonl`,
+  Log `/tmp/kette_20261222.log`) + Auto-Gate.
+- **Warteschlange danach:** klassen_paare-Regeneration (D-K3-183, nach
+  SWEEP_ENDE) und Studio-2026-Ablation (D-K3-110, Beleg-Plan
+  `docs/reports/current/2026-12-20_studio2026_ablations_plan.md`).
+- **Commit-SKIPs heute (beabsichtigt):** `aurik-wohlklang-system-gate` (Nachweis
+  offen bis Ganz-Sweep 13/13, D-K3-187) und `snyk-guard` (kein SNYK_TOKEN —
+  kostenpflichtige Option, User-Entscheid); alle übrigen Gates grün.
+
 **Historie 2026-12-16 — SeedVR2 verworfen, Abschluss-Wellen 1–6 gestartet, Sweep-Watchdog-Fail-fast:**
 (1) **SeedVR2:** `models/seedvr2/` (ByteDance-Seed/SeedVR2-7B, `video-to-video`-
 Video-Upscaler, 32 GB) wurde analysiert und **verworfen** (User-Entscheid
