@@ -48,6 +48,12 @@ REPORT_DIR = ROOT / "docs" / "reports" / "current"
 SCHEMA = "aurik.utmos_f8_drt_gate/1"
 KORR_MIN = 0.15
 DELTA_MIN = 0.15
+# Sprach-Checkpoint trägt den 10-Dataset-Kopf (fc 6686 = Fallback-Karte),
+# der F8-Finetune den 4-Quellen-Kopf (fc 6668 = 6656 + 3×4) — Befund
+# 2026-12-22 (strict-Load-Mismatch, fc = 6656 + 3×num). Für die Sprach-Wertung
+# wird d konstant auf "sarulab" (Index 1) gesetzt: konstantes d ⇒ konstanter
+# fc-Offset ⇒ Pearson r unverändert (upstream-Inferenz-Konvention).
+SPRACH_DATASET_FIX = "sarulab"
 GEWICHT_F8_DEFAULT = "models/fusion_stage3_wo_somos/fold0_s42_best_model.pth"
 GEWICHT_SPRACH_DEFAULT = "models/utmosv2/fold0_s42_best_model.pth"
 DATEN_DEFAULT = "data/utmos_musik_finetune"
@@ -117,7 +123,13 @@ def _lade_daten(daten_dir: Path) -> pd.DataFrame:
     return pd.DataFrame(zeilen)
 
 
-def _score(gewicht: Path, daten: pd.DataFrame, device_str: str, data_config_pfad: Path) -> np.ndarray:
+def _score(
+    gewicht: Path,
+    daten: pd.DataFrame,
+    device_str: str,
+    data_config_pfad: Path,
+    sprach_modus: bool = False,
+) -> np.ndarray:
     """MOS-Prädiktionen eines UTMOSv2-Checkpoints über alle Segmente (V2-/Plugin-Bauweg)."""
     import importlib
     import sys
@@ -150,7 +162,12 @@ def _score(gewicht: Path, daten: pd.DataFrame, device_str: str, data_config_pfad
     cfg.save_path = MODELL_DIR.parent / "fusion_stage3_wo_somos"
     cfg.device = device_str
     cfg.split.seed = 42  # type: ignore[attr-defined]
-    cfg.data_config = str(data_config_pfad)  # upstream-CLI-Äquivalent; get_dataset liest es
+    if sprach_modus:
+        # 10-Dataset-Fallback-Kopf (fc 6686); d konstant auf "sarulab" (siehe oben)
+        cfg.data_config = None
+        daten = daten.assign(dataset=SPRACH_DATASET_FIX)
+    else:
+        cfg.data_config = str(data_config_pfad)  # upstream-CLI-Äquivalent; get_dataset liest es
 
     device = torch.device(device_str)
     model = get_model(cfg, device)
@@ -208,7 +225,13 @@ def main() -> int:
     try:
         data_config_pfad = Path(args.daten) / "data_config.json"
         preds_f8 = _score(Path(args.gewicht_finetune), daten, args.device, data_config_pfad)
-        preds_sprach = _score(Path(args.gewicht_sprach), daten, args.device, data_config_pfad)
+        preds_sprach = _score(
+            Path(args.gewicht_sprach),
+            daten,
+            args.device,
+            data_config_pfad,
+            sprach_modus=True,
+        )
     except Exception as exc:  # §V6 (copilot-instructions.md): kein stiller Fehlschlag
         print(f"FEHLER Inferenz: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2

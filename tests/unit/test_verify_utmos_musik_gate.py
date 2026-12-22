@@ -23,9 +23,16 @@ from scripts.verify_utmos_musik_gate import (
     GEWICHT_SPRACH_DEFAULT,
     KORR_MIN,
     SCHEMA,
+    SPRACH_DATASET_FIX,
     _gate_entscheid,
     _pearson_r,
 )
+
+
+def test_sprach_dataset_fix_pin() -> None:
+    # Sprach-Checkpoint = 10-Dataset-Kopf; d konstant auf "sarulab" (Index 1) —
+    # konstanter fc-Offset ändert Pearson r nicht (Befund 2026-12-22).
+    assert SPRACH_DATASET_FIX == "sarulab"
 
 
 def test_gate_schwellen_unantastbar() -> None:
