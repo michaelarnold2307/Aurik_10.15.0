@@ -1,14 +1,33 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-20 19:16 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-22 13:28 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
+| M | `.github/FILE_REGISTRY.md` | modifiziert |
 | M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
-| M | `docs/reports/current/2026-12-20_declip_trigger_umsetzung.md` | modifiziert |
+| R | `docs/reports/current/2026-11-26_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-11-27_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-11-27_resweep2_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-11-27_resweep3_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-11-27_resweep4_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-11-28_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-11-29_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-12-01_archiv_resweep_defekter_lader_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-12-01_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-12-02_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-12-03_archiv_wohlklang-ordnungs-sweep-smrff.jsonl` | umbenannt |
+| R | `docs/reports/current/2026-12-03_archiv_wohlklang-ordnungs-sweep.jsonl` | umbenannt |
+| ?? | `docs/reports/current/2026-12-06_archiv_wohlklang-ordnungs-sweep.jsonl` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-10_archiv_wohlklang-ordnungs-sweep.jsonl` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-14_archiv_wohlklang-ordnungs-sweep.jsonl` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-15_archiv_wohlklang-ordnungs-sweep.jsonl` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-20_archiv_wohlklang-ordnungs-sweep.jsonl` | ungetrackt |
+| ?? | `scripts/verify_utmos_musik_gate.py` | ungetrackt |
+| ?? | `tests/unit/test_verify_utmos_musik_gate.py` | ungetrackt |
 
 ## Entscheidungen
 
