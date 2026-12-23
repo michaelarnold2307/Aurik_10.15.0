@@ -113,7 +113,11 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   2026-12-23:** der 45-min-Probe war zu eng — Titel 2 lief ohne MIOpen-Signatur
   > 45 min auf GPU (11–15 % aktiv) und wurde fälschlich als Stall gewertet;
   Titelbudget jetzt **180 min** (Register D-K3-187), Kette v2 neu gestartet
-  (08:25, GPU-first, Resume 1/13).
+  (08:25, GPU-first, Resume 1/13). **Befund 2026-12-23 11:25:** Titel 2
+  (kammfilter/shellac) wurde auch mit 3-h-Budget auf GPU nicht fertig ⇒
+  CPU-Fallback griff korrekt und maß Titel 2 fertig (PASS, geraet=cpu,
+  8 Goals); Titel 3–13 laufen jetzt auf CPU (gebuchte Fallback-Semantik).
+  Titel 1+2: je 0 Verletzungen/0 Rollbacks.
 - **Ketten-Kaskade komplett eingereiht (2026-12-22 abends, alle doppelstartgesichert):**
   Kette (Sweep 13/13, GPU-first mit CPU-Stall-Fallback) → Kette-2 (klassen_paare-Regeneration, Log
   `/tmp/kette2_20261222.log`) → Kette-3 (Witness-Kopf-Neutrainings, 20 Klassen,

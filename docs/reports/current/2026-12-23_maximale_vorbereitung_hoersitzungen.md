@@ -79,3 +79,16 @@ Wohlklang); Hörordnung: die menschliche Instanz entscheidet, Metriken sind Zeug
 
 **Erledigt-Vermerk:** Sitzung 1.1 (Declip v2) ist der einzige sofort hörbare
 Block; alles Weitere hängt an SWEEP_ENDE (Render-Sperre) bzw. KETTE3/4-ENDE.
+
+## 6. Konkrete Befehle (geprüft 2026-12-23, Stand der Skripte)
+
+- **B3-Nachmessung (nach Kette-3, GPU-Fenster):**
+  `.venv_aurik/bin/python -B scripts/b3_stufenmessung.py --stages M12-WF4,M12-TPV2,M5-vocos --clips 3 --windows 2 --seconds 2.5 --seed 42`
+  (Default-Stages des Skripts sind W-1/W-4/W-5/W-6/W-7; Quell-Korpus beim Lauf verifizieren.)
+- **W-Pakete + UTMOS-F8-§4-Render:** beide brauchen einen **Flag-Paar-Modus**
+  (Stufe an/aus je Titel) — `erstelle_hoerproben.py` hat keinen W-Stufen-/F8-Eintrag
+  (geprüft: keine wo_ordnung/hf_gain-Referenzen). Offener Vorbereitungs-Punkt nach
+  SWEEP_ENDE: Flag-Paar-Modus analog `--gebunden declip` ergänzen oder den
+  b3_stufenmessung-Hörpfad nutzen; keine Umetikettierung der Alt-Pakete.
+- **RT-Budget-Messung (Spec 07 §9):** kein eigenständiges Skript vorhanden —
+  Messung über `performance_guard.py`-Harness nach Sweep aufsetzen.
