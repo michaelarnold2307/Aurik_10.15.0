@@ -108,8 +108,12 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   (User-Entscheid 2026-12-23, D-K3-187 gebucht)** — GPU je Vorgang wann immer
   möglich über den `gpu_model_registry` (paritätsverifizierte Torch-ROCm-Kerne,
   §III.9 (copilot-instructions.md); ONNX bleibt CPU); CPU nur noch als
-  **45-min-Stall-Fallback** (32b9469f) mit Fortsetzung der offenen Titel;
-  `geraet` je Messzeile, Resume-Hash bewusst ohne Gerät.
+  **Stall-Fallback** (32b9469f) mit Fortsetzung der offenen Titel;
+  `geraet` je Messzeile, Resume-Hash bewusst ohne Gerät. **Kalibrierung
+  2026-12-23:** der 45-min-Probe war zu eng — Titel 2 lief ohne MIOpen-Signatur
+  > 45 min auf GPU (11–15 % aktiv) und wurde fälschlich als Stall gewertet;
+  Titelbudget jetzt **180 min** (Register D-K3-187), Kette v2 neu gestartet
+  (08:25, GPU-first, Resume 1/13).
 - **Ketten-Kaskade komplett eingereiht (2026-12-22 abends, alle doppelstartgesichert):**
   Kette (Sweep 13/13, GPU-first mit CPU-Stall-Fallback) → Kette-2 (klassen_paare-Regeneration, Log
   `/tmp/kette2_20261222.log`) → Kette-3 (Witness-Kopf-Neutrainings, 20 Klassen,
