@@ -15,8 +15,11 @@ WICHTIG: NICHT parallel zur gepaarten DRT-12-Kampagne laufen lassen —
 Systemlast würde die Kampagnen-Kinder über die Live-Notbremse stören.
 
 Verwendung:
-  AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 .venv_aurik/bin/python -B \
-      scripts/wohlklang_ordnungs_sweep.py --paare 10 --seed 42
+  AURIK_NO_RT_LIMIT=1 .venv_aurik/bin/python -B \
+      scripts/wohlklang_ordnungs_sweep.py --paare 13 --seed 42 --geraet gpu
+  # CPU-Fallback (GPU-Stall-Regel 32b9469f): --geraet cpu erzwingt den
+  # globalen CPU-Stopp (AURIK_FORCE_CPU=1) — der Resume-Hash ist bewusst
+  # OHNE Gerät, damit der Fallback die offenen Titel fortsetzen kann.
 Beleg: docs/reports/current/<datum>_wohlklang_ordnungs_sweep.jsonl (Resume-fähig).
 Neue Belege beginnen mit einem aurik.wohlklang-sweep/3-Manifest. Resume verlangt
 identische Eingangs-Hashes, Auswahl, Version, Auswahl-Seed und Fenster.
@@ -43,7 +46,22 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-os.environ.setdefault("AURIK_FORCE_CPU", "1")
+
+
+def _geraet_anwenden(geraet: str) -> str:
+    """GPU/CPU-Schalter (reine Funktion, §G5 (copilot-instructions.md)).
+
+    "gpu" = GPU je Vorgang über den gpu_model_registry (paritätsverifizierte
+    Torch-ROCm-Kerne, §III.9 (copilot-instructions.md)); ONNX bleibt CPU.
+    "cpu" = globaler CPU-Stopp (AURIK_FORCE_CPU=1, ml_device_manager-Vertrag).
+    """
+    if geraet == "cpu":
+        os.environ["AURIK_FORCE_CPU"] = "1"
+        return "1"
+    os.environ.pop("AURIK_FORCE_CPU", None)
+    return ""
+
+
 os.environ.setdefault("AURIK_NO_RT_LIMIT", "1")
 
 import numpy as np
@@ -162,6 +180,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ausgang", default=None, help="JSONL-Beleg (Default: docs/reports/current/<datum>_…jsonl)")
     ap.add_argument("--fenster", type=float, default=0.0, help=">0 = nur Fenster dieser Länge (schnelle Prüfung)")
     ap.add_argument("--rezepte", default="", help="Komma-Liste; leer = alle")
+    ap.add_argument(
+        "--geraet",
+        choices=("gpu", "cpu"),
+        default="gpu",
+        help="gpu = GPU je Vorgang über den gpu_model_registry (§III.9 (copilot-instructions.md)); "
+        "cpu = globaler CPU-Stopp (GPU-Stall-Fallback, 32b9469f)",
+    )
     ap.add_argument("--vorpruefung", action="store_true", help="Nur Korpus prüfen; kein Restaurierungslauf/Messbeleg")
     ap.add_argument(
         "--max-titel", type=int, default=0, help="Maximale neue Messungen dieses Aufrufs; 0 = alle, Rest bleibt offen"
@@ -175,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         or args.fenster < 0
     ):
         ap.error("Mindestens zehn Paare; Seed, Fenster und max-titel müssen endlich und nichtnegativ sein")
+
+    _geraet_anwenden(args.geraet)
 
     from datetime import date as _date
 
@@ -297,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
                 "wohlklang_ordnung_enforcement": woe,
                 "violiert": violiert,
                 "voll_rollback": rollback,
+                "geraet": args.geraet,
                 "input_frames": d.shape[-1],
                 "input_channels": 1 if d.ndim == 1 else d.shape[0],
             }

@@ -103,8 +103,25 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   **+0,2406**; je Quelle aes +0,26/musiceval +0,12/songeval +0,47/odaq −0,75 bei
   n=42) — kein Flag-Flip, Entscheidung beim §4-Hör-Gate (Register D-K4-4 gebucht).
   **UTMOS-Substrat 72/72 Shards vollständig** (205 GB, 0 incomplete — D-K4-15
-  gebucht). **Ganz-Sweep 13/13 läuft** (CPU, Start 17:03, Log
-  `/tmp/kette_20261222.log`); klassen_paare/Studio-2026 warten auf SWEEP_ENDE.
+  gebucht). **Ganz-Sweep 13/13 läuft GPU-first** (Kette v2 ab 23.12. 05:06,
+  `--geraet gpu`, Resume 1/13, Log `/tmp/kette_20261222.log`): **Geräte-Regel
+  (User-Entscheid 2026-12-23, D-K3-187 gebucht)** — GPU je Vorgang wann immer
+  möglich über den `gpu_model_registry` (paritätsverifizierte Torch-ROCm-Kerne,
+  §III.9 (copilot-instructions.md); ONNX bleibt CPU); CPU nur noch als
+  **45-min-Stall-Fallback** (32b9469f) mit Fortsetzung der offenen Titel;
+  `geraet` je Messzeile, Resume-Hash bewusst ohne Gerät.
+- **Ketten-Kaskade komplett eingereiht (2026-12-22 abends, alle doppelstartgesichert):**
+  Kette (Sweep 13/13, GPU-first mit CPU-Stall-Fallback) → Kette-2 (klassen_paare-Regeneration, Log
+  `/tmp/kette2_20261222.log`) → Kette-3 (Witness-Kopf-Neutrainings, 20 Klassen,
+  GPU, `--arch resize_linear_skip_v2`; fehlende Detektoren crackle/vocal_harshness
+  zuerst CPU; danach `verify_witness_kopf_gate.py --treue` report-only; Log
+  `/tmp/kette3_20261222.log`) → **Kette-4 (Studio-2026-Ablation, D-K3-110, Log
+  `/tmp/kette4_20261222.log`):** startet nach KETTE3-ENDE; Phase 1 inventarisiert
+  die Schritt-0-Voraussetzungen (Ablations-Schalter je phase_21/35/42, Material
+  n ≥ 6 unbekannte Titel, Treiber `scripts/ablate_studio2026.py`) und hält
+  fail-loud, solange der Matrix-Treiber fehlt — Schritt 0 + Materialpaket +
+  Treiber sind die nächsten manuellen Schritte (Plan
+  `docs/reports/current/2026-12-20_studio2026_ablations_plan.md`).
 
 **Historie 2026-12-16 — SeedVR2 verworfen, Abschluss-Wellen 1–6 gestartet, Sweep-Watchdog-Fail-fast:**
 (1) **SeedVR2:** `models/seedvr2/` (ByteDance-Seed/SeedVR2-7B, `video-to-video`-
