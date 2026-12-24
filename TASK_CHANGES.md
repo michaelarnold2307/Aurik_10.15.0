@@ -1,15 +1,20 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-23 09:55 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-24 07:59 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
+| M | `.github/FILE_REGISTRY.md` | modifiziert |
 | M | `docs/SOTA_HANDOVER.md` | modifiziert |
-| ?? | `docs/reports/current/2026-12-23_maximale_vorbereitung_hoersitzungen.md` | ungetrackt |
+| M | `scripts/erstelle_bandlimit_paare.py` | modifiziert |
+| M | `scripts/erstelle_hoerpaare_amtstraeger.py` | modifiziert |
+| M | `scripts/erstelle_klassen_paare.py` | modifiziert |
+| M | `scripts/erstelle_rir_manifest_real.py` | modifiziert |
+| ?? | `docs/reports/current/2026-12-24_tiefenanalyse_bugs.md` | ungetrackt |
+| ?? | `tests/unit/test_v5_dither_stimulus_skripte.py` | ungetrackt |
 
 ## Entscheidungen
 

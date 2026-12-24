@@ -117,8 +117,10 @@ def main(argv: list[str] | None = None) -> int:
         amt = _pegel_gematcht(d, amt)
         pass_lauf = _pegel_gematcht(d, pass_lauf)
         a_ist_amt = _seiten_zuordnung(rng, slug) == "A=amt"
-        wavfile.write(str(ziel_a), sr, ((amt if a_ist_amt else pass_lauf) * 32768.0).astype(np.int16))
-        wavfile.write(str(ziel_b), sr, ((pass_lauf if a_ist_amt else amt) * 32768.0).astype(np.int16))
+        from backend.core.dsp.powr_dither import quantize_to_int
+
+        wavfile.write(str(ziel_a), sr, quantize_to_int(amt if a_ist_amt else pass_lauf, 16, int(sr), seed=42))
+        wavfile.write(str(ziel_b), sr, quantize_to_int(pass_lauf if a_ist_amt else amt, 16, int(sr), seed=42))
         schluessel[slug] = "A=amtstraeger_aktiv" if a_ist_amt else "A=pass_through"
         print(
             f"[{n + 1}/{len(auswahl)}] {slug} — p25_in={_p25(d):.3f} p25_amt={_p25(amt):.3f} "

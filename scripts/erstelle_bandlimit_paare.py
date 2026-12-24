@@ -64,7 +64,9 @@ def _wav_schreiben(pfad: Path, audio: np.ndarray, sr: int) -> None:
     from scipy.io import wavfile
 
     pfad.parent.mkdir(parents=True, exist_ok=True)
-    wavfile.write(pfad, sr, (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16))
+    from backend.core.dsp.powr_dither import quantize_to_int
+
+    wavfile.write(pfad, sr, quantize_to_int(audio, 16, int(sr), seed=42))
 
 
 def _pfad_relativ(pfad: Path) -> str:

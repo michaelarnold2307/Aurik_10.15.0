@@ -118,6 +118,11 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   CPU-Fallback griff korrekt und maß Titel 2 fertig (PASS, geraet=cpu,
   8 Goals); Titel 3–13 laufen jetzt auf CPU (gebuchte Fallback-Semantik).
   Titel 1+2: je 0 Verletzungen/0 Rollbacks.
+- **Tiefenanalyse 2026-12-24 (read-only) + Dither-Fix (Tier 0):** Befund:
+  §V5-Verstöße in 4 Stimulus-Generatoren — gefixt über `quantize_to_int`
+  (POW-r/TPDF, Seed 42; Produktion und Sweep-Evidenz unberührt); §V6-Pass
+  (20 Stellen) + MultiObjectiveOptimizer-Seed für die Code-Welle nach
+  SWEEP_ENDE. Beleg `docs/reports/current/2026-12-24_tiefenanalyse_bugs.md`.
 - **Ketten-Kaskade komplett eingereiht (2026-12-22 abends, alle doppelstartgesichert):**
   Kette (Sweep 13/13, GPU-first mit CPU-Stall-Fallback) → Kette-2 (klassen_paare-Regeneration, Log
   `/tmp/kette2_20261222.log`) → Kette-3 (Witness-Kopf-Neutrainings, 20 Klassen,

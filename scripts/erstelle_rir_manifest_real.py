@@ -69,8 +69,9 @@ def gt_rt60_s(x: np.ndarray, sr: int) -> float:
 
 
 def _wav_schreiben(path: Path, x: np.ndarray, sr: int) -> None:
-    x = np.clip(x, -1.0, 1.0)
-    pcm = (x * 32767.0).astype(np.int16)
+    from backend.core.dsp.powr_dither import quantize_to_int
+
+    pcm = quantize_to_int(x, 16, int(sr), seed=42)
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
