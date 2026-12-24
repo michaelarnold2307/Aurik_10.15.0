@@ -1,5 +1,5 @@
 {
-  ".github/copilot-instructions.md": "ce6e4be226858ce65fd0b79d4ce3785c99a2a50f3412639386a1da5a6a4aa2f7",
+  ".github/copilot-instructions.md": "13813c55b7e9a1b8f020ab731af87b8275e4e3ecf835fce6ea60966970535b35",
   ".github/instructions/hoerordnung.instructions.md": "ad997a7ff7867ceb40a02fdac719174a4d81d1db8a1ae126fa1aa006509913eb",
   ".github/specs/01_musical_goals.md": "1c1a876b9d908cba293d9a9b4499171ffc422134317d4586d2bdd51e3a49b80c",
   ".github/specs/02_pipeline_architecture.md": "ac336bbce8558ac5b22dbdce7bbcf63e57313c2e2993c6378792934d0aa8b0c0",
@@ -18,10 +18,10 @@
   "scripts/compliance_check.py": "efe57ada79418b2c60154383b5bd1c57a37e65a9600b516bbd36690e6ed77866",
   "scripts/check_musical_goals.py": "2a2665955188401c25d457cd5e1a40255c28d92b8a2f510ebf1a3e1689b3241b",
   ".github/ID_REGISTRY.md": "1570d62da1d7935333195514be275571ec8ce50f253d16bb6964b5bbbefb5e33",
-  ".github/FILE_REGISTRY.md": "ae06cc8f9e87997f472982ccc15ab8c225fd4f3a8d51b8b4ac51e9aff24d2218",
+  ".github/FILE_REGISTRY.md": "9ccd555ff42f9c24ae327e3df8098e31ef67f07ac2010457b7503efbf9141061",
   ".github/GEBOTE_INTEGRATION_MATRIX.md": "bfa4f6a0bf5364b4f4a40128a32d310f60bad83ab1217a89f8b4a70de8f91f11",
   ".github/specs/00_SPEC_INDEX.md": "c8c404f34ca556673b9718dfb567eb9c7d580763ee580b591957085e0fb5c534",
   "scripts/gen_integration_matrix.py": "629740944935b08e3079d70dde8c86ee193ca33ea8161ea5eef6809241bb5dd3",
   "docs/ID_COLLISION_MAP.md": "44b8be2c56e87cb768bc4d67b1fd76c39358f2d59752982f05839dd58390a136",
-  "AGENTS.md": "e548f68f0a9fd1b1a6b58aa13d6422f277fc2fa1bbe53e4def42a85bd9e1b054"
+  "AGENTS.md": "bc091634476e31120d816597fda59881901bdb39b28adedcde0bc43b967dd149"
 }

@@ -52,7 +52,7 @@ import pytest
 # Jeder Eintrag ist eine normative Entscheidung — kein undokumentierter Änderung erlaubt.
 _SECTION_0A_FORBIDDEN_IN_RESTORATION: frozenset[str] = frozenset(
     {
-        "phase_21_exciter",  # §0a: Harmonic Exciter VERBOTEN in Restoration
+        "phase_21_exciter",  # §0a: Harmonic Exciter VERBOTEN in Restoration; bedingte §v10.0.5/§v10.15-Freigabe nur über das UV3-Material-Gate (Brillanz < 0.60 ∧ Wärme ≥ 0.70, Hörbedingung §0a-Ausnahme) — nie via CAUSE_TO_PHASES/forced_phases
         "phase_35_multiband_compression",  # §0a: Multiband-Kompression = Stem-Enhancement
         "phase_42_vocal_enhancement",  # §0a: Vocal AI = Stem-Enhancement
         "phase_44_guitar_enhancement",  # §0a: Instrument-Stem-Enhancement nur Studio 2026

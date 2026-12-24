@@ -41411,12 +41411,13 @@ class UnifiedRestorerV3:
         # reintroduced it after earlier filtering.
         if not self.is_studio_mode():
             # §v10.70: Nutze die autoritative _RESTORATION_FORBIDDEN Liste.
-            # Studio-only Phasen werden KOMPLETT entfernt — keine Stärke-Reduktion,
-            # keine Ausnahmen. Der tiefste Satz in Restoration ist absolut.
+            # Studio-only Phasen werden KOMPLETT entfernt — keine Stärke-Reduktion.
             _restoration_forbidden_final = set(self._RESTORATION_FORBIDDEN)
-            # §v10.0.5 Exciter-Freigabe: bei oberton-armem Material (brillanz < 0.60)
-            # darf der Exciter auch in Restoration laufen — das Material hat genug
-            # Grundton (waerme ≥ 0.70), aber zu wenig Obertöne.
+            # Bedingte §0a-Ausnahme (§v10.0.5/§v10.15, copilot-instructions.md):
+            # bei oberton-armem Material (brillanz < 0.60 UND waerme >= 0.70)
+            # darf der Exciter auch in Restoration freigegeben werden — nur wenn
+            # der Klang für das menschliche Gehör natürlicher/wohlklingender wird
+            # ohne Charakterverlust (Hörordnung Ebene 1–3; Möglichkeit, keine Pflicht).
             _brillanz_val = float(
                 getattr(self, "_restoration_context", {}).get("brillanz_target")
                 or getattr(self, "_restoration_context", {}).get("brillanz", 0.80)

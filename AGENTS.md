@@ -167,7 +167,10 @@ Details immer in der normativen Kette (§1) nachlesen.
   ONNX bleibt reiner CPU-Fallback (§V6 (copilot-instructions.md)).
 - **Verbotene Phasen (§0a)**: `phase_21_exciter`,
   `phase_35_multiband_compression`, `phase_42_vocal_enhancement` sind im
-  Restoration-Modus verboten.
+  Restoration-Modus verboten. Bedingte Exciter-Ausnahme (§v10.0.5/§v10.15):
+  Freigabe nur über das UV3-Material-Gate (Brillanz < 0.60 **und** Wärme ≥ 0.70)
+  und nur, wenn der Klang natürlicher/wohlklingender wird ohne maßgeblichen
+  Charakterverlust — siehe §0a (copilot-instructions.md).
 - **GUI/Startup (§VI)**: `t()` für alle benutzersichtbaren Strings;
   Launch-Skripte mit `python3 -B`; GPU-Detection im Hauptthread vor
   `ModernMainWindow`.

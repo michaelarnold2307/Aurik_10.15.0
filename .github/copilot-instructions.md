@@ -562,7 +562,14 @@ Reparatur-Kontext sind ebenso zu behandeln.
 
 Folgende Phasen sind im Restoration-Modus normativ VERBOTEN (§0a/UV3-Forbidden-Set):
 
-- `phase_21_exciter`
+- `phase_21_exciter` — **bedingte Ausnahme §v10.0.5/§v10.15:** bei oberton-armem
+  Material (Brillanz < 0.60 **und** Wärme ≥ 0.70) darf der Exciter auch im
+  Restoration-Modus freigegeben werden, sofern der resultierende Klang für das
+  menschliche Gehör natürlicher und wohlklingender wird, ohne den Charakter
+  maßgeblich zu verfälschen. Never-worsen-Boden und Hörordnung Ebene 1–3 gelten
+  unverändert; die Freigabe ist eine Möglichkeit, keine Pflicht, und darf den
+  Exciter nicht als feste Phase einplanen (kein Eintrag in
+  `CAUSE_TO_PHASES`/`forced_phases`).
 - `phase_35_multiband_compression`
 - `phase_42_vocal_enhancement`
 
