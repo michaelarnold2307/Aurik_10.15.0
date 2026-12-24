@@ -573,6 +573,13 @@ Folgende Phasen sind im Restoration-Modus normativ VERBOTEN (§0a/UV3-Forbidden-
 - `phase_35_multiband_compression`
 - `phase_42_vocal_enhancement`
 
+Zusätzlich werden die Studio-2026-only Stem-Enhancements
+(`phase_44_guitar_enhancement`, `phase_45_brass_enhancement`,
+`phase_51_drums_enhancement`; Spec 06: ENHANCEMENT) im Restoration-Modus
+vollständig entfernt (UV3 `_STUDIO_2026_ONLY_PHASES`) — keine Stärke-Reduktion,
+keine Ausnahme. Sie sind keine §0a-Verbote im engen Sinn, unterliegen aber
+demselben finalen Guard.
+
 ## §0b SOTA-Restaurations-Prinzipien R-1…R-7 (Literatur-Synthese 2026)
 
 Literatur-Synthese: `docs/reports/current/2026-12-10_sota_restaurations_prinzipien.md`;

@@ -40,7 +40,6 @@ Spec-Referenz:
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 
 import pytest
@@ -52,15 +51,25 @@ import pytest
 # Jeder Eintrag ist eine normative Entscheidung — kein undokumentierter Änderung erlaubt.
 _SECTION_0A_FORBIDDEN_IN_RESTORATION: frozenset[str] = frozenset(
     {
-        "phase_21_exciter",  # §0a: Harmonic Exciter VERBOTEN in Restoration; bedingte §v10.0.5/§v10.15-Freigabe nur über das UV3-Material-Gate (Brillanz < 0.60 ∧ Wärme ≥ 0.70, Hörbedingung §0a-Ausnahme) — nie via CAUSE_TO_PHASES/forced_phases
-        "phase_35_multiband_compression",  # §0a: Multiband-Kompression = Stem-Enhancement
-        "phase_42_vocal_enhancement",  # §0a: Vocal AI = Stem-Enhancement
-        "phase_44_guitar_enhancement",  # §0a: Instrument-Stem-Enhancement nur Studio 2026
-        "phase_45_brass_enhancement",  # §0a: Instrument-Stem-Enhancement nur Studio 2026
-        "phase_51_drums_enhancement",  # §0a: Instrument-Stem-Enhancement nur Studio 2026
-        # phase_56_reference_mastering: keine .py-Datei in backend/core/phases/;
-        # UV3-Guard-Eintrag ist vorbeugend für zukünftige Phase. → documented exception.
+        "phase_21_exciter",  # §0a (copilot-instructions.md): VERBOTEN; bedingte §v10.0.5/§v10.15-Freigabe nur über das UV3-Material-Gate (Brillanz < 0.60 ∧ Wärme ≥ 0.70, Hörbedingung §0a-Ausnahme) — nie via CAUSE_TO_PHASES/forced_phases
+        "phase_35_multiband_compression",  # §0a (copilot-instructions.md): Multiband-Kompression = Stem-Enhancement
+        "phase_42_vocal_enhancement",  # §0a (copilot-instructions.md): Vocal AI = Stem-Enhancement
     }
+)
+
+# Studio-2026-only Stem-Enhancements (Spec 06: ENHANCEMENT) — im Restoration-Modus
+# vollständig entfernt; KEINE §0a-Verbote im engen Sinn (UV3 _STUDIO_2026_ONLY_PHASES).
+_SECTION_0A_STUDIO_2026_ONLY_IN_RESTORATION: frozenset[str] = frozenset(
+    {
+        "phase_44_guitar_enhancement",  # Spec 06: Instrument-Stem-Enhancement nur Studio 2026
+        "phase_45_brass_enhancement",  # Spec 06: Instrument-Stem-Enhancement nur Studio 2026
+        "phase_51_drums_enhancement",  # Spec 06: Instrument-Stem-Enhancement nur Studio 2026
+    }
+)
+
+# Vereinigung: alles, was im Restoration-Modus entfernt wird (Guard + Purity-Checks).
+_SECTION_0A_RESTORATION_EXCLUDED: frozenset[str] = (
+    _SECTION_0A_FORBIDDEN_IN_RESTORATION | _SECTION_0A_STUDIO_2026_ONLY_IN_RESTORATION
 )
 
 # Phasen mit _enhancement-Suffix, die im Restoration-Modus ERLAUBT sind (mit Begründung).
@@ -103,26 +112,34 @@ _GENRE_CLASSIFIER_PATH = _ROOT / "backend" / "core" / "genre_classifier.py"
 # ---------------------------------------------------------------------------
 
 
-def _extract_uv3_forbidden_set(uv3_source: str) -> frozenset[str]:
-    """Extrahiert `_restoration_forbidden_stem_enhancement` aus UV3-Quelltext per Regex.
+def _extract_uv3_frozenset(uv3_source: str, name: str) -> frozenset[str]:
+    """Extrahiert ein benanntes frozenset-Literal per AST aus dem UV3-Quelltext.
 
-    Sucht nach dem Set-Literal:
-        _restoration_forbidden_stem_enhancement = {
-            "phase_XX_...",
-            ...
-        }
-    und gibt die enthaltenen Phase-Strings zurück.
+    Unterstützt ``NAME: frozenset[str] = frozenset({...})`` und
+    ``NAME = frozenset({...})``. Abgeleitete Ausdrücke (z. B. Vereinigungen
+    ``A | B``) werden NICHT aufgelöst — für kanonische 1:1-Vergleiche sind nur
+    die literalen Basis-Sets maßgeblich.
     """
-    pattern = re.compile(
-        r"_restoration_forbidden_stem_enhancement\s*=\s*\{([^}]+)\}",
-        re.DOTALL,
-    )
-    match = pattern.search(uv3_source)
-    if not match:
+    try:
+        tree = ast.parse(uv3_source)
+    except SyntaxError:
         return frozenset()
-    block = match.group(1)
-    # Extrahiere alle "phase_XX_..."-Strings
-    return frozenset(re.findall(r'"(phase_[^"]+)"', block))
+    for node in ast.walk(tree):
+        target: ast.expr | None = None
+        value: ast.expr | None = None
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            target, value = node.target, node.value
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            target, value = node.targets[0], node.value
+        if target is None or value is None or target.id != name:
+            continue
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "frozenset":
+            for arg in value.args:
+                if isinstance(arg, ast.Set):
+                    return frozenset(
+                        elt.value for elt in arg.elts if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+                    )
+    return frozenset()
 
 
 def _extract_cause_to_phases(module_source: str) -> dict[str, list[str]]:
@@ -204,31 +221,47 @@ def _find_forced_phases_in_source(source: str, filepath: Path) -> list[tuple[str
 
 
 @pytest.mark.unit
-class TestUV3ForbiddenSetComplete:
-    """Ebene 1: UV3 _restoration_forbidden_stem_enhancement enthält alle §0a-verbotenen Phasen."""
+class TestUV3RestorationExclusionSets:
+    """Ebene 1: UV3-Sets müssen 1:1 mit den kanonischen Listen übereinstimmen.
+
+    Kanonisch sind zwei getrennte Konzepte:
+      - ``_RESTORATION_FORBIDDEN``   == §0a-Verbote (21/35/42), und
+      - ``_STUDIO_2026_ONLY_PHASES`` == Studio-2026-only Stem-Enhancements (44/45/51).
+    Der finale Guard entfernt BEIDE vollständig im Restoration-Modus.
+    """
 
     def test_uv3_file_exists(self) -> None:
         assert _UV3_PATH.exists(), f"UV3 nicht gefunden: {_UV3_PATH}"
 
-    def test_forbidden_set_extracted(self) -> None:
-        """Set muss extrahierbar und nicht leer sein."""
+    def test_restoration_forbidden_1to1(self) -> None:
+        """UV3 `_RESTORATION_FORBIDDEN` == kanonische §0a-Liste (exakt, beide Richtungen)."""
         source = _UV3_PATH.read_text(encoding="utf-8")
-        extracted = _extract_uv3_forbidden_set(source)
-        assert len(extracted) >= 4, (
-            "_restoration_forbidden_stem_enhancement in UV3 ist leer oder nicht gefunden. "
-            "Prüfe ob der Set-Literal noch vorhanden ist."
+        actual = _extract_uv3_frozenset(source, "_RESTORATION_FORBIDDEN")
+        assert actual == _SECTION_0A_FORBIDDEN_IN_RESTORATION, (
+            f"UV3 _RESTORATION_FORBIDDEN weicht von der kanonischen §0a-Liste ab:\n"
+            f"  nur UV3:   {sorted(actual - _SECTION_0A_FORBIDDEN_IN_RESTORATION)}\n"
+            f"  nur Test:  {sorted(_SECTION_0A_FORBIDDEN_IN_RESTORATION - actual)}\n"
+            "Fix: Set in backend/core/unified_restorer_v3.py UND diese Liste 1:1 angleichen."
         )
 
-    def test_canonical_phases_all_present(self) -> None:
-        """Jede Phase in _SECTION_0A_FORBIDDEN_IN_RESTORATION muss im UV3-Guard sein."""
+    def test_studio_2026_only_1to1(self) -> None:
+        """UV3 `_STUDIO_2026_ONLY_PHASES` == kanonische Studio-2026-only-Liste (exakt)."""
         source = _UV3_PATH.read_text(encoding="utf-8")
-        actual = _extract_uv3_forbidden_set(source)
-        missing = _SECTION_0A_FORBIDDEN_IN_RESTORATION - actual
-        assert not missing, (
-            "§0a-Verletzung: Folgende kanonisch verbotenen Phasen fehlen im UV3 "
-            "_restoration_forbidden_stem_enhancement:\n"
-            + "\n".join(f"  - {p}" for p in sorted(missing))
-            + "\n\nFix: Phasen in UV3 backend/core/unified_restorer_v3.py zum Set hinzufügen."
+        actual = _extract_uv3_frozenset(source, "_STUDIO_2026_ONLY_PHASES")
+        assert actual == _SECTION_0A_STUDIO_2026_ONLY_IN_RESTORATION, (
+            f"UV3 _STUDIO_2026_ONLY_PHASES weicht von der kanonischen Liste ab:\n"
+            f"  nur UV3:   {sorted(actual - _SECTION_0A_STUDIO_2026_ONLY_IN_RESTORATION)}\n"
+            f"  nur Test:  {sorted(_SECTION_0A_STUDIO_2026_ONLY_IN_RESTORATION - actual)}\n"
+            "Fix: Set in backend/core/unified_restorer_v3.py UND diese Liste 1:1 angleichen."
+        )
+
+    def test_final_guard_uses_both_sets(self) -> None:
+        """Der finale Guard (keine Stärke-Reduktion) muss BEIDE Sets entfernen."""
+        source = _UV3_PATH.read_text(encoding="utf-8")
+        # Whitespace-normalisiert prüfen (der Guard-Ausdruck kann mehrzeilig sein).
+        norm = "".join(source.split())
+        assert "set(self._RESTORATION_FORBIDDEN)|set(self._STUDIO_2026_ONLY_PHASES)" in norm, (
+            "Finaler Guard entfernt nicht BEIDE Sets (_RESTORATION_FORBIDDEN und _STUDIO_2026_ONLY_PHASES, uv3 ~41424)."
         )
 
 
@@ -247,11 +280,12 @@ class TestCauseToPhasesPurity:
         violations: list[tuple[str, str]] = []
         for cause, phases in c2p.items():
             for phase in phases:
-                if phase in _SECTION_0A_FORBIDDEN_IN_RESTORATION:
+                if phase in _SECTION_0A_RESTORATION_EXCLUDED:
                     violations.append((cause, phase))
 
         assert not violations, (
-            "§0a-Verletzung: CAUSE_TO_PHASES enthält §0a-verbotene Phasen:\n"
+            "§0a-Verletzung: CAUSE_TO_PHASES enthält im Restoration-Modus entfernte "
+            "Phasen (§0a-Verbote oder Studio-2026-only):\n"
             + "\n".join(f"  CAUSE '{c}' → '{p}'" for c, p in violations)
             + "\n\nFix: Phasen aus CAUSE_TO_PHASES in causal_defect_reasoner.py entfernen."
         )
@@ -311,15 +345,15 @@ class TestGenreProfilePurity:
                 source = pyfile.read_text(encoding="utf-8")
                 entries = _find_forced_phases_in_source(source, pyfile)
                 for filepath, phase, line in entries:
-                    if phase in _SECTION_0A_FORBIDDEN_IN_RESTORATION:
+                    if phase in _SECTION_0A_RESTORATION_EXCLUDED:
                         violations.append((filepath, phase, line))
         return violations
 
     def test_no_forbidden_phase_in_forced_phases(self) -> None:
-        """Kein Genre-Profil darf §0a-verbotene Phasen in forced_phases enthalten."""
+        """Kein Genre-Profil darf im Restoration-Modus entfernte Phasen in forced_phases enthalten."""
         violations = self._collect_forced_phases_violations()
         assert not violations, (
-            "§0a-Verletzung: forced_phases enthält §0a-verbotene Phasen:\n"
+            "§0a-Verletzung: forced_phases enthält im Restoration-Modus entfernte Phasen:\n"
             + "\n".join(f"  {Path(fp).name}:{ln}  phase='{p}'" for fp, p, ln in violations)
             + "\n\nFix: Phasen aus dem jeweiligen forced_phases-Eintrag entfernen. "
             "UV3 _restoration_forbidden_stem_enhancement erzwingt §0a bereits universell — "
@@ -351,7 +385,7 @@ class TestEnhancementPhaseFamilyScan:
         if not enhancement_phases:
             pytest.skip("Keine *_enhancement*.py-Phasendateien in backend/core/phases/ gefunden.")
 
-        known = _SECTION_0A_FORBIDDEN_IN_RESTORATION | frozenset(_SECTION_0A_DOCUMENTED_EXCEPTIONS)
+        known = _SECTION_0A_RESTORATION_EXCLUDED | frozenset(_SECTION_0A_DOCUMENTED_EXCEPTIONS)
         unclassified = [p for p in enhancement_phases if p not in known]
 
         assert not unclassified, (
@@ -374,7 +408,7 @@ class TestEnhancementPhaseFamilyScan:
         in der Begründung sind dokumentierte Ausnahmen (z.B. vorbeugender Guard-Eintrag).
         """
         missing_files: list[str] = []
-        for phase_id in _SECTION_0A_FORBIDDEN_IN_RESTORATION:
+        for phase_id in _SECTION_0A_RESTORATION_EXCLUDED:
             exc = _SECTION_0A_DOCUMENTED_EXCEPTIONS.get(phase_id, "")
             if "KEIN .PY" in exc or "no .py" in exc.lower():
                 continue
@@ -396,12 +430,11 @@ class TestCrossFireModusInvariant:
     """§0a Crossfire-Modus-Invariante: Studio-2026-only-Phasen dürfen nicht in
     Restoration-Konfigurationen auftauchen."""
 
-    # Bekannte Studio-2026-only-Phasen (explizit in Spec 06 markiert)
+    # Bekannte Studio-2026-only-Phasen (Spec 06: ENHANCEMENT, im Restoration-Modus
+    # entfernt) plus phase_64 (explizit in Spec 06 markiert).
     # Erweiterungen hier vornehmen wenn neue Studio-2026-only-Phasen hinzukommen.
-    _STUDIO_2026_ONLY_PHASES: frozenset[str] = frozenset(
-        {
-            "phase_64_ai_upsampling",
-        }
+    _STUDIO_2026_ONLY_PHASES: frozenset[str] = _SECTION_0A_STUDIO_2026_ONLY_IN_RESTORATION | frozenset(
+        {"phase_64_ai_upsampling"}
     )
 
     def test_studio_2026_only_not_in_cause_to_phases(self) -> None:

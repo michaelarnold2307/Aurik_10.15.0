@@ -7310,25 +7310,29 @@ class UnifiedRestorerV3:
     _RESTORATION_FORBIDDEN: frozenset[str] = frozenset(
         {
             # §0a (copilot-instructions.md): normativ verboten im Restoration-Modus.
-            # Exakt diese drei Phasen — Spec > Code; erweitertes Set war ein
-            # Spec-Verstoß (§0a).
+            # Exakt diese drei Phasen — Spec > Code. Bedingte Ausnahmen (§v10.0.5/
+            # §v10.15 Exciter, §v10.101 Transient-Shaper) greifen erst im finalen
+            # Guard, nie über CAUSE_TO_PHASES/forced_phases-Planung.
             "phase_21_exciter",  # Multi-Band Harmonic Exciter
             "phase_35_multiband_compression",  # Kreative MB-Kompression
             "phase_42_vocal_enhancement",  # Vocal AI Enhancement
         }
     )
-    # Alias für Abwärtskompatibilität (wird in Tests und phase_selection referenziert)
-    # §0a: LITERALES Set — exakt die normativen sechs Phasen
-    # (Rev. 2026-08-16: +44/45/51 gem. tests/normative/test_section_0a_restoration_guard.py).
-    _restoration_forbidden_stem_enhancement = {
-        "phase_21_exciter",
-        "phase_35_multiband_compression",
-        "phase_42_vocal_enhancement",
-        "phase_44_guitar_enhancement",
-        "phase_45_brass_enhancement",
-        "phase_51_drums_enhancement",
-    }
-    _RESTORATION_FORBIDDEN_COALITION_PHASES: frozenset[str] = _RESTORATION_FORBIDDEN
+    # Studio-2026-only Stem-Enhancements (Spec 06: ENHANCEMENT). Keine §0a-Verbote
+    # im engen Sinn, aber im Restoration-Modus vom selben finalen Guard KOMPLETT
+    # entfernt (keine Stärke-Reduktion, keine Ausnahme).
+    _STUDIO_2026_ONLY_PHASES: frozenset[str] = frozenset(
+        {
+            "phase_44_guitar_enhancement",
+            "phase_45_brass_enhancement",
+            "phase_51_drums_enhancement",
+        }
+    )
+    # Abwärtskompatibler Alias: Vereinigung aus §0a-Verboten und Studio-2026-only-
+    # Phasen (entspricht der historischen Sechs-Phasen-Sicht; kanonisch sind die
+    # beiden Sets oben — Tests extrahieren beide per AST).
+    _restoration_forbidden_stem_enhancement: frozenset[str] = _RESTORATION_FORBIDDEN | _STUDIO_2026_ONLY_PHASES
+    _RESTORATION_FORBIDDEN_COALITION_PHASES: frozenset[str] = _RESTORATION_FORBIDDEN | _STUDIO_2026_ONLY_PHASES
 
     # Explicit SOTA intervention taxonomy: every canonical phase (01–64) maps to
     # a dedicated intervention class. This prevents generic one-size-fits-all rescue
@@ -41410,9 +41414,10 @@ class UnifiedRestorerV3:
         # phase may survive in restoration mode, even if a late planning path
         # reintroduced it after earlier filtering.
         if not self.is_studio_mode():
-            # §v10.70: Nutze die autoritative _RESTORATION_FORBIDDEN Liste.
-            # Studio-only Phasen werden KOMPLETT entfernt — keine Stärke-Reduktion.
-            _restoration_forbidden_final = set(self._RESTORATION_FORBIDDEN)
+            # §v10.70: Autoritative Listen — §0a-Verbote (_RESTORATION_FORBIDDEN)
+            # plus Studio-2026-only Phasen (_STUDIO_2026_ONLY_PHASES).
+            # Beide werden KOMPLETT entfernt — keine Stärke-Reduktion.
+            _restoration_forbidden_final = set(self._RESTORATION_FORBIDDEN) | set(self._STUDIO_2026_ONLY_PHASES)
             # Bedingte §0a-Ausnahme (§v10.0.5/§v10.15, copilot-instructions.md):
             # bei oberton-armem Material (brillanz < 0.60 UND waerme >= 0.70)
             # darf der Exciter auch in Restoration freigegeben werden — nur wenn

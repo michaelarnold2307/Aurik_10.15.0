@@ -170,7 +170,9 @@ Details immer in der normativen Kette (§1) nachlesen.
   Restoration-Modus verboten. Bedingte Exciter-Ausnahme (§v10.0.5/§v10.15):
   Freigabe nur über das UV3-Material-Gate (Brillanz < 0.60 **und** Wärme ≥ 0.70)
   und nur, wenn der Klang natürlicher/wohlklingender wird ohne maßgeblichen
-  Charakterverlust — siehe §0a (copilot-instructions.md).
+  Charakterverlust — siehe §0a (copilot-instructions.md). Studio-2026-only
+  Stem-Enhancements (44/45/51, Spec 06) werden im Restoration-Modus ebenfalls
+  vollständig entfernt (UV3 `_STUDIO_2026_ONLY_PHASES`).
 - **GUI/Startup (§VI)**: `t()` für alle benutzersichtbaren Strings;
   Launch-Skripte mit `python3 -B`; GPU-Detection im Hauptthread vor
   `ModernMainWindow`.

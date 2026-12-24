@@ -1550,6 +1550,7 @@ sind ausgenommen. Markierung: `_restoration_context["rescheduler_injected_phases
 **Invarianten**:
 
 - §0a: `_RESTORATION_FORBIDDEN = {phase_21_exciter, phase_35_multiband_compression, phase_42_vocal_enhancement}` — nie in Restoration injiziert
+- Studio-2026-only (Spec 06): `_STUDIO_2026_ONLY_PHASES = {phase_44_guitar_enhancement, phase_45_brass_enhancement, phase_51_drums_enhancement}` — nie in Restoration injiziert (finaler UV3-Guard entfernt sie vollständig)
 - §2.45 Minimal-Intervention: nur Primär-Phase (Index 0) aus `get_goal_recovery_phases()` injiziert
 - §2.52 _NEVER_SKIP: diese Phasen nie injiziert (laufen immer)
 - §2.65 MAS: `_mas_fully_achieved=True` → Rescheduler nicht aufgerufen (UV3-Guard)
