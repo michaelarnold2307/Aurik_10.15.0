@@ -30,6 +30,8 @@ from typing import Any, Optional, cast
 
 import numpy as np
 
+from backend.core.dsp.powr_dither import quantize_to_int
+
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "1.0"
@@ -424,8 +426,10 @@ class ListeningTestExporter:
             mono = np.asarray(audio, dtype=np.float32)
             if mono.ndim > 1:
                 mono = mono.mean(axis=0)
-            pcm = np.clip(mono, -1.0, 1.0)
-            pcm = (pcm * 32767).astype("<i2")
+            # §V5 (copilot-instructions.md) + §P1-Fix (2026-12-25): A/B-Hörpaare
+            # über den Dither-Kern quantisieren — vorher nacktes astype("<i2")
+            # ohne Dither (der H01-Gate erkannte den dtype-String-Umweg nicht).
+            pcm = quantize_to_int(np.clip(mono, -1.0, 1.0), bit_depth=16, sample_rate=sr)
             with wave.open(str(pair_dir / f"{name}.wav"), "wb") as wf:
                 wf.setnchannels(1)
                 wf.setsampwidth(2)

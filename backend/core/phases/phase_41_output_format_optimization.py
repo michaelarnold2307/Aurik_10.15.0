@@ -481,7 +481,11 @@ class OutputFormatOptimization(PhaseInterface):
             audio_up = _safe_resample_poly41(audio_arr, 4, 1)
             return float(np.percentile(np.abs(audio_up), 99.9))
 
-        audio_up = _safe_resample_poly41(audio_arr, 4, 1, axis=0)
+        # §P1-Fix (2026-12-25): axis=-1 statt axis=0 — channels-first (C, N) bedeutet,
+        # dass axis=0 die 2-Element-Kanalachse hochtastet (Kanal-Interpolation statt
+        # Zwischensample-Peaks); identisch zum dokumentierten §ph41-axis-Fix der
+        # Schwesterfunktion _resample_high_quality.
+        audio_up = _safe_resample_poly41(audio_arr, 4, 1, axis=-1)
         return float(np.percentile(np.abs(audio_up), 99.9))
 
     def _apply_pow_r_type3_dither(self, audio: np.ndarray, bit_depth: int = 16) -> np.ndarray:

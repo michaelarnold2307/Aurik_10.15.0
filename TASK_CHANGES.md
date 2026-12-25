@@ -1,6 +1,6 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 10:31 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 11:28 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
@@ -8,20 +8,18 @@
 | Status | Pfad | Art |
 |---|---|---|
 | M | `.github/FILE_REGISTRY.md` | modifiziert |
-| M | `Aurik10/ipc/pipeline_process.py` | modifiziert |
-| M | `Aurik10/ui/modern_window.py` | modifiziert |
-| M | `batch_processor.py` | modifiziert |
-| M | `denker/aurik_denker.py` | modifiziert |
+| M | `backend/core/evaluation_system.py` | modifiziert |
+| M | `backend/core/phases/phase_41_output_format_optimization.py` | modifiziert |
+| M | `backend/core/song_strategy_cache.py` | modifiziert |
+| M | `backend/lyrics_guided/lyrics_aligner.py` | modifiziert |
 | M | `models/manifest.json` | modifiziert |
 | M | `reports/spec_drift_baseline.json` | modifiziert |
 | M | `scripts/release_upload_models.sh` | modifiziert |
 | ?? | `.kun/research/2026-12-24_bugs_dsp_numerik.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_skripte_cli_gui.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_state_threading.md` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_sota2026_abarbeitung.md` | ungetrackt |
 | ?? | `scripts/.fuse_hidden0001fdfe000020ef` | ungetrackt |
-| ?? | `tests/unit/test_denker_reentrancy_guard.py` | ungetrackt |
-| ?? | `tests/unit/test_pipeline_cancel_fix.py` | ungetrackt |
+| ?? | `tests/unit/test_p1_numerik_fixes.py` | ungetrackt |
 
 ## Entscheidungen
 
