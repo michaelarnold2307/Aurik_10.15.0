@@ -17,28 +17,20 @@
 
 ## Stufe 1 — Schadensfreiheit: kritische Bug-Fixes (code-only, sofort, kein §4)
 
-1. [ ] **P0-3 request_cancel tötet den Pipeline-Worker** (`Aurik10/ipc/pipeline_process.py`):
-   Cancel-Kommando im Worker implementieren, unbekannte `_command`-Dicts verwerfen.
-2. [ ] **P0-1 Denker-Parallelität im Batch** (`batch_processor.py`, `denker/aurik_denker.py`):
-   Prozessweiter Reentrancy-Lock in `denke()`/`restauriere()` (try-acquire, §V6-Warnung);
-   Batch-Dienstprogramm serialisiert.
-3. [ ] **P0-2 GUI Batch ∥ KMV-Thread** (`Aurik10/ui/modern_window.py`,
-   `ml_refinement_thread.py`): KMV erst bei leerer Batch-Queue oder über den
-   Pipeline-Prozess; derselbe Reentrancy-Lock schützt zusätzlich.
-   → Je Fix: Pins in `tests/`, Commit mit Gates (SKIP wohlklang-system-gate/snyk).
+1. [x] **P0-3 request_cancel tötet den Pipeline-Worker** — bd521a32.
+2. [x] **P0-1 Denker-Parallelität im Batch** — bd521a32 (Reentrancy-Lock + Serial-Lock).
+3. [x] **P0-2 GUI Batch ∥ KMV-Thread** — bd521a32 (KMV-Deferral).
+   → Pins grün, Gates grün.
 
 ## Stufe 2 — §V5/§V6/Numerik-Restbestände (mittel, code-only)
 
-4. [ ] song_strategy_cache: Fingerprint `np.clip` + Indizes nach Padding (DSP-B4).
-5. [ ] lyrics_aligner: Whisper-PCM16 `np.clip` (DSP-B6).
-6. [ ] evaluation_system: A/B-Export über Dither-Kern statt `astype("<i2")` (DSP-B5).
-7. [ ] phase_41: 2-D-Zweig `axis=-1` (DSP-B3).
-8. [ ] §V6-Logging-Pass (20 except-pass-Stellen) + MultiObjectiveOptimizer-Seed.
-9. [ ] CLI-Positional-Fallback (Skripte-B12) + calibrate_mushra argv (B11) +
-    atomare Writes/encoding (B13/B14) + `os.system`→`subprocess` (B1/B7) +
-    Seeds in 4 Generatoren (B8/B9) + `run_aurik.bat` (B6) + FAD-Gate echt (B16) +
-    Bridge-Umgehung Debug-CLI (B15).
-   → Gebündelt in wenige Commits (je Bereich + Tests).
+4. [x] song_strategy_cache-Fingerprint (Clip+Padding) — 7aeddb26.
+5. [x] lyrics_aligner Whisper-PCM-Clip — 7aeddb26.
+6. [x] evaluation_system A/B-Dither — 7aeddb26.
+7. [x] phase_41 axis=-1 — 7aeddb26.
+8. [x] §V6-Logging-Pass (8 Stellen) + Optimizer-Seed — 1f7ed617.
+9. [x] CLI-Positional-Fallback — c4fdb10c; Skripte-Batch (subprocess, run_aurik.bat,
+   Generator-Seeds, FAD-Gate ehrlich + D-K4-20, Bridge-Loader) — c63cc6b7.
 
 ## Stufe 3 — Doku-/Register-Konsistenz (code-frei)
 
