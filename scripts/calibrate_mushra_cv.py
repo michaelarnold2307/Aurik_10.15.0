@@ -154,9 +154,22 @@ def run_kfold_cv(
     }
 
 
+def _argv_value(flag: str, default: str) -> str:
+    """Wert des Flags per Nachbar-Position lesen (§P1-Fix 2026-12-25, B11).
+
+    Vorher wurde positionsbasiert indiziert (sys.argv[2]/[4]) — IndexError,
+    ValueError und Vertauschte Werte bei beliebiger Flag-Reihenfolge.
+    """
+    if flag in sys.argv:
+        i = sys.argv.index(flag)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return default
+
+
 def main():
-    k = int(sys.argv[2]) if "--k" in sys.argv else 5
-    alpha = float(sys.argv[4]) if "--alpha" in sys.argv else 1.0
+    k = int(_argv_value("--k", "5"))
+    alpha = float(_argv_value("--alpha", "1.0"))
     force = "--force" in sys.argv
 
     CALIBRATION_DIR.mkdir(parents=True, exist_ok=True)

@@ -45,7 +45,7 @@ class ExpertMode:
         }
         if EXPERT_CONFIG_PATH.is_file():
             try:
-                with open(EXPERT_CONFIG_PATH) as f:
+                with open(EXPERT_CONFIG_PATH, encoding="utf-8") as f:  # §P1-Fix (2026-12-25, B14)
                     data = json.load(f)
                 self._enabled = data.get("enabled", False)
                 self._features.update(data.get("features", {}))
@@ -55,8 +55,11 @@ class ExpertMode:
 
     def _save(self) -> None:
         EXPERT_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(EXPERT_CONFIG_PATH, "w") as f:
+        # §P1-Fix (2026-12-25, B14): atomarer Write + explizites UTF-8
+        tmp_path = str(EXPERT_CONFIG_PATH) + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump({"enabled": self._enabled, "features": self._features}, f, indent=2)
+        os.replace(tmp_path, EXPERT_CONFIG_PATH)
 
     @property
     def enabled(self) -> bool:

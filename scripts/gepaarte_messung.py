@@ -58,6 +58,10 @@ def _setze_flags(aktiv: list[str]) -> None:
 
 
 def main() -> int:
+    # §P1-Fix (2026-12-25, B13): Usage-Hinweis statt nacktem IndexError
+    if len(sys.argv) < 3:
+        print("Usage: gepaarte_messung.py <input.wav> <ausgang.json> [flags|-]", file=sys.stderr)
+        return 2
     pfad = sys.argv[1]
     ausgang = sys.argv[2]
     flags_roh = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else ""
@@ -69,7 +73,11 @@ def main() -> int:
     _setze_flags(weizen)
     out = restauriere_schnipsel(schaden, sr, pfad + "#" + ausgang)
     z = _zeugen(schaden, out, sr)
-    with open(ausgang, "w", encoding="utf-8") as f:
+    # §P1-Fix (2026-12-25, B13): atomarer Write — tmp + os.replace statt
+    # direktem json.dump (Abbruch hinterließ vorher teilgeschriebenes JSON,
+    # das die Ketten-Auswertung als fertige Messung fehldeutete).
+    tmp = ausgang + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(
             {
                 "delta_musik_mos": float(z["delta_musik_mos"]),
@@ -78,6 +86,7 @@ def main() -> int:
             },
             f,
         )
+    os.replace(tmp, ausgang)
     return 0
 
 

@@ -599,8 +599,11 @@ def process_audio(
 
             # Write ABX mapping (user can check after listening)
             mapping_path = Path(output_path).parent / f"{Path(output_path).stem}_abx_mapping.json"
-            with open(mapping_path, "w") as f:
+            # §P1-Fix (2026-12-25, B14): atomarer Write + explizites UTF-8
+            tmp_path = str(mapping_path) + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump({"abx_snippets": abx_data, "note": "X=A (Original) oder X=B (Restauriert)?"}, f, indent=2)
+            os.replace(tmp_path, mapping_path)
 
             if verbose:
                 logger.info("🔬 ABX-Blindtest: %d Snippets generiert → %s", n_snippets, mapping_path)

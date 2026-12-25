@@ -13,6 +13,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -40,7 +41,7 @@ class SessionMemory:
         self._last_export_format: str = "flac"
         if SESSION_PATH.is_file():
             try:
-                with open(SESSION_PATH) as f:
+                with open(SESSION_PATH, encoding="utf-8") as f:  # §P1-Fix (2026-12-25, B14)
                     data = json.load(f)
                 self._history = data.get("history", [])
                 geo_b64 = data.get("window_geometry")
@@ -66,8 +67,12 @@ class SessionMemory:
             "last_material": self._last_material,
             "last_export_format": self._last_export_format,
         }
-        with open(SESSION_PATH, "w") as f:
+        # §P1-Fix (2026-12-25, B14): atomarer Write — tmp + os.replace, damit ein
+        # Absturz nicht die komplette Verlaufshistorie truncated zurücklässt.
+        tmp_path = str(SESSION_PATH) + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
+        os.replace(tmp_path, SESSION_PATH)
 
     # ── History ──────────────────────────────────────────────────────────
 
