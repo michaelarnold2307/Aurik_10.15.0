@@ -1074,7 +1074,7 @@ Plugins müssen `get_ort_providers_fp16()` **NICHT** explizit aufrufen.
 
 - Kein Plugin darf `CUDAExecutionProvider` oder `.to("cuda")` direkt verwenden
 - Alle GPU-Zugriffe über `get_torch_device("PluginName")` / `get_ort_providers("PluginName")`
-- Jeder GPU-Fehler → `report_gpu_error()` → automatische Session-Deaktivierung nach 3 Fehlern
+- Jeder GPU-Fehler → `report_gpu_error()` → Telemetrie + VRAM-Freigabe + CPU nur für die laufende Phase; **keine Sitzungs-Sperre**: jede Phase prüft erneut, ob sie über GPU laufen kann (User-Entscheid 2026-12-24/25). Environment-Deaktivierung bleibt: nur der Startup-Probe (ROCm/ONNX defekt = Hardware-/Treiber-Realität) darf alle Heavy-Plugins für die Prozesslebensdauer auf CPU legen.
 - Architektur/Tier in `gpu_status_summary()` für UI und Diagnostik verfügbar
 
 ```bash

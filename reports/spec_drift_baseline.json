@@ -8,7 +8,7 @@
   ".github/specs/05_material_system.md": "d814317279ca4663c24882aa6434f7985b136417b3541b502e3a817338b5dd55",
   ".github/specs/06_phases_system.md": "39a83d806f8fe69187e4d0d3a30690f29008255156cf28b187fd40d475102bd0",
   ".github/specs/07_quality_and_tests.md": "3ba7c08e744e5062a507651e9434cd57d77188a4f26e5d11eb04eac89dfa71cf",
-  ".github/specs/08_architecture_and_distribution.md": "016bb109c9d9560c996dd01d5e810ef643a9589ddd569458ec07616bbc7771d4",
+  ".github/specs/08_architecture_and_distribution.md": "16e30ef1cd0bac8503d5609f4e94ab0c4fe7aec611e743f5add5571d7cafe1c4",
   "tests/normative/test_amrb_ci_gate.py": "4cd7885e519c0c00ae3bdf228d33b2d3b9371d086067f836d0b0ebf42b6deb52",
   "tests/normative/test_competitive_ci_gate.py": "958e0ded5d0f87b27de67c477e7541c63edd4a61fd0306ae39aeb17b356677ea",
   "tests/normative/test_magic_button_autopilot_ci_gate.py": "448da6a6b44747a478c2bd1a6cd75bcd17e6a8e235fedff07ea2c7aad4ccb2ad",

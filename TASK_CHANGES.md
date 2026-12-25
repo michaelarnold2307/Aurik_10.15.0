@@ -1,19 +1,21 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 09:05 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 10:06 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `backend/core/ml_device_manager.py` | modifiziert |
+| M | `.github/specs/08_architecture_and_distribution.md` | modifiziert |
 | M | `models/manifest.json` | modifiziert |
+| M | `reports/spec_drift_baseline.json` | modifiziert |
 | M | `scripts/release_upload_models.sh` | modifiziert |
-| M | `tests/unit/test_ml_device_manager.py` | modifiziert |
 | ?? | `.kun/research/2026-12-24_bugs_dsp_numerik.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_skripte_cli_gui.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_state_threading.md` | ungetrackt |
+| ?? | `docs/reports/spec_evidence/2026-12-25_spec08_gpu_fallback_pro_phase.md` | ungetrackt |
+| ?? | `scripts/.fuse_hidden0001fdfe000020ef` | ungetrackt |
 
 ## Entscheidungen
 
