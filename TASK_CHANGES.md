@@ -1,15 +1,21 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 16:49 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 16:58 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `docs/reports/current/2026-12-25_sota2026_abarbeitung.md` | modifiziert |
-| M | `models/manifest.json` | modifiziert |
-| M | `scripts/release_upload_models.sh` | modifiziert |
+| M | `.github/FILE_REGISTRY.md` | modifiziert |
+| M | `backend/core/dsp/perceptual_quality_evaluator.py` | modifiziert |
+| M | `backend/core/dsp/sota_dereverberator.py` | modifiziert |
+| M | `backend/core/ml_device_manager.py` | modifiziert |
+| M | `backend/core/multi_objective_optimizer.py` | modifiziert |
+| M | `backend/core/recovery_checkpoint.py` | modifiziert |
+| M | `backend/core/runtime_env_selector.py` | modifiziert |
+| M | `backend/core/unified_restorer_v3.py` | modifiziert |
+| M | `reports/spec_drift_baseline.json` | modifiziert |
 | ?? | `.kun/research/2026-12-24_bugs_dsp_numerik.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_skripte_cli_gui.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_state_threading.md` | ungetrackt |
@@ -31,6 +37,7 @@
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_splice_artifact.json` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_transport_bump.json` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_wow.json` | ungetrackt |
+| ?? | `tests/unit/test_multi_objective_optimizer_seed.py` | ungetrackt |
 
 ## Entscheidungen
 

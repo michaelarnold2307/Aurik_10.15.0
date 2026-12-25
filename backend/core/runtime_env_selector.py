@@ -29,6 +29,10 @@ try:
     result["torch_cuda_version"] = getattr(getattr(torch, "version", None), "cuda", None)
 except Exception:
     # expected: torch may not be installed in subprocess probe
+    logger.warning(
+        "Runtime-Env-Probe: torch-Import fehlgeschlagen — Ergebnisfeld bleibt false "
+        "(Fallback, §V6 (copilot-instructions.md))"
+    )
     pass
 try:
     import onnxruntime as ort
@@ -36,6 +40,10 @@ try:
     result["ort_providers"] = list(ort.get_available_providers())
 except Exception:
     # expected: onnxruntime may not be installed in subprocess probe
+    logger.warning(
+        "Runtime-Env-Probe: onnxruntime-Import fehlgeschlagen — Ergebnisfeld bleibt false "
+        "(Fallback, §V6 (copilot-instructions.md))"
+    )
     pass
 sys.stdout.write(json.dumps(result, sort_keys=True) + "\n")
 """

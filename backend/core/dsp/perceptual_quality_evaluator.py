@@ -69,6 +69,10 @@ class AdaptivePerceptualQualityEvaluator:
 
             self._cdpam = cdpam
         except ImportError:
+            _logger.warning(
+                "PerceptualQualityEvaluator: cdpam nicht installiert — CDPAM-Metrik nicht "
+                "verfügbar (Fallback, §V6 (copilot-instructions.md))"
+            )
             pass
 
     def log_contract(self):

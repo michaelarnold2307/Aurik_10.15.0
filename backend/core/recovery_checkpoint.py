@@ -59,6 +59,10 @@ def _get_aurik_version() -> str:
         return _pkg_version("aurik9")
     except PackageNotFoundError:
         # Typischer Desktop-Fall: Aurik läuft aus dem Repo ohne pip-Installation.
+        logger.warning(
+            "Recovery-Checkpoint: aurik9-Paket nicht installiert — Desktop-Repo-Modus "
+            "(Fallback, §V6 (copilot-instructions.md))"
+        )
         pass
     except Exception as _exc:
         logger.debug("Operation fehlgeschlagen (unkritisch): %s", _exc)

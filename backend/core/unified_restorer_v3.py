@@ -39035,6 +39035,10 @@ class UnifiedRestorerV3:
                         len(_p0_goals),
                     )
                 except ImportError:
+                    logger.warning(
+                        "Verarbeitungsschritt-0: Goal-Rekalibrierungs-Modul nicht importierbar "
+                        "— Schritt übersprungen (Fallback, §V6 (copilot-instructions.md))"
+                    )
                     pass
                 except Exception as _p0_goal_exc:
                     logger.debug("Verarbeitungsschritt-0 goal recalibration uebersprungen: %s", _p0_goal_exc)

@@ -995,6 +995,10 @@ class MLDeviceManager:
                     os.unlink(_out_path)
                 except OSError:
                     # Expected: IPC-Tempdatei-Aufräumen ist best effort, kein Fehlerpfad.
+                    logger.debug(
+                        "IPC-Tempdatei-Aufräumen fehlgeschlagen (best effort) — "
+                        "kein Fehlerpfad (§V6 (copilot-instructions.md))"
+                    )
                     pass
 
             def _cpu_fallback(reason: str) -> None:

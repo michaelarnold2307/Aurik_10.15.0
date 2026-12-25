@@ -39,6 +39,10 @@ class SotaDereverberator:
                 else:
                     _logger.warning("Memory budget exceeded for dereverberator DCCRN")
         except ImportError:
+            _logger.warning(
+                "Dereverberator: onnxruntime nicht installiert — DCCRN nicht verfügbar "
+                "(Fallback, §V6 (copilot-instructions.md))"
+            )
             pass
         # Conv-TasNet (PyTorch) laden
         try:

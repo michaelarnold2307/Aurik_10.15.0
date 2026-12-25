@@ -47,11 +47,16 @@ class MultiObjectiveOptimizer:
         generations: int = 15,
         mutation_rate: float = 0.15,
         crossover_rate: float = 0.7,
+        seed: int | None = 42,
     ) -> None:
         self._pop_size = population_size
         self._generations = generations
         self._mutation_rate = mutation_rate
         self._crossover_rate = crossover_rate
+        # §P1-Fix (2026-12-25): eigener RNG mit Seed statt globalem `random` —
+        # Determinismus (§G5 (copilot-instructions.md)): gleicher Input + gleicher
+        # Seed ⇒ identische Optimierungs-Ergebnisse.
+        self._rng = random.Random(seed)
 
     def optimize(
         self,
@@ -78,7 +83,7 @@ class MultiObjectiveOptimizer:
             else:
                 individual = {}
                 for ph in phases:
-                    individual[ph] = float(np.clip(base.get(ph, 0.5) + random.uniform(-0.25, 0.25), 0.1, 1.0))
+                    individual[ph] = float(np.clip(base.get(ph, 0.5) + self._rng.uniform(-0.25, 0.25), 0.1, 1.0))
                 population.append(individual)
 
         # Evaluations-Cache
@@ -138,26 +143,26 @@ class MultiObjectiveOptimizer:
 
             while len(new_pop) < self._pop_size:
                 # Tournament selection
-                a = random.choice(scored[:15])
-                b = random.choice(scored[:15])
+                a = self._rng.choice(scored[:15])
+                b = self._rng.choice(scored[:15])
                 parent1 = a[1] if a[0] > b[0] else b[1]
 
-                c = random.choice(scored[:15])
-                d = random.choice(scored[:15])
+                c = self._rng.choice(scored[:15])
+                d = self._rng.choice(scored[:15])
                 parent2 = c[1] if c[0] > d[0] else d[1]
 
                 # Crossover
                 child: dict[str, float] = {}
                 for ph in phases:
-                    if random.random() < self._crossover_rate:
+                    if self._rng.random() < self._crossover_rate:
                         child[ph] = parent1.get(ph, 0.5)
                     else:
                         child[ph] = parent2.get(ph, 0.5)
 
                 # Mutation
                 for ph in phases:
-                    if random.random() < self._mutation_rate:
-                        child[ph] = float(np.clip(child[ph] + random.gauss(0, 0.1), 0.1, 1.0))
+                    if self._rng.random() < self._mutation_rate:
+                        child[ph] = float(np.clip(child[ph] + self._rng.gauss(0, 0.1), 0.1, 1.0))
 
                 new_pop.append(child)
 
