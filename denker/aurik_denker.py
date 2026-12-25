@@ -355,6 +355,38 @@ class AurikDenker:
         self,
         audio: np.ndarray,
         sr: int = 48_000,
+        **kwargs: Any,
+    ) -> AurikErgebnis:
+        """§P0-1/P0-2-Fix (2026-12-25): Reentrancy-Schutz für Song-Isolation.
+
+        Der Orchestrator hält prozessweiten globalen Zustand
+        (§V8/§G1 (copilot-instructions.md): _song_resets_v8 u. a.). Ein paralleler
+        Einstieg (Batch-ThreadPool, GUI-Batch ∥ KMV-Thread) würde den Zustand
+        des laufenden Songs zurücksetzen → Nicht-Determinismus
+        (§G5 (copilot-instructions.md)). Deshalb nicht-blockierender try-acquire;
+        bei belegtem Lock sofortiger Fehler mit §V6-Warnung (copilot-instructions.md)
+        statt stillem Nebeneinander. Aufrufer serialisieren (Queue/Batch-Lock).
+        """
+        _acquired = _REENTRANCY_LOCK.acquire(blocking=False)
+        if not _acquired:
+            logger.warning(
+                "AurikDenker.restauriere(): paralleler Einstieg abgewiesen — "
+                "der Orchestrator verarbeitet bereits einen Song "
+                "(§V8/§G1 (copilot-instructions.md)). Aufrufe serialisieren, nicht parallelisieren."
+            )
+            raise RuntimeError(
+                "AurikDenker ist bereits aktiv — parallele Nutzung verletzt die Song-Isolation "
+                "(§V8/§G1 (copilot-instructions.md))."
+            )
+        try:
+            return self._restauriere_impl(audio, sr, **kwargs)
+        finally:
+            _REENTRANCY_LOCK.release()
+
+    def _restauriere_impl(
+        self,
+        audio: np.ndarray,
+        sr: int = 48_000,
         *,
         validate_audio: bool = True,
         mode: str = "quality",
@@ -3403,6 +3435,9 @@ class AurikDenker:
 
 _singleton_state = SimpleNamespace(instance=None)
 _lock = threading.Lock()
+# §P0-1/P0-2-Fix (2026-12-25): prozessweiter Reentrancy-Schutz des Orchestrators
+# (Song-Isolation §V8/§G1 (copilot-instructions.md)); nicht-blockierend genutzt.
+_REENTRANCY_LOCK = threading.Lock()
 
 
 def get_aurik_denker() -> AurikDenker:

@@ -140,6 +140,23 @@ class PipelineJob:
 # ═══════════════════════════════════════════════════════════════════════
 
 
+def _classify_job_dict(job_dict: dict | None) -> str:
+    """Klassifiziert eine Worker-Eingabe (§P0-3-Fix 2026-12-25).
+
+    Returns: "shutdown" | "ping" | "cancel" | "unknown" | "job".
+    Unbekannte _command-Dicts werden NICHT als Auftrag interpretiert
+    (früher tötete genau das den Worker: leeres Dict → PipelineJob-TypeError).
+    """
+    if job_dict is None:
+        return "shutdown"
+    cmd = job_dict.get("_command")
+    if cmd is None:
+        return "job"
+    if cmd in ("shutdown", "ping", "cancel"):
+        return str(cmd)
+    return "unknown"
+
+
 def _pipeline_worker(
     input_pipe: mp.connection.Connection,
     output_pipe: mp.connection.Connection,
@@ -211,6 +228,7 @@ def _pipeline_worker(
         logger.info("Pipeline-Worker: bereit")
 
         # ── Hauptschleife ──────────────────────────────────────────
+        cancel_event = threading.Event()  # §P0-3-Fix: Abbruch nur des laufenden Auftrags
         while not _shutdown_requested:
             # Poll input pipe (non-blocking mit Timeout)
             if not input_pipe.poll(0.1):
@@ -222,20 +240,34 @@ def _pipeline_worker(
                 logger.info("Pipeline-Worker: Eingabe-Pipe geschlossen")
                 break
 
-            if job_dict is None or job_dict.get("_command") == "shutdown":
+            _kind = _classify_job_dict(job_dict)
+            if _kind == "shutdown":
                 logger.info("Pipeline-Worker: Herunterfahren-Kommando empfangen")
                 break
 
-            if job_dict.get("_command") == "ping":
+            if _kind == "ping":
                 output_pipe.send(PipelineStatus(state="idle").to_json())
+                continue
+
+            if _kind == "cancel":
+                # §P0-3-Fix (2026-12-25): Abbruch nur des laufenden Auftrags.
+                logger.info("Pipeline-Worker: Abbruch-Kommando empfangen")
+                cancel_event.set()
+                output_pipe.send(PipelineStatus(state="cancelled", error="Abbruch angefordert").to_json())
+                continue
+
+            if _kind == "unknown":
+                # Unbekannte Kommandos verwerfen statt als Auftrag zu parsen.
+                logger.warning("Pipeline-Worker: unbekanntes Kommando %r verworfen", job_dict.get("_command"))
                 continue
 
             # ── Auftrag verarbeiten ────────────────────────────────
             job = PipelineJob(**{k: v for k, v in job_dict.items() if not k.startswith("_")})
             logger.info("Pipeline-Worker: Verarbeite %s", job.input_file)
+            cancel_event.clear()
 
             try:
-                _run_restoration_job(denker, ring, job, output_pipe)
+                _run_restoration_job(denker, ring, job, output_pipe, cancel_event=cancel_event)
             except Exception as e:
                 logger.error("Pipeline-Worker: Job fehlgeschlagen: %s", e)
                 traceback.print_exc()
@@ -268,6 +300,7 @@ def _run_restoration_job(
     ring: SharedAudioRing,
     job: PipelineJob,
     output_pipe: mp.connection.Connection,
+    cancel_event: threading.Event | None = None,
 ) -> None:
     """Führt einen einzelnen Restaurierungsauftrag aus.
 
@@ -279,7 +312,13 @@ def _run_restoration_job(
         ring: SharedAudioRing für Live-Audio
         job: Der auszuführende Auftrag
         output_pipe: Pipe für Statusmeldungen
+        cancel_event: Optionaler Abbruch-Schalter (§P0-3-Fix 2026-12-25) —
+            der laufende Auftrag meldet dann „cancelled“ statt „completed“;
+            der Worker-Prozess selbst bleibt am Leben.
     """
+
+    def _cancelled() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
 
     # ── Audio laden ────────────────────────────────────────────────
     output_pipe.send(
@@ -302,11 +341,17 @@ def _run_restoration_job(
         )
         return
 
+    if _cancelled():
+        output_pipe.send(PipelineStatus(state="cancelled", error="Auftrag vor Start abgebrochen").to_json())
+        return
+
     # ── Audio-Callback für denker.denke() ──────────────────────────
     # Nach jeder UV3-Phase wird dieser Callback mit dem aktuellen
     # Audio-Zustand aufgerufen.
     def _phase_callback(phase_audio: np.ndarray, phase_sr: int, phase_id: str) -> None:
         """Wird nach jeder UV3-Phase aufgerufen."""
+        if _cancelled():
+            return
         try:
             # In SharedAudioRing schreiben (lock-free, kopiert Daten)
             ring.write(phase_audio, phase_sr, phase_id)
@@ -322,6 +367,8 @@ def _run_restoration_job(
         (mushra, hpi, vqi, guardian_reverted).
         """
         _narrative = str(phase_name) if phase_name else ""
+        if _cancelled():
+            return
         _phase_short = _narrative[:60] + "…" if len(_narrative) > 60 else _narrative
         _m = metrics or {}
         output_pipe.send(
@@ -369,6 +416,13 @@ def _run_restoration_job(
             audio_update_callback=_phase_callback,
             cached_defect_result=cached_defect,
         )
+
+        # §P0-3-Fix: Abbruch während des Laufs → „cancelled“ statt „completed“
+        # (der Denker verschluckt Callback-Ausnahmen; der Schalter wird hier
+        # nach dem Lauf verbindlich ausgewertet).
+        if _cancelled():
+            output_pipe.send(PipelineStatus(state="cancelled", error="Auftrag abgebrochen").to_json())
+            return
 
         # ── Letztes Audio-Frame pushen ─────────────────────────────
         if result is not None and hasattr(result, "audio"):

@@ -21,6 +21,7 @@ import importlib
 import json
 import logging
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -69,6 +70,10 @@ logging.basicConfig(
     handlers=[logging.FileHandler("batch_processing.log"), logging.StreamHandler()],
 )
 logger = logging.getLogger(__name__)
+
+# §P0-1-Fix (2026-12-25): Serialisiert die Restaurierung über den Denker-Singleton
+# (Song-Isolation §V8/§G1 (copilot-instructions.md)); Voranalyse bleibt parallel.
+_DENKE_SERIAL_LOCK = threading.Lock()
 
 _TARGET_SR = 48_000
 
@@ -277,15 +282,19 @@ class BatchProcessor:
             # §2.2 Canonical Singleton-Einstiegspunkt (No-Competing-Instances-Protokoll)
             denker = _get_aurik_denker()
             mode = _normalize_user_mode(str((config or {}).get("mode", "restoration")))
-            denker_result = denker.denke(
-                audio_48k,
-                _TARGET_SR,
-                mode=mode,
-                no_rt_limit=True,
-                input_path=str(input_file),
-                output_path=str(output_file),
-                pre_analysis_result=pre_analysis,
-            )
+            # §P0-1-Fix (2026-12-25): Der Denker hält globalen Song-Zustand
+            # (§V8/§G1 (copilot-instructions.md)); der ThreadPool darf die Voranalyse
+            # parallelisieren, die Restaurierung selbst wird serialisiert.
+            with _DENKE_SERIAL_LOCK:
+                denker_result = denker.denke(
+                    audio_48k,
+                    _TARGET_SR,
+                    mode=mode,
+                    no_rt_limit=True,
+                    input_path=str(input_file),
+                    output_path=str(output_file),
+                    pre_analysis_result=pre_analysis,
+                )
             restorer_result = denker_result
             eq_payload = _build_export_quality_gate_payload(denker_result, reference_audio=audio_48k, sr=_TARGET_SR)
             eq_passed, eq_warnings = eq_payload["passed"], eq_payload["warnings"]

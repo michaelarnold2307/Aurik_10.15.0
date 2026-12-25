@@ -21706,6 +21706,15 @@ class ModernMainWindow(QMainWindow):
     def _on_all_finished(self):
         """Verarbeitet all items finished."""
         self._processing_transition = False
+        # §P0-2-Fix (2026-12-25): verschobenen KMV-Start (Batch lief noch) nachholen
+        _deferred_kmv = getattr(self, "_deferred_kmv_payload", None)
+        if _deferred_kmv is not None:
+            self._deferred_kmv_payload = None
+            _item, _result = _deferred_kmv
+            try:
+                self._maybe_start_kmv_refinement(_item, _result)
+            except Exception as _kmv_exc:
+                logger.debug("Verschobener KMV-Start fehlgeschlagen: %s", _kmv_exc)
         # §v10.990: SOTA-Status-Panel — Consensus/Plan aktualisieren + Abschluss zeigen
         try:
             self._sync_status_panel_sota()
@@ -22112,6 +22121,20 @@ class ModernMainWindow(QMainWindow):
             return
         deferred = getattr(restoration_result, "deferred_phases", None) or []
         if not deferred:
+            return
+
+        # §P0-2-Fix (2026-12-25): Denker-Reentrancy — KMV erst starten, wenn der
+        # Batch-Thread den Orchestrator nicht mehr belegt
+        # (§V8/§G1 (copilot-instructions.md) Song-Isolation). Der Batch-Thread läuft
+        # parallel am nächsten Item weiter; ein paralleler denke()-Einstieg
+        # würde die globalen Song-Resets mitten im Lauf ausführen.
+        _batch_thread = getattr(self, "batch_thread", None)
+        if _batch_thread is not None and _batch_thread.isRunning():
+            logger.info(
+                "KMV Stufe 2 verschoben: Batch läuft noch — Start nach Batch-Ende (%d deferred Phasen)",
+                len(deferred),
+            )
+            self._deferred_kmv_payload = (item, restoration_result)
             return
 
         # Single-active invariant: one MLRefinementThread at a time
