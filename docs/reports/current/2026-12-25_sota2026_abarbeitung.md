@@ -10,9 +10,10 @@
 
 ## Stufe 0 — Laufende Vorgänge (nicht unterbrechen)
 
-- [~] Volltitel-Sweep 13/13 auf CPU (D-K3-187) — Wachhund aktiv.
-- [~] ML-Modell-Release: Upload mit kanonischen Namen + Vollständigkeits-
-  Validierung + Commit (manifest.json, release_upload_models.sh).
+- [~] Volltitel-Sweep 13/13 auf GPU (`--geraet gpu`, D-K3-187) — Wachhund aktiv.
+- [x] ML-Modell-Release: Upload mit kanonischen Namen + Vollständigkeits-
+  Validierung (102/102 im Release `models-10.2.0`) — Commit manifest.json +
+  release_upload_models.sh (Namensfix: #label ≠ Asset-Name).
 
 ## Stufe 1 — Schadensfreiheit: kritische Bug-Fixes (code-only, sofort, kein §4)
 

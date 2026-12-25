@@ -554,7 +554,18 @@
       "license": "intern (Aurik-Training)",
       "format": "pytorch",
       "description": "VinylNet v4 base-Preset (11,91 M Par.) — chirurgisches ML-De-Crackle für phase_68; MUSDB18-HQ-Mixturen + synthetische Vinyl-Degradation; GAN+MERT-Zeuge-Training 100 Epochen abgeschlossen 2026-10-19, deployt = Best ep 52 (Val SI-SDR +0,58 dB) (D-K1-4)",
-      "experimental": true
+      "experimental": true,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__de_crackle__vinylnet_base_best.pt"
+      ],
+      "part_sha256": {
+        "models__de_crackle__vinylnet_base_best.pt": "07f3278235df193a3a8abf91589af42a69cc76491b326a810534411f68869cb2"
+      },
+      "part_size_bytes": {
+        "models__de_crackle__vinylnet_base_best.pt": 47878885
+      }
     },
     {
       "name": "de_crackle_detector_v4",
@@ -2450,6 +2461,375 @@
       },
       "part_size_bytes": {
         "models__vocos__vocos_mel_spec_24khz.onnx": 54156978
+      }
+    },
+    {
+      "name": "cantus_cantus_dit_v3_kandidat",
+      "bundled": true,
+      "bundled_path": "models/cantus/cantus_dit_v3_kandidat.onnx",
+      "sha256": "6494ea34df94d4d12622e3168b33b6bd1ebd77bf00b172ae32ea29270b40e949",
+      "size_bytes": 817572857,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.761,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__cantus__cantus_dit_v3_kandidat.onnx"
+      ],
+      "part_sha256": {
+        "models__cantus__cantus_dit_v3_kandidat.onnx": "6494ea34df94d4d12622e3168b33b6bd1ebd77bf00b172ae32ea29270b40e949"
+      },
+      "part_size_bytes": {
+        "models__cantus__cantus_dit_v3_kandidat.onnx": 817572857
+      }
+    },
+    {
+      "name": "cantus_checkpoint_best",
+      "bundled": true,
+      "bundled_path": "models/cantus/checkpoint_best.pt",
+      "sha256": "27dadd8a5b44ccc6741afe0e13bf6ce0203dc8833d0eb141fff2bc005e9329a4",
+      "size_bytes": 2451918837,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 2.284,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__cantus__checkpoint_best.pt.part00",
+        "models__cantus__checkpoint_best.pt.part01"
+      ],
+      "part_sha256": {
+        "models__cantus__checkpoint_best.pt.part00": "80966675f0340be7262e193e50c0ac44dc3f95c7ecdd9b1c04f1a18f58413a46",
+        "models__cantus__checkpoint_best.pt.part01": "a719f2a21e565d72f20507f20f6c5d57cff30b96ccd028483ceca00e4473120b"
+      },
+      "part_size_bytes": {
+        "models__cantus__checkpoint_best.pt.part00": 1992294400,
+        "models__cantus__checkpoint_best.pt.part01": 459624437
+      }
+    },
+    {
+      "name": "cantus_checkpoint_latest",
+      "bundled": true,
+      "bundled_path": "models/cantus/checkpoint_latest.pt",
+      "sha256": "78f58ae27a51ef8cf932c8454ef90505e600803cd43751cbf408398ff2f1bfe1",
+      "size_bytes": 2451921133,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 2.284,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__cantus__checkpoint_latest.pt.part00",
+        "models__cantus__checkpoint_latest.pt.part01"
+      ],
+      "part_sha256": {
+        "models__cantus__checkpoint_latest.pt.part00": "fcf22001db511447e7211580f9e4c6095c670807d830f26cb32e160b680addfb",
+        "models__cantus__checkpoint_latest.pt.part01": "92519ea26dcf13b14e65f25f23a0e3055a6050ad9f43884d537103336774aca0"
+      },
+      "part_size_bytes": {
+        "models__cantus__checkpoint_latest.pt.part00": 1992294400,
+        "models__cantus__checkpoint_latest.pt.part01": 459626733
+      }
+    },
+    {
+      "name": "de_crackle_best_ep24_pre_resume_20261017",
+      "bundled": true,
+      "bundled_path": "models/de_crackle/runs/vinylnet/best_ep24_pre_resume_20261017.pt",
+      "sha256": "2263cad841b5baef4469e8b7bf507f7c02dc68b8c0584e11fcd1da09d83e230e",
+      "size_bytes": 47878885,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.045,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__de_crackle__runs__vinylnet__best_ep24_pre_resume_20261017.pt"
+      ],
+      "part_sha256": {
+        "models__de_crackle__runs__vinylnet__best_ep24_pre_resume_20261017.pt": "2263cad841b5baef4469e8b7bf507f7c02dc68b8c0584e11fcd1da09d83e230e"
+      },
+      "part_size_bytes": {
+        "models__de_crackle__runs__vinylnet__best_ep24_pre_resume_20261017.pt": 47878885
+      }
+    },
+    {
+      "name": "de_crackle_best_infer",
+      "bundled": true,
+      "bundled_path": "models/de_crackle/runs/vinylnet/best_infer.pt",
+      "sha256": "74d1a601c592199af47b8779628340fa4277229cb81a2b8f2e8399ba9cca0ca5",
+      "size_bytes": 47878885,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.045,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__de_crackle__runs__vinylnet__best_infer.pt"
+      ],
+      "part_sha256": {
+        "models__de_crackle__runs__vinylnet__best_infer.pt": "74d1a601c592199af47b8779628340fa4277229cb81a2b8f2e8399ba9cca0ca5"
+      },
+      "part_size_bytes": {
+        "models__de_crackle__runs__vinylnet__best_infer.pt": 47878885
+      }
+    },
+    {
+      "name": "de_crackle_final_infer",
+      "bundled": true,
+      "bundled_path": "models/de_crackle/runs/vinylnet/final_infer.pt",
+      "sha256": "78f6631fec558e701a69e9a29291f9f7c99b7a3de5acd07cf73206a9a60c1007",
+      "size_bytes": 47879423,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.045,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__de_crackle__runs__vinylnet__final_infer.pt"
+      ],
+      "part_sha256": {
+        "models__de_crackle__runs__vinylnet__final_infer.pt": "78f6631fec558e701a69e9a29291f9f7c99b7a3de5acd07cf73206a9a60c1007"
+      },
+      "part_size_bytes": {
+        "models__de_crackle__runs__vinylnet__final_infer.pt": 47879423
+      }
+    },
+    {
+      "name": "de_crackle_last",
+      "bundled": true,
+      "bundled_path": "models/de_crackle/runs/vinylnet/last.pt",
+      "sha256": "d8b95d60ee62f2dd0c983eeb3ccae2dcbd8dc62d6b280cb02f2b4bfbf7f98890",
+      "size_bytes": 192291525,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.179,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__de_crackle__runs__vinylnet__last.pt"
+      ],
+      "part_sha256": {
+        "models__de_crackle__runs__vinylnet__last.pt": "d8b95d60ee62f2dd0c983eeb3ccae2dcbd8dc62d6b280cb02f2b4bfbf7f98890"
+      },
+      "part_size_bytes": {
+        "models__de_crackle__runs__vinylnet__last.pt": 192291525
+      }
+    },
+    {
+      "name": "de_crackle_last_2",
+      "bundled": true,
+      "bundled_path": "models/de_crackle/runs/vinylnet_small_musdb_20261013/last.pt",
+      "sha256": "aafbaf12ad1b05e81a5aeb3793410f3797e8dcedbef47685ebb1e4f3248b6a94",
+      "size_bytes": 86674593,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.081,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__de_crackle__runs__vinylnet_small_musdb_20261013__last.pt"
+      ],
+      "part_sha256": {
+        "models__de_crackle__runs__vinylnet_small_musdb_20261013__last.pt": "aafbaf12ad1b05e81a5aeb3793410f3797e8dcedbef47685ebb1e4f3248b6a94"
+      },
+      "part_size_bytes": {
+        "models__de_crackle__runs__vinylnet_small_musdb_20261013__last.pt": 86674593
+      }
+    },
+    {
+      "name": "ear_vae2_upstream_ear_vae2",
+      "bundled": true,
+      "bundled_path": "models/ear_vae2_upstream/checkpoints/ear_vae2.pt",
+      "sha256": "c87215f857c909156c11159ff8e3aa05a15522d6963a4d9eceb7493aa8c14840",
+      "size_bytes": 713542691,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.665,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__ear_vae2_upstream__checkpoints__ear_vae2.pt"
+      ],
+      "part_sha256": {
+        "models__ear_vae2_upstream__checkpoints__ear_vae2.pt": "c87215f857c909156c11159ff8e3aa05a15522d6963a4d9eceb7493aa8c14840"
+      },
+      "part_size_bytes": {
+        "models__ear_vae2_upstream__checkpoints__ear_vae2.pt": 713542691
+      }
+    },
+    {
+      "name": "fusion_stage3_wo_somos_fold0_s42_best_model",
+      "bundled": true,
+      "bundled_path": "models/fusion_stage3_wo_somos/fold0_s42_best_model.pth",
+      "sha256": "f7ecbfec0a8804744de72e4c26454b7763229f80ebe5630b0792a54b71b82d97",
+      "size_bytes": 818541081,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.762,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__fusion_stage3_wo_somos__fold0_s42_best_model.pth"
+      ],
+      "part_sha256": {
+        "models__fusion_stage3_wo_somos__fold0_s42_best_model.pth": "f7ecbfec0a8804744de72e4c26454b7763229f80ebe5630b0792a54b71b82d97"
+      },
+      "part_size_bytes": {
+        "models__fusion_stage3_wo_somos__fold0_s42_best_model.pth": 818541081
+      }
+    },
+    {
+      "name": "fusion_stage3_wo_somos_fold0_s42_last_model",
+      "bundled": true,
+      "bundled_path": "models/fusion_stage3_wo_somos/fold0_s42_last_model.pth",
+      "sha256": "213e7e666acabb6f2649bcf68bf5ded550f927dd36ca63b5753bda8c33cae9a9",
+      "size_bytes": 818541081,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.762,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__fusion_stage3_wo_somos__fold0_s42_last_model.pth"
+      ],
+      "part_sha256": {
+        "models__fusion_stage3_wo_somos__fold0_s42_last_model.pth": "213e7e666acabb6f2649bcf68bf5ded550f927dd36ca63b5753bda8c33cae9a9"
+      },
+      "part_size_bytes": {
+        "models__fusion_stage3_wo_somos__fold0_s42_last_model.pth": 818541081
+      }
+    },
+    {
+      "name": "symphonia_checkpoint_best",
+      "bundled": true,
+      "bundled_path": "models/symphonia/checkpoint_best.pt",
+      "sha256": "aca352f8d6a9fa885de1da1cb9b7c3b4ad560c9892fa22195c139293e75db50f",
+      "size_bytes": 2451633627,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 2.283,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__symphonia__checkpoint_best.pt.part00",
+        "models__symphonia__checkpoint_best.pt.part01"
+      ],
+      "part_sha256": {
+        "models__symphonia__checkpoint_best.pt.part00": "6c8f509a197fd896bb8ffdee4198ca56ca90ca97a5f335610a8827c09679bfd7",
+        "models__symphonia__checkpoint_best.pt.part01": "dd5c93ca66ecd94a1d6d29ffd99f7b4afe788be5af5e350295c36f72dd28bfe7"
+      },
+      "part_size_bytes": {
+        "models__symphonia__checkpoint_best.pt.part00": 1992294400,
+        "models__symphonia__checkpoint_best.pt.part01": 459339227
+      }
+    },
+    {
+      "name": "symphonia_checkpoint_latest",
+      "bundled": true,
+      "bundled_path": "models/symphonia/checkpoint_latest.pt",
+      "sha256": "0b6a8f21574d9f4d9b16179137b07d4591c323f85c1e8093a0a96d7cc1268ff1",
+      "size_bytes": 2451635905,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 2.283,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__symphonia__checkpoint_latest.pt.part00",
+        "models__symphonia__checkpoint_latest.pt.part01"
+      ],
+      "part_sha256": {
+        "models__symphonia__checkpoint_latest.pt.part00": "9777d27064a891e7789c573af5a4b630fa22981c61c743f80745094664dbdd85",
+        "models__symphonia__checkpoint_latest.pt.part01": "d07a817b1be4fa067573261b87b3c8f9beee2af7a5a7f10bcdd1f26c63300942"
+      },
+      "part_size_bytes": {
+        "models__symphonia__checkpoint_latest.pt.part00": 1992294400,
+        "models__symphonia__checkpoint_latest.pt.part01": 459341505
+      }
+    },
+    {
+      "name": "vocos_48khz_checkpoint_latest",
+      "bundled": true,
+      "bundled_path": "models/vocos_48khz/finetune/checkpoint_latest.pt",
+      "sha256": "aa36414ccce5cc7abcf25f706b10c9cf508035d94071095b5bf92d17a51e5942",
+      "size_bytes": 147344303,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.137,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__vocos_48khz__finetune__checkpoint_latest.pt"
+      ],
+      "part_sha256": {
+        "models__vocos_48khz__finetune__checkpoint_latest.pt": "aa36414ccce5cc7abcf25f706b10c9cf508035d94071095b5bf92d17a51e5942"
+      },
+      "part_size_bytes": {
+        "models__vocos_48khz__finetune__checkpoint_latest.pt": 147344303
+      }
+    },
+    {
+      "name": "vocos_48khz_vocos_48khz_music_ft.onnx",
+      "bundled": true,
+      "bundled_path": "models/vocos_48khz/finetune/vocos_48khz_music_ft.onnx.data",
+      "sha256": "3426095d40860b27229af8ed28828d6eb41d3d45e80401adb2896b1b77e508ae",
+      "size_bytes": 163717120,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.152,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__vocos_48khz__finetune__vocos_48khz_music_ft.onnx.data"
+      ],
+      "part_sha256": {
+        "models__vocos_48khz__finetune__vocos_48khz_music_ft.onnx.data": "3426095d40860b27229af8ed28828d6eb41d3d45e80401adb2896b1b77e508ae"
+      },
+      "part_size_bytes": {
+        "models__vocos_48khz__finetune__vocos_48khz_music_ft.onnx.data": 163717120
+      }
+    },
+    {
+      "name": "vocos_48khz_vocos_48khz_music_ft",
+      "bundled": true,
+      "bundled_path": "models/vocos_48khz/finetune/vocos_48khz_music_ft.pt",
+      "sha256": "bccd5e24c6fc52d560aff25c021ef9afc068bfe592a1b62d0e85768429977676",
+      "size_bytes": 147344634,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.137,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__vocos_48khz__finetune__vocos_48khz_music_ft.pt"
+      ],
+      "part_sha256": {
+        "models__vocos_48khz__finetune__vocos_48khz_music_ft.pt": "bccd5e24c6fc52d560aff25c021ef9afc068bfe592a1b62d0e85768429977676"
+      },
+      "part_size_bytes": {
+        "models__vocos_48khz__finetune__vocos_48khz_music_ft.pt": 147344634
+      }
+    },
+    {
+      "name": "vocos_48khz_vocos_48khz.onnx",
+      "bundled": true,
+      "bundled_path": "models/vocos_48khz/vocos_48khz.onnx.data",
+      "sha256": "3426095d40860b27229af8ed28828d6eb41d3d45e80401adb2896b1b77e508ae",
+      "size_bytes": 163717120,
+      "required": false,
+      "fallback": "dsp_ersatzpfad",
+      "size_gb": 0.152,
+      "delivery": "release",
+      "release_tag": "models-10.2.0",
+      "assets": [
+        "models__vocos_48khz__vocos_48khz.onnx.data"
+      ],
+      "part_sha256": {
+        "models__vocos_48khz__vocos_48khz.onnx.data": "3426095d40860b27229af8ed28828d6eb41d3d45e80401adb2896b1b77e508ae"
+      },
+      "part_size_bytes": {
+        "models__vocos_48khz__vocos_48khz.onnx.data": 163717120
       }
     }
   ]

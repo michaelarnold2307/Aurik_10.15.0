@@ -1,16 +1,14 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 16:25 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 16:49 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `.github/FILE_REGISTRY.md` | modifiziert |
-| M | `cli/aurik_cli.py` | modifiziert |
+| M | `docs/reports/current/2026-12-25_sota2026_abarbeitung.md` | modifiziert |
 | M | `models/manifest.json` | modifiziert |
-| M | `reports/spec_drift_baseline.json` | modifiziert |
 | M | `scripts/release_upload_models.sh` | modifiziert |
 | ?? | `.kun/research/2026-12-24_bugs_dsp_numerik.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_skripte_cli_gui.md` | ungetrackt |
@@ -33,7 +31,6 @@
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_splice_artifact.json` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_transport_bump.json` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_wow.json` | ungetrackt |
-| ?? | `tests/unit/test_cli_positional_fix.py` | ungetrackt |
 
 ## Entscheidungen
 

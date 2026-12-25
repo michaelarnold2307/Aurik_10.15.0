@@ -30,7 +30,7 @@
 set -u
 
 TAG="${TAG:-models-10.2.0}"
-REPO="${REPO:-michaelarnold2307/Aurik_10.0.20}"
+REPO="${REPO:-michaelarnold2307/Aurik_10.15.0}"
 WORKDIR="${WORKDIR:-/tmp/aurik_release_chunks}"
 CHUNK_BYTES=$((1900 * 1024 * 1024)) # 1.9 GB < 2-GB-GitHub-Limit
 MAX_RETRIES="${MAX_RETRIES:-3}"
@@ -57,17 +57,26 @@ upload_asset() {
         log "SKIP (bereits hochgeladen): $name"
         return 0
     fi
+    # §Release-Namensfix (2026-12-24): `gh release upload src#label` setzt nur das
+    # LABEL, der Downloader lädt aber über den ASSET-NAMEN (URL-Pfad). Deshalb
+    # Symlink mit kanonischem Basisnamen hochladen — der Asset-Name wird dadurch
+    # der kanonische Name. Symlinks funktionieren auch über Dateisystem-Grenzen.
+    local link="$WORKDIR/$name"
+    rm -f "$link"
+    ln -s "$ROOT_DIR/$src" "$link" || { log "Symlink fehlgeschlagen: $name"; return 1; }
     local attempt
     for attempt in $(seq 1 "$MAX_RETRIES"); do
         log "UPLOAD $name (Versuch $attempt/$MAX_RETRIES, $(du -h "$src" | cut -f1))"
-        if gh release upload "$TAG" "$src#$name" --repo "$REPO" --clobber; then
+        if gh release upload "$TAG" "$link" --repo "$REPO" --clobber; then
             uploaded="$(printf '%s\n%s' "$uploaded" "$name")"
             log "OK: $name"
+            rm -f "$link"
             return 0
         fi
         log "FEHLER bei $name (Versuch $attempt) — warte 30 s"
         sleep 30
     done
+    rm -f "$link"
     log "AUFGEGEBEN: $name — Skript später erneut starten (Resume überspringt Erledigtes)"
     return 1
 }
