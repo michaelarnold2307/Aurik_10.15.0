@@ -625,7 +625,9 @@ class MLDeviceManager:
         self._gpu_architecture: AMDArchitecture = AMDArchitecture.UNKNOWN
         self._gpu_tier: GPUTier = GPUTier.TIER_4
         self._gpu_errors: dict[str, int] = {}  # plugin_name → error count
-        self._gpu_disabled_plugins: set[str] = set()  # session-disabled plugins
+        self._gpu_disabled_plugins: set[str] = (
+            set()
+        )  # environment-disabled (Startup-Probe); Laufzeitfehler werden pro Phase neu geprüft
         self._ort_gpu_compatible_plugins: set[str] = set(_HEAVY_ML_PLUGINS)
         self._detection_complete = threading.Event()  # §v10.304.24: Signal für Warmup
         # §v10.304.28: AURIK_FORCE_CPU=1 überspringt GPU-Detektion komplett.
@@ -1255,11 +1257,13 @@ class MLDeviceManager:
         return list(self._ort_gpu_providers)
 
     def is_ort_gpu_supported(self, plugin_name: str = "") -> bool:
-        """Gibt True if ORT-GPU should be used for *plugin_name* in this session zurück.
+        """Gibt True if ORT-GPU should be used for *plugin_name* in this phase zurück.
 
         Decision is conservative: GPU must be available, plugin must be in the heavy
-        GPU-eligible set, and the plugin must not be session-disabled due to prior
-        incompatibility/runtime failures. Tier-based exclusion also applies.
+        GPU-eligible set, and the plugin must not be environment-disabled
+        (Startup-Probe: ROCm/ONNX defekt). Laufzeitfehler sperren NICHT — jede
+        Phase prüft erneut (User-Entscheid 2026-12-24/25). Tier-based exclusion
+        also applies.
         """
         if not self._gpu_available:
             return False
@@ -1285,20 +1289,29 @@ class MLDeviceManager:
         return False
 
     def mark_ort_gpu_unsupported(self, plugin_name: str, reason: str = "") -> None:
-        """Deaktiviert ORT-GPU for *plugin_name* for the current session.
+        """Dokumentiert ein GPU-Problem der laufenden Phase (Telemetrie only).
 
-        Use this when session creation/inference proves provider incompatibility.
-        Subsequent calls to ``get_ort_providers(plugin_name)`` will return CPU-only.
+        Früher setzte diese Methode eine Sitzungs-Sperre (CPU für alle
+        Folge-Phasen). User-Entscheid 2026-12-24/25: JEDE Phase prüft erneut,
+        ob sie über GPU laufen kann — die Sperre ist ersatzlos entfallen.
+        Der Aufrufer fällt selbst für die laufende Phase auf CPU zurück
+        (Exception-Pfad); die nächste Phase erhält wieder GPU-Provider.
         """
         if not plugin_name:
             return
         with self._lock:
-            self._gpu_disabled_plugins.add(plugin_name)
-            self._ort_gpu_compatible_plugins.discard(plugin_name)
+            self._gpu_errors[plugin_name] = self._gpu_errors.get(plugin_name, 0) + 1
         if reason:
-            logger.info("MLDeviceManager: ORT-GPU für %s deaktiviert (%s) → CPU", plugin_name, reason)
+            logger.info(
+                "MLDeviceManager: GPU-Problem %s (%s) — CPU für diese Phase; nächste Phase prüft GPU erneut.",
+                plugin_name,
+                reason,
+            )
         else:
-            logger.info("MLDeviceManager: ORT-GPU für %s deaktiviert → CPU", plugin_name)
+            logger.info(
+                "MLDeviceManager: GPU-Problem %s — CPU für diese Phase; nächste Phase prüft GPU erneut.",
+                plugin_name,
+            )
 
     def get_vram_free_gb(self) -> float:
         """Gibt current estimated free VRAM in GB (refreshed on ROCm via HW query) zurück."""
@@ -1397,42 +1410,35 @@ class MLDeviceManager:
     def report_gpu_error(self, plugin_name: str, exc: Exception) -> None:
         """Record a runtime GPU inference failure and release VRAM budget.
 
-        Called by plugins when GPU inference fails at runtime so the manager
-        can track error frequency and proactively disable GPU for that plugin
-        in future sessions (telemetry only — no pipeline impact).
+        Called by plugins when GPU inference fails at runtime. Der Fehler gilt
+        NUR für die laufende Phase: die nächste Phase prüft erneut, ob GPU
+        möglich ist (keine Sitzungs-Sperre — User-Entscheid 2026-12-24/25).
+        Der Zähler dient ausschließlich der Telemetrie (gpu_status_summary).
         """
         with self._lock:
             self._gpu_errors[plugin_name] = self._gpu_errors.get(plugin_name, 0) + 1
             count = self._gpu_errors[plugin_name]
             lower_msg = str(exc).lower()
             if any(hint in lower_msg for hint in _GPU_UNSUPPORTED_ERROR_HINTS):
-                # Provider/kernel incompatibility: disable immediately.
-                self._gpu_disabled_plugins.add(plugin_name)
-                self._ort_gpu_compatible_plugins.discard(plugin_name)
-                logger.info(
-                    "MLDeviceManager: GPU-Inkompatibilität für %s erkannt (%s) — sofort CPU-Ersatzpfad",
+                logger.warning(
+                    "MLDeviceManager: GPU-Fehler #%d für %s — Provider/Kernel-Inkompatibilität "
+                    "(%s). CPU-Ersatzpfad für diese Phase; nächste Phase prüft GPU erneut.",
+                    count,
                     plugin_name,
                     exc,
                 )
-                return
-            logger.warning(
-                "MLDeviceManager: GPU-Inferenz-Fehler #%d für %s (%s)",
-                count,
-                plugin_name,
-                exc,
-            )
+            else:
+                logger.warning(
+                    "MLDeviceManager: GPU-Inferenz-Fehler #%d für %s (%s) — CPU für diese Phase; "
+                    "nächste Phase prüft GPU erneut.",
+                    count,
+                    plugin_name,
+                    exc,
+                )
             # Release VRAM budget so subsequent CPU load fits
             freed = self._vram_allocated.pop(plugin_name, 0.0)
             if freed > 0.0:
                 self._vram_free_gb = min(self._vram_total_gb, self._vram_free_gb + freed)
-            # After 3 consecutive failures, disable GPU for this plugin this session
-            if count >= 3:
-                self._gpu_disabled_plugins.add(plugin_name)
-                logger.info(
-                    "MLDeviceManager: GPU f\u00fcr %s nach %d Fehlern deaktiviert (Sitzung)",
-                    plugin_name,
-                    count,
-                )
 
     # ── AMD ROCm performance extensions ──────────────────────────────────
 

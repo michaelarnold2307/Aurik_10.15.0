@@ -96,19 +96,22 @@ def test_ort_providers_cpu_only():
     assert mgr.get_ort_providers() == ["CPUExecutionProvider"]
 
 
-def test_ort_providers_cpu_when_plugin_session_disabled() -> None:
-    """Session-deaktivierte Plugins müssen CPU-Provider erhalten."""
+def test_ort_providers_cpu_when_plugin_environment_disabled() -> None:
+    """Environment-deaktivierte Plugins (Startup-Probe) müssen CPU-Provider erhalten."""
     mgr = _make_manager_rocm()
-    mgr._gpu_disabled_plugins.add("BSRoFormer")
+    mgr._gpu_disabled_plugins.add("BSRoFormer")  # simuliert Startup-Probe-Fehlschlag
     assert mgr.get_ort_providers("BSRoFormer") == ["CPUExecutionProvider"]
 
 
-def test_mark_ort_gpu_unsupported_forces_cpu() -> None:
-    """Explizit als inkompatibel markierte Plugins müssen ORT-CPU erzwingen."""
+def test_mark_ort_gpu_unsupported_does_not_force_cpu() -> None:
+    """mark_ort_gpu_unsupported() sperrt NICHT: die nächste Phase prüft GPU erneut."""
     mgr = _make_manager_rocm()
     mgr.mark_ort_gpu_unsupported("Vocos", "provider mismatch")
-    assert mgr.is_ort_gpu_supported("Vocos") is False
-    assert mgr.get_ort_providers("Vocos") == ["CPUExecutionProvider"]
+    # Telemetrie zählt, aber GPU bleibt für die nächste Phase verfügbar
+    assert mgr._gpu_errors.get("Vocos") == 1
+    assert mgr.is_ort_gpu_supported("Vocos") is True
+    assert "Vocos" not in mgr._gpu_disabled_plugins
+    assert mgr.get_ort_providers("Vocos") != ["CPUExecutionProvider"]
 
 
 def test_vram_try_allocate_fails_without_gpu():
@@ -443,39 +446,40 @@ def test_report_gpu_error_releases_vram():
     assert abs(mgr._vram_free_gb - 8.0) < 1e-6
 
 
-def test_report_gpu_error_disables_after_three_failures():
-    """Plugin wird nach 3 Fehlern in _gpu_disabled_plugins eingetragen."""
+def test_report_gpu_error_no_sticky_disable_after_three_failures():
+    """Auch nach 3 Fehlern keine Sitzungs-Sperre — nächste Phase prüft GPU erneut."""
     mgr = _make_manager_with_gpu()
     exc = RuntimeError("GPU fail")
 
+    for _ in range(3):
+        mgr.report_gpu_error("CQTDiffPlus", exc)
+
+    assert mgr._gpu_errors["CQTDiffPlus"] == 3
     assert "CQTDiffPlus" not in mgr._gpu_disabled_plugins
-    mgr.report_gpu_error("CQTDiffPlus", exc)
-    mgr.report_gpu_error("CQTDiffPlus", exc)
-    assert "CQTDiffPlus" not in mgr._gpu_disabled_plugins  # noch nicht nach 2
-
-    mgr.report_gpu_error("CQTDiffPlus", exc)
-    assert "CQTDiffPlus" in mgr._gpu_disabled_plugins
+    assert "CQTDiffPlus" in mgr._ort_gpu_compatible_plugins
+    assert mgr.get_ort_providers("CQTDiffPlus") != ["CPUExecutionProvider"]
 
 
-def test_report_gpu_error_unsupported_disables_immediately() -> None:
-    """Kernel/Provider-Inkompatibilität muss sofort auf CPU degradieren."""
+def test_report_gpu_error_unsupported_no_sticky_disable() -> None:
+    """Kernel/Provider-Inkompatibilität degradiert nur die laufende Phase."""
     mgr = _make_manager_with_gpu()
 
     assert _provider_names(mgr.get_ort_providers("BSRoFormer")) == ["ROCMExecutionProvider", "CPUExecutionProvider"]
     mgr.report_gpu_error("BSRoFormer", RuntimeError("No kernel registered for op on ROCMExecutionProvider"))
 
-    assert "BSRoFormer" in mgr._gpu_disabled_plugins
-    assert mgr.get_ort_providers("BSRoFormer") == ["CPUExecutionProvider"]
+    assert "BSRoFormer" not in mgr._gpu_disabled_plugins
+    # Nächste Phase prüft erneut → GPU-Provider stehen wieder bereit
+    assert _provider_names(mgr.get_ort_providers("BSRoFormer")) == ["ROCMExecutionProvider", "CPUExecutionProvider"]
 
 
-def test_get_torch_device_respects_disabled_plugins():
-    """get_torch_device() liefert 'cpu' für Session-deaktivierte Plugins."""
+def test_get_torch_device_respects_environment_disabled_plugins():
+    """get_torch_device() liefert 'cpu' für environment-deaktivierte Plugins."""
     mgr = _make_manager_with_gpu()
 
     assert mgr.get_torch_device("SGMSE") == "cuda"  # GPU aktiv
 
-    mgr._gpu_disabled_plugins.add("SGMSE")
-    assert mgr.get_torch_device("SGMSE") == "cpu"  # nach Deaktivierung CPU
+    mgr._gpu_disabled_plugins.add("SGMSE")  # simuliert Startup-Probe-Fehlschlag
+    assert mgr.get_torch_device("SGMSE") == "cpu"  # nach Environment-Deaktivierung CPU
 
 
 def test_muq_is_heavy_plugin_gets_gpu():
@@ -489,7 +493,7 @@ def test_muq_is_heavy_plugin_gets_gpu():
 
 
 def test_report_gpu_error_summary_reflects_state():
-    """gpu_status_summary() zeigt Fehler und deaktivierte Plugins korrekt an."""
+    """gpu_status_summary() zeigt Fehlerzähler; Sperren bleiben leer (pro Phase)."""
     mgr = _make_manager_with_gpu()
     exc = RuntimeError("fail")
 
@@ -498,7 +502,7 @@ def test_report_gpu_error_summary_reflects_state():
 
     status = mgr.gpu_status_summary()
     assert status["gpu_errors"].get("Gacela") == 3
-    assert "Gacela" in status["gpu_disabled_plugins"]
+    assert "Gacela" not in status["gpu_disabled_plugins"]
 
 
 def test_report_gpu_error_thread_safe():
