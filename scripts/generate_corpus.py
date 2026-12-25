@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import random
 import sys
 from pathlib import Path
@@ -407,6 +408,11 @@ def _sha256(filepath: Path) -> str:
 
 
 def main() -> int:
+    # §P1-Fix (2026-12-25): deterministischer Seed statt globalem Zufall
+    # (§G5 (copilot-instructions.md)) — AURIK_SEED überschreibt den Default.
+    _seed = int(os.environ.get("AURIK_SEED", "42"))
+    random.seed(_seed)
+    np.random.seed(_seed)
     generated = 0
     manifests: dict[str, list[dict]] = {}
 

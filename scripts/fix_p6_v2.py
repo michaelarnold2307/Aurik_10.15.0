@@ -10,6 +10,7 @@ NIEMALS: Import-Insert, Bracket-Änderung, Multi-Line-Umbau.
 import os
 import py_compile
 import re
+import subprocess
 import sys
 
 NORMALIZER = "_mk = material.value if isinstance(material, MaterialType) else material  # §v10.113"
@@ -115,8 +116,9 @@ def main():
                     fixed += 1
                 except py_compile.PyCompileError:
                     print(f"  ❌ {os.path.basename(fp)}: COMPILE ERROR — rolling back")
-                    # Git restore
-                    os.system(f"git checkout -- {fp}")
+                    # Git restore (§P1-Fix 2026-12-25: subprocess statt os.system —
+                    # keine Shell-Injektion über den Dateipfad)
+                    subprocess.run(["git", "checkout", "--", fp], check=False)
                     failed.append(fp)
         except Exception as e:
             print(f"  ⚠️ {os.path.basename(fp)}: {e}")

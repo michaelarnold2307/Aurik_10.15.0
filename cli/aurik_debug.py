@@ -66,7 +66,7 @@ def _setup_workspace() -> bool:
 def _load_audio(path: str) -> tuple[Any, int]:
     """Lädt Audio mit Aurik-konformem load_audio_file()."""
     try:
-        from backend.file_import import load_audio_file
+        from backend.api.bridge import load_audio_file_bridge as load_audio_file  # §V4-Bridge (§P1-Fix 2026-12-25)
 
         payload = load_audio_file(path, do_carrier_analysis=False)
         if payload is None:

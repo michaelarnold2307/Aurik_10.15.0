@@ -370,5 +370,10 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--steps-per-epoch", type=int, default=200)
     p.add_argument("--resume", type=str, default=None)
+    p.add_argument("--seed", type=int, default=42, help="§G5 (copilot-instructions.md): Determinismus-Seed")
     args = p.parse_args()
+    # §P1-Fix (2026-12-25): Seeds setzen statt globalem Zufall (§G5 (copilot-instructions.md)).
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
     train(args.epochs, args.batch_size, args.lr, args.steps_per_epoch, args.resume)

@@ -199,6 +199,18 @@ def _coerce_dict_str_any(raw: Any) -> dict[str, Any]:
     return dict(raw) if isinstance(raw, dict) else {}
 
 
+def load_audio_file_bridge(path, do_carrier_analysis: bool = False):
+    """§V4-Bridge-Loader (2026-12-25): Frontend/CLI lädt Audio nur über die Bridge.
+
+    Vorher importierte `cli/aurik_debug.py` `backend.file_import` direkt
+    (Bridge-Umgehung, Befund Skripte-CLI-GUI B15). Rückgabe 1:1 wie
+    ``backend.file_import.load_audio_file``; Exceptions propagieren.
+    """
+    from backend.file_import import load_audio_file
+
+    return load_audio_file(path, do_carrier_analysis=do_carrier_analysis)
+
+
 def restore_segment_preview(audio, sr: int, input_path: str = "", mode: str | None = None):
     """Bridge: Segment-Vorschau über den Produktions-Pfad (Bedienung/Echtzeit-Zeile).
 

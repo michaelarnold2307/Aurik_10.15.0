@@ -18,6 +18,7 @@ Ohne MUSDB18 (nutzt Rausch-Sweeps als Fallback):
 
 import argparse
 import json
+import os
 import random
 import sys
 from pathlib import Path
@@ -287,6 +288,11 @@ def generate_synthetic(
 
 
 def main():
+    # §P1-Fix (2026-12-25): deterministischer Seed statt globalem Zufall
+    # (§G5 (copilot-instructions.md)) — AURIK_SEED überschreibt den Default.
+    _seed = int(os.environ.get("AURIK_SEED", "42"))
+    random.seed(_seed)
+    np.random.seed(_seed)
     parser = argparse.ArgumentParser(description="BW-Defect-Trainingsdaten-Generator")
     parser.add_argument("--input", type=str, help="Verzeichnis mit Eingabe-Audiodateien")
     parser.add_argument("--output", type=str, required=True, help="Ausgabeverzeichnis")
