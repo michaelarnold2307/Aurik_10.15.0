@@ -1,6 +1,6 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 11:28 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-25 16:25 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
@@ -8,18 +8,32 @@
 | Status | Pfad | Art |
 |---|---|---|
 | M | `.github/FILE_REGISTRY.md` | modifiziert |
-| M | `backend/core/evaluation_system.py` | modifiziert |
-| M | `backend/core/phases/phase_41_output_format_optimization.py` | modifiziert |
-| M | `backend/core/song_strategy_cache.py` | modifiziert |
-| M | `backend/lyrics_guided/lyrics_aligner.py` | modifiziert |
+| M | `cli/aurik_cli.py` | modifiziert |
 | M | `models/manifest.json` | modifiziert |
 | M | `reports/spec_drift_baseline.json` | modifiziert |
 | M | `scripts/release_upload_models.sh` | modifiziert |
 | ?? | `.kun/research/2026-12-24_bugs_dsp_numerik.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_skripte_cli_gui.md` | ungetrackt |
 | ?? | `.kun/research/2026-12-24_bugs_state_threading.md` | ungetrackt |
-| ?? | `scripts/.fuse_hidden0001fdfe000020ef` | ungetrackt |
-| ?? | `tests/unit/test_p1_numerik_fixes.py` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-22_studio2026_ablations_erstbeleg.jsonl` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_clicks.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_compression_artifacts.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dropout_head_contact.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dropout_oxide.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dropouts.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dynamic_compression_excess.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_groove_echo.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_hum.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_jitter_artifacts.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_phase_rotation.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_sibilance.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_sticky_shed_residue.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_head_clog.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_head_level_dip.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_splice_artifact.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_transport_bump.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_wow.json` | ungetrackt |
+| ?? | `tests/unit/test_cli_positional_fix.py` | ungetrackt |
 
 ## Entscheidungen
 

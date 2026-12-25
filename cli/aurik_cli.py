@@ -668,6 +668,7 @@ def main():
     json_mode = False
     abx_mode = False
     skip_next = False
+    consumed: set[int] = set()  # §P1-Fix (2026-12-25): Flag-Werte vom Positional-Fallback ausschließen
     for i, arg in enumerate(args):
         if skip_next:
             skip_next = False
@@ -676,12 +677,14 @@ def main():
             if i + 1 < len(args):
                 input_file = args[i + 1]
                 skip_next = True
+                consumed.add(i + 1)
         elif "=" in arg and arg.split("=", 1)[0] in ("--input_audio", "--input"):
             input_file = arg.split("=", 1)[1]
         elif arg in ("--output_audio", "--output"):
             if i + 1 < len(args):
                 output_file = args[i + 1]
                 skip_next = True
+                consumed.add(i + 1)
         elif "=" in arg and arg.split("=", 1)[0] in ("--output_audio", "--output"):
             output_file = arg.split("=", 1)[1]
         elif arg in ("--dry-run", "--json", "--abx"):
@@ -697,10 +700,12 @@ def main():
             if i + 1 < len(args):
                 args[i + 1]
                 skip_next = True
+                consumed.add(i + 1)
         elif arg == "--mode":
             if i + 1 < len(args):
                 mode = args[i + 1]
                 skip_next = True
+                consumed.add(i + 1)
         elif "=" in arg and arg.split("=", 1)[0] == "--mode":
             mode = arg.split("=", 1)[1]
         elif arg == "--bit-depth":
@@ -715,6 +720,7 @@ def main():
                 except ValueError:
                     print(f"❌ Ungültige Bit-Tiefe '{args[i + 1]}' — erlaubt: 16, 24, 32")
                     sys.exit(1)
+                consumed.add(i + 1)
                 skip_next = True
         elif "=" in arg and arg.split("=", 1)[0] == "--bit-depth":
             _bd_str = arg.split("=", 1)[1]
@@ -740,6 +746,7 @@ def main():
                 except ValueError:
                     print(f"❌ Ungültige Sample-Rate '{args[i + 1]}' — erlaubt: 44100, 48000")
                     sys.exit(1)
+                consumed.add(i + 1)
                 skip_next = True
         elif "=" in arg and arg.split("=", 1)[0] == "--output-sr":
             _sr_str = arg.split("=", 1)[1]
@@ -753,8 +760,10 @@ def main():
             except ValueError:
                 print(f"❌ Ungültige Sample-Rate '{_sr_str}' — erlaubt: 44100, 48000")
                 sys.exit(1)
-    # Positional Fallback: nur Nicht-Flag-Argumente verwenden
-    positional = [a for a in args if not a.startswith("-")]
+    # Positional Fallback: nur Nicht-Flag-Argumente, die nicht als Flag-Werte
+    # konsumiert wurden (§P1-Fix 2026-12-25: vorher verschmutzten Werte wie
+    # `16` aus `--bit-depth 16` die Positionen → falsche Eingabedatei).
+    positional = [a for idx, a in enumerate(args) if idx not in consumed and not a.startswith("-")]
     if input_file is None and len(positional) >= 1:
         input_file = positional[0]
     if output_file is None and len(positional) >= 2:
