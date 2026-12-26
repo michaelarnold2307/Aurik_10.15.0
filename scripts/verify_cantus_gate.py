@@ -401,6 +401,10 @@ def main(argv: list[str] | None = None) -> int:
     beleg = {
         "schema": SCHEMA,
         "datum": date.today().isoformat(),
+        "geraet": "cpu",
+        "geraet_begruendung": (
+            "CPU-Referenz-EP der Schwellen-/Tor-Kalibrierung — Gerät bewusst cpu (Messpfade-Audit 2026-12-26)"
+        ),
         "seed": args.seed,
         "modell": str(modell_pfad.relative_to(_ROOT)) if modell_pfad.is_relative_to(_ROOT) else str(modell_pfad),
         "modell_sha256": _sha256(modell_pfad),

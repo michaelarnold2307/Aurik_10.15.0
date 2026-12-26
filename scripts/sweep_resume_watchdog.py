@@ -25,12 +25,13 @@ Nutzung:
   python scripts/sweep_resume_watchdog.py --ziel 10 --ausgang <jsonl> \
       -- <sweep-befehl mit --ausgang <jsonl>>
 
-Beispiel:
+Beispiel (CPU-Stopp nach Geräte-Regel 2026-12-23, D-K3-187: ``--geraet cpu``
+am Sweep; ``AURIK_FORCE_CPU=1`` bleibt Env-Fallback — beides wirkt):
   AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 setsid .venv_aurik/bin/python -B \
     scripts/sweep_resume_watchdog.py --ziel 10 \
     --ausgang docs/reports/current/2026-12-06_wohlklang_ordnungs_sweep.jsonl -- \
     .venv_aurik/bin/python -B scripts/wohlklang_ordnungs_sweep.py \
-    --paare 10 --seed 42 --verzeichnis data/wohlklang_sweep_volltitel_20261206 \
+    --geraet cpu --paare 10 --seed 42 --verzeichnis data/wohlklang_sweep_volltitel_20261206 \
     --ausgang docs/reports/current/2026-12-06_wohlklang_ordnungs_sweep.jsonl
 
 Exit-Codes: 0 = Ziel erreicht; 3 = Ziel nach --max-versuche nicht erreicht

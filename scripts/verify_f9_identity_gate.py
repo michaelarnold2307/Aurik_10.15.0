@@ -183,6 +183,10 @@ def main(argv: list[str] | None = None) -> int:
 
     _bericht = {
         "schema": "aurik.f9_identity_gate/1",
+        "geraet": "cpu",
+        "geraet_begruendung": (
+            "CPU-Referenz-EP der Schwellen-/Tor-Kalibrierung — Gerät bewusst cpu (Messpfade-Audit 2026-12-26)"
+        ),
         "modell": "resemblyzer_voice_encoder.onnx (d-vector, 256-dim)",
         "seed": args.seed,
         "cpu_only": True,

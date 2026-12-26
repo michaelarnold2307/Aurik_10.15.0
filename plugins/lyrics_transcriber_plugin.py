@@ -211,6 +211,8 @@ class LyricsTranscriber:
 
             # §v10.751 (2026-09-09): Zweistufig — Turbo-fp16-Encoder (GPU) zuerst;
             # tiny-fp32 (CPU/Referenz, §G5 (GEBOTE.md)) bleibt der deterministische Fallback.
+            # §v10.749 widerrufen — ORT-ROCm rechnet Whisper-Encoder numerisch falsch (rel≈0.98);
+            # dieser Zweig ist toter Pfad und bleibt nur als Referenz (Audit 2026-12-26 L8).
             if self._TURBO_PATH.exists():
                 try:
                     from backend.core.ml_device_manager import get_ort_providers as _gp751

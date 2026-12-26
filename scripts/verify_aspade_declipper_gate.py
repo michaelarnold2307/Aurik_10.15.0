@@ -233,6 +233,10 @@ def main(argv: list[str] | None = None) -> int:
     gate = bool(objektiv and perzeptiv_bestanden and volltitel_bestanden)
     befund = {
         "schema": "aurik.aspade_gate/1",
+        "geraet": "cpu",
+        "geraet_begruendung": (
+            "CPU-Referenz-EP der Schwellen-/Tor-Kalibrierung — Gerät bewusst cpu (Messpfade-Audit 2026-12-26)"
+        ),
         "titel": [z["titel"] for z in zeilen],
         "zeilen": zeilen,
         "nie_schlechter_gegen_pchip": nie_schlechter_pchip,

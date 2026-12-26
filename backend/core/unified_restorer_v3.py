@@ -1752,10 +1752,24 @@ def _build_vocal_scorer_if_gpu():
     """§SOTA-Analogie-Korrektur 2026-09-17 (ANA-2): per-Segment-PANNs-Scorer —
     nur bei verfügbarer GPU (Budget §2.52b; auf CPU bleibt der Flatness-Proxy
     aktiv). Rückgabe: Callable (mono, sr, t0_s, t1_s) -> float | None oder None.
+
+    CPU-Stopp-Kopplung (Messpfade-/Produktionspfad-Audit 2026-12-26 L11):
+    ``runtime_gpu_allowed()`` (backend/core/gpu_model_registry) statt nacktem
+    ``torch.cuda.is_available()`` — GPU nur bei Freigabe (§v10.40c/D-K4-22),
+    sonst CPU + logger.warning (§V6, copilot-instructions.md).
     """
     try:
         import torch as _t_ssa
 
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        if not runtime_gpu_allowed():
+            logger.warning(
+                "unified_restorer_v3: PANNs-SVS-Scorer inaktiv — CPU-Stopp aktiv "
+                "(AURIK_FORCE_CPU bzw. Laufzeit-GPU-Fallback); Flatness-Proxy bleibt "
+                "(§V6, copilot-instructions.md)"
+            )
+            return None
         if not _t_ssa.cuda.is_available():
             return None
         from plugins.panns_plugin import get_panns_plugin as _gpp_ssa

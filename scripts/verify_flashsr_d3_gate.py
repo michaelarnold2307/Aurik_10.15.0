@@ -269,6 +269,10 @@ def main(argv: list[str] | None = None) -> int:
     ergebnis: dict = {
         "schema": SCHEMA,
         "datum": date.today().isoformat(),
+        "geraet": "cpu",
+        "geraet_begruendung": (
+            "CPU-Referenz-EP der Schwellen-/Tor-Kalibrierung — Gerät bewusst cpu (Messpfade-Audit 2026-12-26)"
+        ),
         "seed": args.seed,
         "sekunden": args.seconds,
         "schwelle_db": SCHWELLE_DB,

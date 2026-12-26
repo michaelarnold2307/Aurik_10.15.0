@@ -927,13 +927,13 @@ class LyricsGuidedEnhancement:
             self._whisper_hf_device = "cpu"
             try:
                 from backend.core.gpu_model_registry import (
-                    force_cpu_requested,  # pylint: disable=import-outside-toplevel
+                    runtime_gpu_allowed,  # pylint: disable=import-outside-toplevel
                 )
 
                 if (
                     os.environ.get("AURIK_WHISPER_GPU", "1") != "0"
                     and torch.cuda.is_available()
-                    and not force_cpu_requested()
+                    and runtime_gpu_allowed()
                 ):
                     self._whisper_hf_model = self._whisper_hf_model.to("cuda:0")
                     self._whisper_hf_device = "cuda:0"

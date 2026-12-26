@@ -174,10 +174,13 @@ def _erstelle_paket(quelle: Path, paket: Path, n: int) -> int:
 def _geraet_aus_env() -> str:
     """Gerät je Messung aus der Umgebung (Geräte-Regel 2026-12-23, D-K3-187).
 
-    ``"cpu"`` nur bei globalem CPU-Stopp (``AURIK_FORCE_CPU=1``), sonst
+    ``"cpu"`` nur bei globalem CPU-Stopp (``AURIK_FORCE_CPU`` in
+    ``{"1", "true", "yes"}``, case-insensitiv — wie ``force_cpu_requested()``
+    im gpu_model_registry, Parsing-Divergenz beseitigt, Audit L2), sonst
     ``"gpu"`` — GPU je Vorgang über den gpu_model_registry.
     """
-    return "cpu" if os.environ.get("AURIK_FORCE_CPU") == "1" else "gpu"
+    _stop = (os.environ.get("AURIK_FORCE_CPU") or "").strip().lower()
+    return "cpu" if _stop in {"1", "true", "yes"} else "gpu"
 
 
 def _fertige_aus_beleg(ausgang: Path) -> set[tuple[str, str]]:

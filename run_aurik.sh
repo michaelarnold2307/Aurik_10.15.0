@@ -88,7 +88,8 @@ _GPU_PYTHON="$VENV_GPU"
 if [[ ! -x "$_GPU_PYTHON" ]]; then
     _GPU_PYTHON="$HOME/.local/share/aurik/venv_rocm72/bin/python"  # ROCm 7.2.4 (Rev. 2026-08-16)
 fi
-if [[ "${AURIK_FORCE_CPU:-0}" != "1" && -x "$_GPU_PYTHON" && -e "/dev/kfd" ]]; then
+_cpu_stop=$(printf '%s' "${AURIK_FORCE_CPU:-}" | tr '[:upper:]' '[:lower:]')
+if [[ "$_cpu_stop" != "1" && "$_cpu_stop" != "true" && "$_cpu_stop" != "yes" && -x "$_GPU_PYTHON" && -e "/dev/kfd" ]]; then
     VENV_PYTHON="$_GPU_PYTHON"
     PIP_GPU="$(dirname "$VENV_PYTHON")/pip"
     _GPU_MODE="ROCm (AMD GPU)"
