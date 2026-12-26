@@ -118,6 +118,34 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   CPU-Fallback griff korrekt und maß Titel 2 fertig (PASS, geraet=cpu,
   8 Goals); Titel 3–13 laufen jetzt auf CPU (gebuchte Fallback-Semantik).
   Titel 1+2: je 0 Verletzungen/0 Rollbacks.
+- **SWEEP-GREEN 2026-12-26 (D-K3-187 GESCHLOSSEN):** Nachmessung des letzten
+  offenen Titels auf der GPU abgeschlossen („Elke and The Jets - I'm Gonna Make
+  It (1983)", Resume 12→13, geraet gpu, EXIT=0) — **Wohlklang-System-Gate:
+  13 gemessene Titel, 0 Verletzungen, 0 Voll-Rollbacks (Gate-Zähler 0)**.
+  Der beabsichtigte Pre-Commit-SKIP `aurik-wohlklang-system-gate` entfällt
+  (erster Commit ohne SKIP bestanden). Hygiene: doppelte Messzeile der
+  Nachmessung entfernt (Resume schrieb Zeile 15 zusätzlich zu Zeile 14).
+- **Ketten-Kaskade 2026-12-25/26 (autonom, Befunde):** **Kette-2**
+  (klassen_paare-Regeneration, D-K3-183) EXIT=0 (25.12. 12:04). **Kette-3**
+  (Kopf-Neutrainings): 8/20 trainiert EXIT=0 (dropout_head_contact,
+  dropout_oxide, dropouts, dynamic_compression_excess, hum,
+  tape_splice_artifact, transport_bump, wow), 12/20 scheiterten mit
+  **CUDA-OOM** (Gesamtstapel-Forward großer Klassen, clicks ≈ 1970 Regionen,
+  Allokation 8,18 GiB > 24 GiB VRAM); Treue-Gates (report-only) je Klasse
+  unbestanden. **OOM-Fix 2026-12-26 (Tier 0, committet):** `_eval_chunked`
+  (Chunk 32) für die eval/no_grad-Gesamtstapel-Forwards; clicks-Volltraining
+  läuft durch (q_witness_holdout 1,62); 4 neue Pin-Tests. **Kette-3b läuft**
+  (12 OOM-Klassen voll + Treue-Gates, Log `/tmp/kette3b_20261226.log`).
+  **Kette-4** (Studio-2026-Ablation): alle 48 Messungen wertlos
+  (ModuleNotFoundError `backend` — Kette lief ohne Repo-Pfad; alter Beleg
+  umbenannt auf `*_fehlschlag_archiv.jsonl`). **Kette-4b läuft** (cd +
+  PYTHONPATH, CPU, frischer Beleg `2026-12-26_studio2026_ablations_erstbeleg.jsonl`,
+  Log `/tmp/kette4b_20261226.log`). **Detektor-Datenlücken (offen):**
+  crackle weiterhin 1 Titel (391 Regionen ⇒ Holdout-Leak-Schutz blockiert;
+  Crackle-Expansion von 2026-11-19 kam nicht im Haupt-Manifest an),
+  vocal_harshness nur 3 Zeilen (2 Titel; Quellen `data/vocal_harshness_expand_*`
+  vorhanden, nicht überführt), bandwidth_loss 0 Zeilen im Haupt-Manifest
+  (Paare liegen separat in `data/klassen_paare_bandlimit`).
 - **Tiefenanalyse 2026-12-24 (read-only) + Dither-Fix (Tier 0):** Befund:
   §V5-Verstöße in 4 Stimulus-Generatoren — gefixt über `quantize_to_int`
   (POW-r/TPDF, Seed 42; Produktion und Sweep-Evidenz unberührt); §V6-Pass
@@ -133,6 +161,7 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   die Schritt-0-Voraussetzungen (Ablations-Schalter je phase_21/35/42, Material
   n ≥ 6 unbekannte Titel, Treiber `scripts/ablate_studio2026.py`) und hält
   fail-loud, solange der Matrix-Treiber fehlt — Schritt 0 + Materialpaket +
+  Nachfolger Ketten-3b/4b (2026-12-26): siehe eigener Statusblock oben.
   Treiber sind die nächsten manuellen Schritte (Plan
   `docs/reports/current/2026-12-20_studio2026_ablations_plan.md`).
 
