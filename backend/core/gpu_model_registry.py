@@ -107,6 +107,37 @@ def force_cpu_requested() -> bool:
     return _force_cpu_requested()
 
 
+_runtime_cpu_fallback = False
+_runtime_cpu_fallback_reason = ""
+
+
+def set_runtime_cpu_fallback(reason: str = "") -> None:
+    """Runtime-Demotion (§v10.304.23, D-K4-22/L4): Manager hat die GPU global
+    deaktiviert (z. B. Warmup-Timeout) — nachfolgende GPU-Versuche stoppen.
+
+    Persistiert bewusst für die Session (kein Song-Reset, §V8 (copilot-instructions.md)
+    betrifft Song-Zustand; die Demotion ist ein Geräte-Zustand).
+    """
+    global _runtime_cpu_fallback, _runtime_cpu_fallback_reason
+    _runtime_cpu_fallback = True
+    _runtime_cpu_fallback_reason = reason
+
+
+def runtime_cpu_fallback_requested() -> bool:
+    """True, wenn der MLDeviceManager die GPU zur Laufzeit deaktiviert hat."""
+    return _runtime_cpu_fallback
+
+
+def runtime_gpu_allowed() -> bool:
+    """Gemeinsame GPU-Freigabe für Manager UND Kernel-Guards (D-K4-22/L4).
+
+    Bisher prüften die Torch-ROCm-Kerne nur Env + `torch.cuda.is_available()`;
+    eine Manager-Demotion (`force_cpu_fallback`, z. B. 240-s-Warmup-Timeout)
+    erreichte sie nicht — nach dem Timeout liefen die Kerne weiter auf GPU.
+    """
+    return not _force_cpu_requested() and not _runtime_cpu_fallback
+
+
 _device_probe_cache: dict[str, bool] = {}
 
 

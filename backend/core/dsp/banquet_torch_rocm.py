@@ -164,7 +164,7 @@ def get_banquet_torch_core():
     try:
         import torch  # pylint: disable=import-outside-toplevel
 
-        from backend.core.gpu_model_registry import force_cpu_requested  # pylint: disable=import-outside-toplevel
+        from backend.core.gpu_model_registry import runtime_gpu_allowed  # pylint: disable=import-outside-toplevel
     except ImportError:
         logger.debug("§SOTA-ML-V5 BANQUET-torch-ROCm: torch/Registry nicht importierbar — ONNX-Pfad bleibt")
         return None
@@ -181,7 +181,7 @@ def get_banquet_torch_core():
     # läuft außerhalb des Locks, damit parallele Reload-Aufrufer ihn nicht blockieren
     # (CHANGELOG 10.14.1 „Session-Reload außerhalb des Zustands-Locks“).
     try:
-        if not torch.cuda.is_available() or force_cpu_requested():
+        if not torch.cuda.is_available() or not runtime_gpu_allowed():
             logger.debug("§SOTA-ML-V5 BANQUET-torch-ROCm nicht verfügbar — ONNX-Pfad bleibt")
             return None
         core_local = _build_core().to("cuda")

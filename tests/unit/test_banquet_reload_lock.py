@@ -32,7 +32,7 @@ def fake_gpu(monkeypatch):
     torch = pytest.importorskip("torch")
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     monkeypatch.setattr(torch.cuda, "get_device_name", lambda *_: "test-roc")
-    monkeypatch.setattr(gpu_model_registry, "force_cpu_requested", lambda: False)
+    monkeypatch.setattr(gpu_model_registry, "runtime_gpu_allowed", lambda: True)
     return torch
 
 

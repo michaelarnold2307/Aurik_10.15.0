@@ -95,7 +95,7 @@ def get_bsr317_torch_core():
     try:
         import torch  # pylint: disable=import-outside-toplevel
 
-        from backend.core.gpu_model_registry import force_cpu_requested  # pylint: disable=import-outside-toplevel
+        from backend.core.gpu_model_registry import runtime_gpu_allowed  # pylint: disable=import-outside-toplevel
     except ImportError:
         logger.debug("§BSR-GPU torch-ROCm: torch/Registry nicht importierbar — ONNX-Pfad bleibt")
         return None
@@ -104,7 +104,7 @@ def get_bsr317_torch_core():
             return _core
         _core_resolved = True
         try:
-            if not torch.cuda.is_available() or force_cpu_requested():
+            if not torch.cuda.is_available() or not runtime_gpu_allowed():
                 logger.debug("§BSR-GPU torch-ROCm nicht verfügbar — ONNX-Pfad bleibt")
                 return None
             _core = _build_core().to("cuda")

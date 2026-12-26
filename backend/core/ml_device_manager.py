@@ -1506,6 +1506,15 @@ class MLDeviceManager:
                 logger.info("══════════════════════════════════════════════")
                 logger.info("GPU STATUS: DEAKTIVIERT — %s", reason or "unknown")
                 logger.info("══════════════════════════════════════════════")
+        # D-K4-22/L4: Demotion auch in die gemeinsame Runtime-Freigabe spiegeln,
+        # damit die Torch-ROCm-Kern-Guards (bs_roformer/banquet/fcpe/muq_mulan/
+        # whisper) nach einem Warmup-Timeout nicht weiter auf GPU feuern.
+        try:
+            from backend.core.gpu_model_registry import set_runtime_cpu_fallback
+
+            set_runtime_cpu_fallback(reason)
+        except ImportError:  # Registry nicht verfügbar — Env-Guard bleibt wirksam
+            logger.warning("§v10.304.23: Registry-CPU-Stopp-Flag nicht setzbar: %s", reason)
 
     def warmup_rocm(self) -> bool:
         """Initialisiert ROCm-Laufzeitumgebung mit Dummy-Inferenz (Timeout-geschützt).

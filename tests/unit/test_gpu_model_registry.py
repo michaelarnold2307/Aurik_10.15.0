@@ -145,3 +145,47 @@ def test_production_registry_verdicts_restoration_models() -> None:
     assert verdict_for_model("models/banquet/banquet_vinyl_final.onnx") == "rocm"
     assert verdict_for_model("models/crepe/crepe.onnx") == "rocm"
     assert verdict_for_model("models/deepfilternet_v3_ii/dec.onnx") == "cpu"
+
+
+def test_runtime_fallback_flag_startet_frei(monkeypatch) -> None:
+    """D-K4-22/L4: Ohne Demotion und ohne Env-Stopp ist GPU erlaubt."""
+    import backend.core.gpu_model_registry as _mod
+
+    monkeypatch.delenv("AURIK_FORCE_CPU", raising=False)
+    _mod._runtime_cpu_fallback = False
+    assert _mod.runtime_cpu_fallback_requested() is False
+    assert _mod.runtime_gpu_allowed() is True
+
+
+def test_set_runtime_cpu_fallback_blockt_gpu(monkeypatch) -> None:
+    """Manager-Demotion erreicht die gemeinsame Runtime-Freigabe."""
+    import backend.core.gpu_model_registry as _mod
+
+    monkeypatch.delenv("AURIK_FORCE_CPU", raising=False)
+    _mod._runtime_cpu_fallback = False
+    _mod.set_runtime_cpu_fallback("warmup_timeout")
+    assert _mod.runtime_cpu_fallback_requested() is True
+    assert _mod.runtime_gpu_allowed() is False
+
+
+def test_runtime_gpu_allowed_respektiert_env(monkeypatch) -> None:
+    import backend.core.gpu_model_registry as _mod
+
+    _mod._runtime_cpu_fallback = False
+    monkeypatch.setenv("AURIK_FORCE_CPU", "true")
+    assert _mod.runtime_gpu_allowed() is False
+    monkeypatch.delenv("AURIK_FORCE_CPU")
+    assert _mod.runtime_gpu_allowed() is True
+
+
+def test_force_cpu_fallback_spiegelt_in_registry() -> None:
+    """Quelltext-Pin: MLDeviceManager.force_cpu_fallback ruft die gemeinsame
+    Runtime-Freigabe auf (sonst feuern die Torch-ROCm-Kerne nach einem
+    Warmup-Timeout weiter auf GPU — D-K4-22/L4)."""
+    from pathlib import Path as _Path
+
+    import backend.core.gpu_model_registry as _mod
+
+    text = _Path("backend/core/ml_device_manager.py").read_text(encoding="utf-8")
+    assert "set_runtime_cpu_fallback(reason)" in text
+    _mod._runtime_cpu_fallback = False
