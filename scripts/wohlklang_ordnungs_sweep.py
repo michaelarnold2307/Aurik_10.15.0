@@ -172,6 +172,34 @@ def _source_evidence(verzeichnis: Path, auswahl: list[Path], sources: dict[str, 
     return sha256_file(path), evidence
 
 
+def _haenge_messzeile_an(ausgang: Path, zeile: dict, stamm: str, fertig: set[str]) -> bool:
+    """Messzeile race-fest anhängen (Doppelstart-Befund 2026-12-26).
+
+    Zwei parallel gestartete Sweep-Läufe (Wachhund-Restart während einer
+    laufenden Messung) führten `fertig` nur im Speicher und hängten denselben
+    Titel doppelt an — der Wohlklang-System-Gate-Hook meldete „Titel nicht
+    ausgewählt oder mehrfach gemessen“. flock + Re-Check unter dem Lock:
+    geschrieben wird nur, wenn der Stamm nicht inzwischen eine Zeile hat
+    (Einzelprozess-Verhalten unverändert, §G5 (copilot-instructions.md)).
+    """
+    import fcntl
+
+    stamm_zeile = json.dumps(zeile, ensure_ascii=False) + "\n"
+    with ausgang.open("a", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            _, vorhandene = read_sweep_evidence(ausgang)
+            if stamm in vorhandene:
+                return False
+            f.write(stamm_zeile)
+            f.flush()
+            os.fsync(f.fileno())
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    fertig.add(stamm)
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--paare", type=int, default=10, help="Zahl der Titel (deterministische Auswahl)")
@@ -328,9 +356,11 @@ def main(argv: list[str] | None = None) -> int:
                 "input_frames": d.shape[-1],
                 "input_channels": 1 if d.ndim == 1 else d.shape[0],
             }
-            with ausgang.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(zeile, ensure_ascii=False) + "\n")
-            fertig.add(stamm)
+            geschrieben = _haenge_messzeile_an(ausgang, zeile, stamm, fertig)
+            if not geschrieben:
+                # Race-Schutz: ein paralleler Lauf hat den Titel inzwischen
+                # gemessen und gezählt — hier nicht doppelt zählen.
+                continue
             if violiert:
                 verletzungen += 1
             if rollback:
