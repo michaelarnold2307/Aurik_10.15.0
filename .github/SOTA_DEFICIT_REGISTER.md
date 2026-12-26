@@ -570,3 +570,38 @@ bereits abgelehnte Reparaturkerne bleiben nach D-K3-154 ausgeschlossen.
   (TODO-Blöcke `SOTA-M1`…`SOTA-M23`; jede Zeile dieses Registers trägt ihren
 
   SOTA-M-Blocker im Blocker-Feld).
+
+## Befund-Karte Tiefenanalyse 2026-12-24/25 (46 Befunde, 3 read-only Worker)
+
+> Verifizierte Reports: `.kun/research/2026-12-24_bugs_dsp_numerik.md` (15),
+> `.kun/research/2026-12-24_bugs_state_threading.md` (14),
+> `.kun/research/2026-12-24_bugs_skripte_cli_gui.md` (17). Status: 2026-12-25.
+> Abarbeitungsplan: `docs/reports/current/2026-12-25_sota2026_abarbeitung.md`.
+
+| Befund | Klasse | Status | Commit/Buchung |
+| --- | --- | --- | --- |
+| DSP-B1 §0a-Exciter-Freigabe | normativ | GESCHLOSSEN (User-Entscheid) | dc28e62e |
+| DSP-B2 §0a-Set-Drift 44/45/51 | normativ | GESCHLOSSEN (Kanonlinie) | 7022138 |
+| DSP-B3 phase_41 axis=0 | numerisch | GESCHLOSSEN | 7aeddb26 |
+| DSP-B4 Fingerprint int16-Wrap | numerisch | GESCHLOSSEN | 7aeddb26 |
+| DSP-B5 A/B-Export astype("<i2") | §V5 | GESCHLOSSEN | 7aeddb26 |
+| DSP-B6 Whisper-PCM ohne clip | numerisch | GESCHLOSSEN | 7aeddb26 |
+| State-B1 Batch→Denker parallel | kritisch | GESCHLOSSEN (Reentrancy-Lock) | bd521a32 |
+| State-B2 GUI Batch∥KMV | kritisch | GESCHLOSSEN (KMV-Deferral) | bd521a32 |
+| State-B3 request_cancel tötet Worker | kritisch | GESCHLOSSEN (_classify_job_dict) | bd521a32 |
+| State-B4 Resume-State aus 4 Threads | mittel | GESCHLOSSEN (atomare Writes) | 4abd0287 |
+| State-B6 Cache-Key-Kollision | mittel | OFFEN — Buchung im Rahmen der DRT-8-A/B-Welle (Stufe 5) | — |
+| Skripte-B1 os.system unquotiert | mittel | GESCHLOSSEN | c63cc6b7 |
+| Skripte-B6 run_aurik.bat fehlt | mittel | GESCHLOSSEN (Launcher angelegt) | c63cc6b7 |
+| Skripte-B8/B9 unseeded Zufall | mittel | GESCHLOSSEN (Seeds) | 1f7ed617 / c63cc6b7 |
+| Skripte-B11 calibrate_mushra argv | mittel | GESCHLOSSEN | 4abd0287 |
+| Skripte-B12 CLI-Positional-Fallback | mittel | GESCHLOSSEN | c4fdb10c |
+| Skripte-B13 gepaarte_messung argv | niedrig | GESCHLOSSEN | 4abd0287 |
+| Skripte-B14 UTF-8/atomare Writes | mittel | GESCHLOSSEN | 4abd0287 |
+| Skripte-B15 §V4-Bridge-Umgehung | mittel | GESCHLOSSEN (bridge-Loader) | c63cc6b7 |
+| Skripte-B16 FAD-Gate-Attrappe | mittel | GESCHLOSSEN (ehrlich + D-K4-20) | c63cc6b7 |
+
+> Übrige Befunde (12 numerisch/skript-seitig niedrig, State-B5/B7-Neutrale
+> Beobachtungen): im jeweiligen Report dokumentiert; ohne Code-Eingriff
+> (z. B. SPSC-Ring-Ordering = ARM-Hinweis, Timeout-Nebenläufigkeit) — bei
+> Bedarf als eigene Welle nach Sweep-Green.
