@@ -55,6 +55,10 @@ WITNESS_CHECKPOINT_PFADE: dict[str, str] = {
     "compression_artifacts": "models/witness_compression_artifacts/witness.pt",
     "transport_bump": "models/witness_transport_bump/witness.pt",
     "clipping": "models/witness_clipping/witness.pt",
+    # 2026-12-26 (Kette-6): Detektoren der datenlückigen Klassen — Checkpoints
+    # frisch trainiert, Verdrahtung für die Kopf-Treue- und DRT-5-Arme.
+    "bandwidth_loss": "models/witness_bandwidth_loss/witness.pt",
+    "vocal_harshness": "models/witness_vocal_harshness/witness.pt",
     # Kanal-Gerüst Master-Finish/Lautheit (Disziplin OFFEN, .kun/research/w2-dynamik-master-kanal.md):
     # Klasse registriert, Checkpoint steht aus — Paar-Erzeugung (data/klassen_paare) und
     # Training sind spätere Schritte; bis dahin fail-closed 0.0 mit §V6-Warnung.

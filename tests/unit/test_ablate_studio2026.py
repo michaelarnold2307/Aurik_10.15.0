@@ -8,6 +8,7 @@ Env-Reset nach jedem Lauf). Die Messung selbst läuft als Beleg-Lauf
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -23,6 +24,8 @@ from scripts.ablate_studio2026 import (
     MATRIX,
     SCHEMA,
     _auslassung,
+    _fertige_aus_beleg,
+    _geraet_aus_env,
     _gesund,
 )
 
@@ -86,3 +89,62 @@ def test_quelltext_pins() -> None:
     quelltext = (PROJECT_ROOT / "scripts" / "ablate_studio2026.py").read_text(encoding="utf-8")
     assert "music_model_flags" not in quelltext
     assert "environ.pop" in quelltext  # Env-Reset nach jedem Lauf (kein Leck)
+
+
+def test_geraet_aus_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AURIK_FORCE_CPU", "1")
+    assert _geraet_aus_env() == "cpu"
+    monkeypatch.delenv("AURIK_FORCE_CPU")
+    assert _geraet_aus_env() == "gpu"
+    monkeypatch.setenv("AURIK_FORCE_CPU", "0")
+    assert _geraet_aus_env() == "gpu"  # nur "1" ist der CPU-Stopp
+
+
+def _beleg_zeile(lauf: str, titel: str, fehler: bool = False) -> dict:
+    zeile = {
+        "schema": SCHEMA,
+        "datum": "2026-12-26",
+        "lauf": lauf,
+        "modus": "Restoration",
+        "auslassung": None,
+        "titel": titel,
+        "stamm": titel,
+        "material": "vinyl",
+        "violiert": False,
+        "voll_rollback": False,
+        "geraet": "gpu",
+        "paket": "/tmp/paket",
+    }
+    if fehler:
+        zeile.pop("material")
+        zeile["fehler"] = "ModuleNotFoundError: No module named 'backend'"
+    return zeile
+
+
+def test_fertige_aus_beleg_fehlende_datei(tmp_path: Path) -> None:
+    assert _fertige_aus_beleg(tmp_path / "nix.jsonl") == set()
+
+
+def test_fertige_aus_beleg_resume_und_fehler_ersatz(tmp_path: Path) -> None:
+    beleg = tmp_path / "abl.jsonl"
+    beleg.write_text(
+        "\n".join(
+            [
+                json.dumps(_beleg_zeile("R0", "a.wav"), ensure_ascii=False),
+                json.dumps(_beleg_zeile("R0", "b.wav", fehler=True), ensure_ascii=False),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    fertige = _fertige_aus_beleg(beleg)
+    assert fertige == {("R0", "a.wav")}  # fehlerhafte Zelle zählt nicht fertig
+    reste = [json.loads(l) for l in beleg.read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(reste) == 1  # fehlerhafte Zeile wurde aus dem Beleg entfernt
+    assert reste[0]["titel"] == "a.wav"
+
+
+def test_fertige_aus_beleg_leere_datei(tmp_path: Path) -> None:
+    beleg = tmp_path / "abl.jsonl"
+    beleg.write_text("", encoding="utf-8")
+    assert _fertige_aus_beleg(beleg) == set()

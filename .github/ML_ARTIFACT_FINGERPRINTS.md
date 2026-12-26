@@ -3,7 +3,7 @@
 > **Erzeugt von** `scripts/model_artifact_probe.py` (§III.13 (copilot-instructions.md) — Evidenzpflicht).
 > Die Tabelle nennt **gemessene** Architektur-Fingerabdrücke (Mel-Bänder, Upsample-Faktor, Kanalbreiten, Parameterzahl, Hparams, Dtype-Mix) — **keine** Domänen-Behauptung. Ob ein Artefakt Musik- oder sprach-trainiert ist, entscheidet sich an Trainings-Skript, Modell-Karte, SHA-Identität oder einem widerspruchsfreien Plugin-Header; fehlt das, gilt die Domäne als `unbekannt`.
 
-**Bestand:** 95 Verzeichnisse · 496 Artefakte · 61.5 GB.
+**Bestand:** 97 Verzeichnisse · 498 Artefakte · 61.5 GB.
 
 ## Verzeichnis-Übersicht
 
@@ -86,6 +86,7 @@
 | `wav2vec2-base` | 1 | 360.0 MB | —config.json, preprocessor_config.json |
 | `wf4_warp_head` | 2 | 459.4 KB | — |
 | `whisper` | 3 | 1.9 GB | —config.json, preprocessor_config.json, tokenizer.json |
+| `witness_bandwidth_loss` | 1 | 2.6 MB | — |
 | `witness_clicks` | 1 | 2.6 MB | — |
 | `witness_clipping` | 1 | 2.6 MB | — |
 | `witness_compression_artifacts` | 1 | 2.6 MB | — |
@@ -103,6 +104,7 @@
 | `witness_tape_head_level_dip` | 1 | 2.6 MB | — |
 | `witness_tape_splice_artifact` | 1 | 2.6 MB | — |
 | `witness_transport_bump` | 1 | 2.6 MB | — |
+| `witness_vocal_harshness` | 1 | 2.6 MB | — |
 | `witness_wow` | 1 | 2.6 MB | — |
 
 ## Messungen je Verzeichnis
@@ -1144,6 +1146,12 @@
 | `whisper_large_v3_turbo_encoder_fp16.onnx` | 1.2 GB | `fdadc70836e6b028…` | 636.97 M Params; IN ['batch_size', 128, 3000]; OUT ['batch_size', 1500, 1280]; ops: Add×389, MatMul×256, Mul×165, ReduceMean×130 |
 | `whisper_tiny.onnx` | 31.4 MB | `6642befb640f950d…` | 8.21 M Params; IN ['batch_size', 'feature_size', 'encoder_sequence_length']; OUT ['batch_size', 'encoder_sequence_length / 2', 384]; ops: Constant×164, Add×53, Unsqueeze×44, Concat×32 |
 
+### `witness_bandwidth_loss`
+
+| Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
+| --- | --- | --- | --- |
+| `witness.pt` | 2.6 MB | `928560051c5431f7…` | 0.67 M Params; 3 Stubs ohne Formangabe |
+
 ### `witness_clicks`
 
 | Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
@@ -1245,6 +1253,12 @@
 | Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
 | --- | --- | --- | --- |
 | `witness.pt` | 2.6 MB | `f4efe349c37489d0…` | 0.67 M Params; 3 Stubs ohne Formangabe |
+
+### `witness_vocal_harshness`
+
+| Artefakt | Größe | SHA-256 | Gemessener Fingerabdruck |
+| --- | --- | --- | --- |
+| `witness.pt` | 2.6 MB | `351d860b7dd533a5…` | 0.67 M Params; 3 Stubs ohne Formangabe |
 
 ### `witness_wow`
 

@@ -16,7 +16,11 @@ Variable ist das Produktionsverhalten bit-identisch unverändert. KEIN
 Flag-Flip, kein Produktions-Eingriff.
 
 Determinismus (§G5 (copilot-instructions.md)): feste Titelauswahl (Seed 42),
-CPU-Pfad, Env-Variable wird nach jedem Lauf wieder entfernt.
+Geräte-Regel 2026-12-23 (D-K3-187): GPU je Vorgang über den
+`gpu_model_registry` (paritätsverifizierte Torch-ROCm-Kerne, §III.9
+(copilot-instructions.md)); `AURIK_FORCE_CPU=1` erzwingt den CPU-Pfad
+(Stall-Fallback der Kette, wie beim Ordnungs-Sweep); `geraet` wird je
+Messzeile aufgezeichnet. Env-Variable wird nach jedem Lauf wieder entfernt.
 
 Beleg: ``docs/reports/current/<datum>_studio2026_ablations_erstbeleg.jsonl``
 (Schema ``aurik.studio2026_ablation/1``). Exit 0 = Matrix vollständig gemessen.
@@ -167,6 +171,31 @@ def _erstelle_paket(quelle: Path, paket: Path, n: int) -> int:
     return 0
 
 
+def _geraet_aus_env() -> str:
+    """Gerät je Messung aus der Umgebung (Geräte-Regel 2026-12-23, D-K3-187).
+
+    ``"cpu"`` nur bei globalem CPU-Stopp (``AURIK_FORCE_CPU=1``), sonst
+    ``"gpu"`` — GPU je Vorgang über den gpu_model_registry.
+    """
+    return "cpu" if os.environ.get("AURIK_FORCE_CPU") == "1" else "gpu"
+
+
+def _fertige_aus_beleg(ausgang: Path) -> set[tuple[str, str]]:
+    """Fertige (lauf, titel)-Zellen eines Teil-Belegs; fehlerhafte Zeilen
+    werden verworfen (die Neu-Messung ersetzt sie) — Resume-Semantik
+    2026-12-26 (Sweep-Lektion: lange Läufe kill-resistent fortsetzen).
+    """
+    if not ausgang.exists():
+        return set()
+    zeilen = [json.loads(l) for l in ausgang.read_text(encoding="utf-8").splitlines() if l.strip()]
+    gueltige = [z for z in zeilen if z.get("schema") == SCHEMA and "fehler" not in z]
+    ausgang.write_text(
+        "\n".join(json.dumps(z, ensure_ascii=False) for z in gueltige) + ("\n" if gueltige else ""),
+        encoding="utf-8",
+    )
+    return {(z["lauf"], z["titel"]) for z in gueltige}
+
+
 def _eine_messung(
     lauf: str,
     modus: str,
@@ -214,6 +243,7 @@ def _eine_messung(
             "voll_rollback": rollback,
             "hpi": meta.get("hpi"),
             "afg": meta.get("afg"),
+            "geraet": _geraet_aus_env(),
             "sha256": _sha256(pfad),
             "paket": str(paket),
         }
@@ -257,9 +287,12 @@ def main(argv: list[str] | None = None) -> int:
         else REPORT_DIR / f"{date.today().isoformat()}_studio2026_ablations_erstbeleg.jsonl"
     )
     gemessen = 0
+    fertige = _fertige_aus_beleg(ausgang)
     for lauf, modus, ohne, nur in laeufe:
         auslassung = _auslassung(ohne, nur)
         for pfad in titel:
+            if (lauf, pfad.name) in fertige:
+                continue
             try:
                 zeile = _eine_messung(lauf, modus, auslassung, pfad, paket)
             except Exception as exc:  # kein stiller Fehlschlag (§V6 (copilot-instructions.md))
@@ -281,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"{zeile.get('material') or zeile.get('fehler')}",
                 flush=True,
             )
-    print(f"ABLATION_DONE: {gemessen} Messungen -> {ausgang}")
+    print(f"ABLATION_DONE: {gemessen} neue Messungen ({len(fertige)} übernommen) -> {ausgang}")
     return 0
 
 
