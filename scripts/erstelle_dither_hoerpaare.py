@@ -95,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         # Kerne liefern Float (noch nicht quantisiert) — wie `quantize_to_int`
         # RUNDEN statt trunkieren (§V5 (copilot-instructions.md)).
         def _q(z: np.ndarray) -> np.ndarray:
+            # H-SCAN-EXEMPT: Quantisierung der bereits geditherten Kern-Ausgaben
+            # (apply_powr_dither/…_feedback liefen zuvor) — kein zusätzliches Dither.
             return np.round(np.clip(np.asarray(z, dtype=np.float64), -1.0, 1.0) * 32767.0).astype(np.int16)
 
         a16 = _q(a)

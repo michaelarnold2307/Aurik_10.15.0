@@ -568,6 +568,55 @@ def _has_exempt_marker(lines: list[str], lineno: int) -> bool:
     return any("# H-SCAN-EXEMPT:" in candidate for candidate in lines[lineno - 1 : lineno + 3])
 
 
+# H01-Blindspot (Befund B6, DSP-Numerik-Report 2026-12-24): nacktes astype("<i2")/astype("int16")
+# und astype(np.int16, ...)-Varianten sind derselbe §V5-Verstoß wie astype(np.int16).
+_H01_INT16_RX = re.compile(
+    r"astype\(\s*(?:"
+    r"np\.int16\b"
+    r"|np\.dtype\(\s*[\"']?(?:int16|<i2)[\"']?\s*\)"
+    r"|[\"'](?:int16|<i2)[\"']"
+    r")",
+    re.IGNORECASE,
+)
+# Echte Dither-NUTZUNG = Aufruf eines Dither-Kerns (quantize_to_int, apply_powr_dither, …).
+# Das bloße Vorkommen des WORTES „dither“ (Kommentar/Variablenname) genügt nicht.
+_H01_DITHER_USE_RX = re.compile(r"\b(?:quantize_to_int|\w*dither\w*)\s*\(", re.IGNORECASE)
+
+
+def _enclosing_function_block(lines: list[str], lineno: int) -> list[str]:
+    """Quellzeilen der umgebenden Funktion (``def `` … nächste ``def ``-Zeile)."""
+    start = 0
+    for idx in range(lineno - 1, -1, -1):
+        if lines[idx].lstrip().startswith("def "):
+            start = idx
+            break
+    end = len(lines)
+    for idx in range(lineno, len(lines)):
+        if lines[idx].startswith("def "):
+            end = idx
+            break
+    return lines[start:end]
+
+
+def _h01_exempt(lines: list[str], lineno: int) -> bool:
+    """True, wenn die int16-Quantisierung an dieser Stelle dokumentiert dither-frei ist.
+
+    Zwei Wege (Befund B6, DSP-Numerik-Report 2026-12-24 — vorher file-weite
+    Suppression, sobald irgendwo im File das Wort „dither“ vorkam):
+    1. Expliziter Marker ``# H-SCAN-EXEMPT:`` ±4 Zeilen um den Treffer (bewusste
+       Analyse-Quantisierung ohne Dither, Mess-/Hash-/ML-Zwischenformat-Zweck;
+       der Marker steht üblicherweise am Anfang des Begründungs-Kommentars).
+    2. Echte Dither-Nutzung im selben Funktionsblock (Aufruf eines Dither-Kerns
+       wie ``quantize_to_int``/``apply_powr_dither``/… — vor der Quantisierung).
+    """
+    window = lines[max(0, lineno - 5) : lineno + 2]
+    if any("# H-SCAN-EXEMPT:" in ln for ln in window):
+        return True
+    block = _enclosing_function_block(lines, lineno)
+    code_only = "\n".join(ln for ln in block if not ln.strip().startswith("#"))
+    return bool(_H01_DITHER_USE_RX.search(code_only))
+
+
 def _ttl_lifecycle_context(lines: list[str], lineno: int) -> bool:
     """True, wenn die Zeile in einem Datei-Lebenszyklus/TTL-Kontext liegt.
 
@@ -612,13 +661,18 @@ def check_hoerordnung_export_patterns(filepath: str, source: str) -> list[str]:
             if _in_docstring:
                 continue
 
-        # H01: nacktes astype(np.int16) ohne Dither (POW-r/TPDF) — §V5 (copilot-instructions.md)
-        if re.search(r"astype\(np\.int16\)", stripped):
-            if not re.search(r"powr|tpdf|dither|noise_shape", source, re.IGNORECASE):
+        # H01: nackte int16-Quantisierung ohne Dither (POW-r/TPDF) — §V5 (copilot-instructions.md).
+        # Erkennt auch dtype-String-Umwege wie astype("<i2")/astype("int16") (H01-Blindspot,
+        # Befund B6, DSP-Numerik-Report 2026-12-24). Unterdrückt wird nur bei echter
+        # Dither-Nutzung im selben Funktionsblock oder explizitem H-SCAN-EXEMPT
+        # (bewusste Analyse-Quantisierung ohne Dither, Messzweck).
+        if _H01_INT16_RX.search(stripped):
+            if not _h01_exempt(lines, i):
                 issues.append(
-                    f"{filepath}:{i}: H01 nacktes astype(np.int16) ohne Dither "
+                    f"{filepath}:{i}: H01 nackte int16-Quantisierung ohne Dither "
                     f"(→ Quantisierungsrauschen, §V5 (copilot-instructions.md)). "
-                    f"FIX: noise-geformter TPDF-Dither vor Int16-Export"
+                    f"FIX: quantize_to_int (POW-r/TPDF) vor der Quantisierung, oder "
+                    f"H-SCAN-EXEMPT-Kommentar für bewusste Analyse-Quantisierung (Messzweck)"
                 )
 
         # H02: griffinlim() als Endschritt — VERBOTEN V05 (PGHI/Vocos-Pflicht)

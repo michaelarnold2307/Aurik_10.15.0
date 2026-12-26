@@ -374,11 +374,27 @@ def _audio_hash(audio: np.ndarray, sample_rate: int, seconds: float = 4.0) -> st
     """
     SHA-256-Hash des Audio-Signals (erste `seconds` Sekunden).
     Deterministisch und reproduzierbar für alle float32-Arrays.
+
+    Stereo-Layout-Invariante (AGENTS.md): channels-first (C, N); samples-first
+    Eingaben werden normalisiert, damit identischer Inhalt unabhängig vom Layout
+    denselben Hash liefert (Befund B9, DSP-Numerik-Report 2026-12-24: vorher
+    kollabierte `len(audio)` für (C, N) auf die Kanalachse).
     """
-    n_samples = min(len(audio), int(sample_rate * seconds))
-    chunk = audio[:n_samples]
-    # Normalisierung auf int16 für stabilen Hash (float-Rundungsfehler vermeiden)
-    chunk_int16 = np.clip(chunk * 32767, -32768, 32767).astype(np.int16)  # type: ignore[arg-type]  # §V5 (copilot-instructions.md) Dither applied at export level
+    arr = np.asarray(audio, dtype=np.float32)
+    if arr.ndim == 2 and arr.shape[0] > 2:
+        # samples-first (N, C) → channels-first (C, N) — Layout vor dem Fenster normalisieren
+        arr = np.ascontiguousarray(arr.T)
+    n_samples = int(sample_rate * seconds)
+    if arr.ndim == 2:
+        n_samples = min(arr.shape[1], n_samples)
+        chunk = np.ascontiguousarray(arr[:, :n_samples])
+    else:
+        n_samples = min(len(arr), n_samples)
+        chunk = arr[:n_samples]
+    # H-SCAN-EXEMPT: bewusste Analyse-Quantisierung ohne Dither (Hash-Zweck) —
+    # int16 stabilisiert gegen float-Rundungsdifferenzen; Dither würde die
+    # bit-identische Reproduzierbarkeit verletzen (§G5 (copilot-instructions.md)).
+    chunk_int16 = np.clip(chunk * 32767.0, -32768.0, 32767.0).astype(np.int16)
     return hashlib.sha256(chunk_int16.tobytes()).hexdigest()[:24]
 
 

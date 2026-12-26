@@ -212,8 +212,9 @@ def compute_audio_fingerprint(audio: np.ndarray, sr: int) -> str:
         fingerprint_vec = audio_f32[indices]
 
         # Quantise to int16 for hash stability — Clip gegen Wrap (§P1-Fix 2026-12-25:
-        # nach RMS-Normalisierung überschreiten Peaks 1.0; kein Dither, der
-        # Fingerprint muss exakt deterministisch bleiben).
+        # nach RMS-Normalisierung überschreiten Peaks 1.0; H-SCAN-EXEMPT: bewusste
+        # Analyse-Quantisierung ohne Dither (Fingerprint-Hashzweck) — der
+        # Fingerprint muss exakt deterministisch bleiben, §G5 (copilot-instructions.md)).
         fingerprint_int = np.clip(fingerprint_vec * 32767.0, -32768.0, 32767.0).astype(np.int16)  # type: ignore[arg-type]
         fingerprint_payload = f"sr={int(sr)}\n".encode("ascii") + fingerprint_int.tobytes()
         h = hashlib.sha256(fingerprint_payload).hexdigest()

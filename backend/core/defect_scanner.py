@@ -6242,7 +6242,11 @@ class DefectScanner:
                     clip_locations.append((float(s / self.sample_rate), float(e / self.sample_rate)))
 
         # --- 2) LSB-Granularität / Requantisierung ---
-        audio_int = np.clip(audio * 32767.0, -32768.0, 32767.0).astype(np.int16)  # type: ignore[arg-type]  # §V5 (copilot-instructions.md) Dither applied at export level
+        # H-SCAN-EXEMPT: bewusste Analyse-Quantisierung ohne Dither (Messzweck) —
+        # die LSB-Statistik misst genau die Quantisierungsgranularität; Dither würde
+        # sie zerstören. §V5 (copilot-instructions.md) verlangt Dither für hörbare
+        # Ausgaben, nicht für diese Messung (Befund B8, DSP-Numerik-Report 2026-12-24).
+        audio_int = np.clip(audio * 32767.0, -32768.0, 32767.0).astype(np.int16)  # type: ignore[arg-type]
         lsb = np.abs(audio_int % 2)
         lsb_randomness = float(np.std(lsb))
         quantization_subscore = float(np.clip((0.42 - lsb_randomness) / 0.22, 0.0, 1.0))

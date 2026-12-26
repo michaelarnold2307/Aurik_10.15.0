@@ -8,7 +8,10 @@ Prinzipien:
   1. Per-Segment: Nicht alle Phasen überall gleich stark.
      → SectionGoalAdapter liefert Sektionen, Fahrplan skaliert pro Sektion.
   2. Goal-Priorität: Die schwächsten Goals zuerst angehen.
-     → SongGoalImportance liefert Gewichte, Fahrplan ordnet Phasen danach.
+     → SongGoalImportance liefert Gewichte, Fahrplan setzt sie als per-Phase-
+       Anweisungs-Priorität (priority). Die AUSFÜHRUNGSREIHENFOLGE ist kanonisch
+       (Phase-DAG, §7.5a) — Goal-Gewichte dürfen sie nicht umsortieren
+       (Befund B10, DSP-Numerik-Report 2026-12-24).
   3. Phasen-Substitution: Wenn Risk-Guard eine Phase entfernt,
      → Fahrplan wählt Ersatz (z.B. phase_07→phase_23 für Harmonik).
   4. Perceptual-Budget: Mehr Verarbeitung in psychoakustisch kritischen Bändern.
@@ -21,6 +24,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+
+from backend.core.phase_dag import sort_phases_by_dag
 
 # §2.60.1 Perceptual-Budget: Psychoakustisch kritische Bänder bekommen mehr Verarbeitung.
 # Verteilung basiert auf Fletcher-Munson: 2-5kHz (Präsenz) hat höchste Priorität.
@@ -63,7 +68,7 @@ class Fahrplan:
     Phasen × Sektionen, mit per-Zelle Anweisungen.
     """
 
-    # Phasen in Ausführungsreihenfolge (goal-priorisiert)
+    # Phasen in kanonischer Ausführungsreihenfolge (Phase-DAG, §7.5a — nicht goal-priorisiert)
     phase_order: list[str] = field(default_factory=list)
     # Sektions-Liste von SectionGoalAdapter (start_s, end_s, label)
     sections: list[tuple[float, float, str]] = field(default_factory=list)
@@ -144,17 +149,24 @@ def build_fahrplan(
             plan.substitutions[removed_phase] = substitute
             phase_ids = [p if p != removed_phase else substitute for p in phase_ids]
 
-    # ── 2. Goal-priorisierte Reihenfolge ────────────────────
-    # Schwächste Goals → deren Phasen zuerst
+    # ── 2. Kanonische Reihenfolge (Phase-DAG, §7.5a) ────────
+    # §III (copilot-instructions.md): PIM-first, RLP-last, Glue vorletzt — die
+    # Ausführungsreihenfolge ist kanonisch (HARD_BEFORE-Constraints). Goal-Gewichte
+    # sortieren NICHT um (Befund B10, DSP-Numerik-Report 2026-12-24: Goal-Sortierung
+    # hätte die normativen Invarianten gebrochen); sie fließen stattdessen als
+    # per-Phase-Anweisungs-Priorität (priority, 1–10) in die Instruktionen ein.
+    plan.phase_order = sort_phases_by_dag(list(phase_ids))
+
+    _goal_priority: dict[str, int] = {}
     if goal_priorities:
-        # Sortiere Phasen nach der Priorität ihrer Goal-Impacts
+        # Sortiere Phasen NICHT nach Goal-Score — nur Prioritäts-Metadatum
         def _phase_goal_score(pid: str) -> float:
             if phase_effect_catalog and pid in phase_effect_catalog:
                 profile = phase_effect_catalog[pid]
                 score = 0.0
                 for goal, impact in profile.goal_impact.items():
                     priority = goal_priorities.get(goal, 0.5)
-                    # Negative Impacts (Risiken) bei schwachen Goals → Phase später
+                    # Negative Impacts (Risiken) bei schwachen Goals → niedrigere Priorität
                     if impact < 0 and priority < 0.3:
                         score -= abs(impact) * (1.0 - priority)
                     else:
@@ -162,9 +174,16 @@ def build_fahrplan(
                 return score
             return 0.0
 
-        plan.phase_order = sorted(phase_ids, key=_phase_goal_score, reverse=True)
-    else:
-        plan.phase_order = list(phase_ids)
+        _scores = {pid: _phase_goal_score(pid) for pid in phase_ids}
+        _vals = [s for s in _scores.values() if s != 0.0]
+        if _vals:
+            _lo, _hi = min(_vals), max(_vals)
+            _span = (_hi - _lo) or 1.0
+            for pid, s in _scores.items():
+                if s == 0.0:
+                    _goal_priority[pid] = 5  # neutral: kein Goal-Impact bekannt
+                else:
+                    _goal_priority[pid] = int(round(1 + 9 * (s - _lo) / _span))
 
     # ── 3. Per-Segment-Anweisungen ──────────────────────────
     for pid in plan.phase_order:
@@ -174,7 +193,7 @@ def build_fahrplan(
                 phase_id=pid,
                 section_idx=s_idx,
                 strength_mod=1.0,
-                priority=5,
+                priority=_goal_priority.get(pid, 5),
             )
 
             # Segment-spezifische Regeln:

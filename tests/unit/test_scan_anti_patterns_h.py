@@ -22,6 +22,36 @@ def test_h01_naked_int16_flagged_dithered_not() -> None:
     assert not any("H01" in m for m in _run(good))
 
 
+def test_h01_dtype_string_bypass_and_suppression_precision() -> None:
+    """H01-Blindspot (Befund B6, DSP-Numerik-Report 2026-12-24).
+
+    astype("<i2")/astype("int16") sind derselbe Verstoß wie astype(np.int16);
+    das bloße Vorkommen des WORTES „dither“ (Kommentar) unterdrückt nicht mehr —
+    nur echte Dither-Nutzung im selben Funktionsblock oder ein expliziter
+    H-SCAN-EXEMPT-Marker (bewusste Analyse-Quantisierung, Messzweck).
+    """
+    # dtype-String-Umweg wird erkannt (vorher Gate-Lücke)
+    assert any("H01" in m for m in _run('pcm = (x * 32767.0).astype("<i2")\n'))
+    assert any("H01" in m for m in _run("pcm = (x * 32767.0).astype('int16')\n"))
+    assert any("H01" in m for m in _run("pcm = (x * 32767.0).astype(np.int16, copy=False)\n"))
+    # Wort „dither“ nur im Kommentar ⇒ KEINE Suppression (vorher file-weit)
+    _comment_only = "# Dither applied at export level\ndef _analyse():\n    pcm = (x * 32767.0).astype(np.int16)\n"
+    assert any("H01" in m for m in _run(_comment_only))
+    # Echte Dither-Nutzung im selben Funktionsblock ⇒ Suppression
+    _real_use = (
+        "def _export():\n"
+        "    dithered = quantize_to_int(x, bit_depth=16, sample_rate=48000)\n"
+        "    pcm = dithered.astype(np.int16)\n"
+    )
+    assert not any("H01" in m for m in _run(_real_use))
+    # Expliziter Marker für bewusste Analyse-Quantisierung ⇒ Suppression
+    _exempt = (
+        "# H-SCAN-EXEMPT: bewusste Analyse-Quantisierung ohne Dither (Messzweck)\n"
+        "audio_int = np.clip(audio * 32767.0, -32768.0, 32767.0).astype(np.int16)\n"
+    )
+    assert not any("H01" in m for m in _run(_exempt))
+
+
 def test_h02_griffinlim_flagged() -> None:
     assert any("H02" in m for m in _run("out = griffinlim(mag)\n"))
     assert not any("H02" in m for m in _run("out = pghi_reconstruct(mag, sr)\n"))
