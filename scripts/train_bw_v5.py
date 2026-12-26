@@ -436,6 +436,11 @@ def train(
     torch.manual_seed(seed)
     np.random.seed(seed)
 
+    if device == "auto":
+        # D-K4-22: GPU-first wo verfügbar (Geräte-Regel 2026-12-23).
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        device = "cuda" if torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
     device = torch.device(device)
     if device.type == "cuda" and not torch.cuda.is_available():
         # §V6 (copilot-instructions.md): ehrlicher Fallback statt Stille.
@@ -643,7 +648,9 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--base-ch", type=int, default=32)
     p.add_argument("--steps-per-epoch", type=int, default=200)
-    p.add_argument("--device", type=str, default="cpu", help="cpu oder cuda (GPU-Training, §G5-Seed)")
+    p.add_argument(
+        "--device", type=str, default="auto", help="auto (GPU-first), cpu oder cuda (GPU-Training, §G5-Seed)"
+    )
     p.add_argument("--seed", type=int, default=42, help="Determinismus §G5 (copilot-instructions.md)")
     p.add_argument(
         "--a1-weight",

@@ -54,10 +54,11 @@ class MERTFeatureExtractor:
         import onnxruntime as ort
 
         model_path = _PROJECT / "models" / "mert" / "mert.onnx"
+        # §III.9 (copilot-instructions.md): ONNX bleibt reiner CPU-Fallback — für
+        # MERT-ONNX existiert kein Paritäts-Nachweis auf ROCm (D-K4-22, Register).
         self._session = ort.InferenceSession(
             str(model_path),
-            providers=["ROCMExecutionProvider", "CPUExecutionProvider"],
-            provider_options=[{"device_id": "0"}, {}],
+            providers=["CPUExecutionProvider"],
         )
         self.device = device
         gpu = "ROCM" in str(self._session.get_providers())
@@ -255,7 +256,15 @@ class SafeAudioDenoiseDataset(Dataset):
 
 
 def train(epochs=50, micro_batch=4, accum_steps=8, lr=1e-4, steps_per_epoch=200, resume=None):
-    device = torch.device("cuda")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    else:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "CUDA angefordert, aber nicht verfügbar — Rückfall auf CPU (§V6 (copilot-instructions.md))"
+        )
+        device = torch.device("cpu")
     effective_batch = micro_batch * accum_steps
     print(f"Gradient accumulation: {micro_batch} × {accum_steps} = effective batch {effective_batch}")
 

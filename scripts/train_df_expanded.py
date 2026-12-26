@@ -154,7 +154,11 @@ class AudioDenoiseDataset(Dataset):
 
 
 def train(epochs=50, batch_size=64, lr=1e-4, steps_per_epoch=300, resume=None):
-    device = torch.device("cuda")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    else:
+        logger.warning("CUDA angefordert, aber nicht verfügbar — Rückfall auf CPU (§V6 (copilot-instructions.md))")
+        device = torch.device("cpu")
     extractor = DFNFeatureExtractor(device)
 
     # ── Data: FMA-small + MUSDB18 ──

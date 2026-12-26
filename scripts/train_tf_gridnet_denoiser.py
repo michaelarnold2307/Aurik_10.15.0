@@ -221,6 +221,11 @@ def train(
     if int(grad_accum) < 1:
         raise ValueError(f"--grad-accum muss >= 1 sein (erhalten: {grad_accum})")
     grad_accum = int(grad_accum)
+    if device == "auto":
+        # D-K4-22: GPU-first wo verfügbar (Geräte-Regel 2026-12-23).
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        device = "cuda" if torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
     dev = torch.device(device)
     model = build_tf_gridnet_model(n_freq=N_FREQ, hidden=hidden, n_blocks=blocks).to(dev)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
@@ -423,7 +428,7 @@ def main() -> None:
         default=None,
         help="Ziel-Ordner für Checkpoints/ONNX (Default: models/tf_gridnet) — Kandidaten-Läufe schreiben in einen eigenen Ordner",
     )
-    p.add_argument("--device", type=str, default="cpu")
+    p.add_argument("--device", type=str, default="auto")
     p.add_argument("--hidden", type=int, default=64)
     p.add_argument("--blocks", type=int, default=2)
     p.add_argument("--skip-onnx", action="store_true")

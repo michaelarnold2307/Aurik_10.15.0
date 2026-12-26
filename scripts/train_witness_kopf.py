@@ -1228,7 +1228,7 @@ def main(argv: list[str] | None = None) -> int:
             "Default AUS = bit-identisch (§G5 (GEBOTE.md))."
         ),
     )
-    ap.add_argument("--device", default="cpu")
+    ap.add_argument("--device", default="auto")
     ap.add_argument("--max-regionen", type=int, default=0, help=">0 = Smoke (begrenzte Regionen)")
     ap.add_argument(
         "--init-von",
@@ -1251,6 +1251,12 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--q-ziel muss zwischen 0,5 und 2,0 liegen")
     if args.mos_delta_min is not None and args.mos_delta_min < 0.0:
         ap.error("--mos-delta-min darf nicht negativ sein")
+    if args.device == "auto":
+        # D-K4-22: GPU-first wo verfügbar (Geräte-Regel 2026-12-23) — Kopf-
+        # Trainings gewinnen klar (Minuten statt Stunden).
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        args.device = "cuda" if torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
     report = trainiere(
         args.klasse,
         args.epochen,

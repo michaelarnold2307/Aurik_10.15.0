@@ -263,9 +263,11 @@ def train(
     set_determinism(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
     if device == "auto":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        if device == "cuda":
-            logger.warning("CUDA angefordert — GPU ist belegt, Training startet auf %s", device)
+        # D-K4-22: GPU-first über die gemeinsame Runtime-Freigabe (Geräte-Regel 2026-12-23).
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        device = "cuda" if torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
+        logger.debug("Auto-Gerätewahl (D-K4-22): %s", device)
     dev = torch.device(device)
     model = build_wf4_warp_model(n_feat=N_SPEC_FEAT, hidden=hidden, dilations=blocks).to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=lr)

@@ -321,6 +321,11 @@ def main(argv: list[str] | None = None) -> int:
     beleg = {
         "schema": SCHEMA,
         "datum": date.today().isoformat(),
+        "geraet": "cpu",
+        "geraet_begruendung": (
+            "CPU-Referenz-EP der Schwellen-Kalibrierung — §III.9 (copilot-instructions.md): "
+            "ONNX bleibt reiner CPU-Fallback; GPU-Option erst mit Torch-Kern-Pfad (D-K4-22)"
+        ),
         "seed": args.seed,
         "segmente_s": args.seconds,
         "modell": str(modell_pfad.relative_to(_ROOT)) if modell_pfad.is_relative_to(_ROOT) else str(modell_pfad),

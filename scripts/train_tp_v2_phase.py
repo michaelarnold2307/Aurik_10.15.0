@@ -242,6 +242,11 @@ def train(
     import torch
 
     set_determinism(seed)  # §G5 (copilot-instructions.md)
+    if device_str == "auto":
+        # D-K4-22: GPU-first wo verfügbar (Geräte-Regel 2026-12-23).
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        device_str = "cuda" if torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
     dev = torch.device(device_str)
     if dev.type == "cuda" and not torch.cuda.is_available():
         logger.warning("CUDA angefordert, aber nicht verfügbar — CPU (§V6 (copilot-instructions.md))")
@@ -362,7 +367,7 @@ def main() -> None:
     p.add_argument("--real-dir", type=Path, default=None, help="optional: lokale *.wav (reale Waveformen)")
     p.add_argument("--out-dir", type=Path, default=Path("models/tp_v2"))
     p.add_argument("--seed", type=int, default=DEFAULT_SEED, help="§G5 (copilot-instructions.md)")
-    p.add_argument("--device", type=str, default="cpu")
+    p.add_argument("--device", type=str, default="auto")
     p.add_argument("--hidden", type=int, default=DEFAULT_HIDDEN)
     p.add_argument("--blocks", type=int, default=DEFAULT_BLOCKS)
     args = p.parse_args()

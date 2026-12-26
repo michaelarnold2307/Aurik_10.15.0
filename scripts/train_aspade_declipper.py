@@ -213,6 +213,12 @@ def train(
     np.random.seed(seed)
     random.seed(seed)
 
+    if device_str == "auto":
+        # D-K4-22: GPU-first wo verfügbar (Geräte-Regel 2026-12-23); cpu bleibt
+        # explizit erzwingbar (Ketten/Watchdog setzen --device).
+        from backend.core.gpu_model_registry import runtime_gpu_allowed
+
+        device_str = "cuda" if torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
     device = torch.device(device_str)
     if device.type == "cuda" and not torch.cuda.is_available():
         logger.warning("CUDA angefordert, aber nicht verfügbar — Rückfall auf CPU (§V6 (copilot-instructions.md))")
@@ -389,7 +395,7 @@ if __name__ == "__main__":
     p.add_argument("--channels", type=int, default=24)
     p.add_argument("--kernel-size", type=int, default=7)
     p.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Determinismus §G5 (copilot-instructions.md)")
-    p.add_argument("--device", type=str, default="cpu", help="cpu oder cuda (GPU-Training)")
+    p.add_argument("--device", type=str, default="auto", help="auto (GPU-first), cpu oder cuda (GPU-Training)")
     p.add_argument("--resume", type=Path, default=None, help="checkpoint_latest.pt zum Fortsetzen")
     p.add_argument("--max-tracks", type=int, default=0, help="0 = alle Tracks (Smoke: 1–2)")
     p.add_argument("--skip-export", action="store_true", help="ONNX-Export + Paritäts-Gate überspringen")

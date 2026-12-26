@@ -114,7 +114,15 @@ class MaskInpaintingDataset(Dataset):
 
 
 def train(epochs: int = 20, lr: float = 5e-5):
-    device = torch.device("cuda")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    else:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "CUDA angefordert, aber nicht verfügbar — Rückfall auf CPU (§V6 (copilot-instructions.md))"
+        )
+        device = torch.device("cpu")
 
     musdb = _PROJECT / "data" / "musdb18hq" / "train"
     fma = _PROJECT / "data" / "fma_small" / "fma_small"

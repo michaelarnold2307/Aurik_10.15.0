@@ -187,7 +187,15 @@ def train(
     Returns:
         Training summary dict with epochs_run, best_val_loss, production_ready flag.
     """
-    device = torch.device("cuda")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    else:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "CUDA angefordert, aber nicht verfügbar — Rückfall auf CPU (§V6 (copilot-instructions.md))"
+        )
+        device = torch.device("cpu")
 
     # Daten
     musdb = _PROJECT / "data" / "musdb18hq" / "train"
