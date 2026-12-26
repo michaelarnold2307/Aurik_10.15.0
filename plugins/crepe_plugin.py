@@ -174,24 +174,17 @@ class CrepePlugin:
             opts.inter_op_num_threads = 1
             opts.intra_op_num_threads = 4
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-            # Wähle Provider: GPU wenn AURIK_PITCH_GPU=1, sonst CPU (§G5 (GEBOTE.md) Determinismus)
+            # §v10.40c + D-K4-22/L1: Die Provider-Wahl trifft IMMER die Registry
+            # (GPU nur mit rocm-Verdikt, §III.9 (copilot-instructions.md));
+            # AURIK_PITCH_GPU ist historisch — das Flag wirkt nicht mehr
+            # invertierend, die Registry entscheidet in beiden Zweigen.
             if _PITCH_GPU_ENABLED:
-                try:
-                    from backend.core.ml_device_manager import get_ort_providers
+                logger.debug(
+                    "CREPE: AURIK_PITCH_GPU gesetzt — Registry entscheidet unverändert (kein Zweigwechsel mehr)"
+                )
+            from backend.core.gpu_model_registry import get_onnx_providers
 
-                    providers = get_ort_providers("CREPE")
-                    logger.info("CREPE: GPU-Provider aktiviert via AURIK_PITCH_GPU=1")
-                except Exception as _e:
-                    logger.warning("CREPE: GPU-Provider fehlgeschlagen (%s) — Registry-Ersatzpfad", _e)
-                    from backend.core.gpu_model_registry import get_onnx_providers
-
-                    providers = get_onnx_providers(_CREPE_ONNX_PATH)
-            else:
-                # §v10.40c: Registry-konsultierte Provider-Wahl statt hartem CPU —
-                # GPU wo Paritäts-Gate „rocm“ validiert hat, CPU sonst.
-                from backend.core.gpu_model_registry import get_onnx_providers
-
-                providers = get_onnx_providers(_CREPE_ONNX_PATH)
+            providers = get_onnx_providers(_CREPE_ONNX_PATH)
             self._session = ort.InferenceSession(
                 str(_CREPE_ONNX_PATH),
                 sess_options=opts,

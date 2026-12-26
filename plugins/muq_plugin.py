@@ -253,11 +253,11 @@ def _resolve_device() -> Any:
     except Exception:
         _dev = None
     if _dev is None or "cpu" in str(_dev):
-        from backend.core.gpu_model_registry import force_cpu_requested  # pylint: disable=import-outside-toplevel
-
-        if torch is not None and torch.cuda.is_available() and not force_cpu_requested():
-            _dev = torch.device("cuda")
-            logger.info("MuQ: Device-Manager meldet CPU — torch.cuda verfügbar, GPU wird verwendet")
+        # D-K4-22/L2: KEIN raw-cuda-Override mehr — meldet der Device-Manager
+        # CPU (Tier-Ausschluss oder Runtime-Demotion via force_cpu_fallback),
+        # ist das eine bewusste Entscheidung; die frühere Umgehung ignorierte
+        # den Manager und die Demotion. Registry/Manager bleiben die Wahrheit.
+        logger.debug("MuQ: Device-Manager meldet CPU (%s) — kein GPU-Override (D-K4-22/L2)", _dev)
     if _dev is None and torch is not None:
         _dev = torch.device("cpu")
     _device = _dev

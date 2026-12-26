@@ -279,5 +279,16 @@ class TestHtdemucsPluginDocstring:
         assert "4-Stem" in docstring, "Docstring sollte 4-Stem-Trennung erwähnen"
 
 
+def test_demux_gpu_hebt_registry_verdict_nicht_auf() -> None:
+    """D-K4-22/L3: AURIK_DEMUX_GPU darf das Registry-cpu-Verdikt nicht mehr mit
+    hartkodiertem CUDA-EP aushebeln (Paritäts-Abweichung rel≈1.0)."""
+    from pathlib import Path
+
+    text = Path("plugins/htdemucs_plugin.py").read_text(encoding="utf-8")
+    assert 'providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]' not in text
+    assert "hebt das Registry-cpu-Verdikt" in text
+    assert "runtime_gpu_allowed()" in text
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

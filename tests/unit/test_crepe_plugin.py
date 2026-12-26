@@ -150,3 +150,15 @@ def test_crepe_self_heals_after_plm_eviction(monkeypatch, tmp_path):
     result = plugin.analyze(np.random.randn(48_000).astype(np.float32) * 0.01, 48_000)
     assert _loads["n"] == 1
     assert result.model_used == "crepe_onnx"
+
+
+def test_crepe_flag_invertiert_nicht_mehr() -> None:
+    """D-K4-22/L1: AURIK_PITCH_GPU durfte früher den Zweig invertieren
+    (Flag ⇒ get_ort_providers ⇒ CPU, ohne Flag ⇒ Registry ⇒ GPU). Seit dem Fix
+    entscheidet in beiden Zweigen die Registry — Quelltext-Pin gegen Rückfall."""
+    from pathlib import Path
+
+    text = Path("plugins/crepe_plugin.py").read_text(encoding="utf-8")
+    assert 'get_ort_providers("CREPE")' not in text
+    assert "get_onnx_providers(_CREPE_ONNX_PATH)" in text
+    assert "Registry entscheidet unverändert" in text

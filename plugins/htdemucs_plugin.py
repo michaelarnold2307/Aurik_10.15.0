@@ -429,9 +429,18 @@ class HtdemucsPlugin:
                 if not onnx_path.exists():
                     raise FileNotFoundError(f"ONNX Model nicht gefunden: {onnx_path}")
 
-                providers = get_onnx_providers(onnx_path)  # Default CPU für Determinismus
+                providers = get_onnx_providers(onnx_path)  # Registry (Verdikt-konsistent)
                 if _DEMUX_GPU_ENABLED:
-                    providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+                    # D-K4-22/L3: Das Opt-in hebt das Registry-cpu-Verdikt NICHT auf
+                    # (Paritäts-Abweichung rel≈1.0) — früher wurde hier hartkodiert
+                    # CUDA-EP gegen das Verdict gesetzt.
+                    if providers and providers[0] == "CPUExecutionProvider":
+                        logger.warning(
+                            "HTDemucs: AURIK_DEMUX_GPU=1 hebt das Registry-cpu-Verdikt "
+                            "nicht auf (Paritäts-Abweichung, D-K4-22/L3) — CPU bleibt"
+                        )
+                    else:
+                        logger.info("HTDemucs: AURIK_DEMUX_GPU=1 — Registry erlaubt GPU")
 
                 self._model = ort.InferenceSession(str(onnx_path), providers=providers)
                 self._model_type = "onnx"
@@ -444,9 +453,9 @@ class HtdemucsPlugin:
         """Separation mit PyTorch."""
         import torch
 
-        from backend.core.gpu_model_registry import force_cpu_requested  # pylint: disable=import-outside-toplevel
+        from backend.core.gpu_model_registry import runtime_gpu_allowed  # pylint: disable=import-outside-toplevel
 
-        device = "cuda" if _DEMUX_GPU_ENABLED and torch.cuda.is_available() and not force_cpu_requested() else "cpu"
+        device = "cuda" if _DEMUX_GPU_ENABLED and torch.cuda.is_available() and runtime_gpu_allowed() else "cpu"
         self._model = self._model.to(device)
 
         with torch.no_grad():

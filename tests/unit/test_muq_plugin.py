@@ -248,3 +248,15 @@ def test_mos_eval_window_deterministic() -> None:
     w1 = mq._mos_eval_window(x, 48000)
     w2 = mq._mos_eval_window(x, 48000)
     assert np.array_equal(w1, w2)
+
+
+def test_muq_kein_raw_cuda_override_mehr() -> None:
+    """D-K4-22/L2: Der frühere raw-cuda-Override ignorierte den Device-Manager
+    (Tier-Ausschluss/Runtime-Demotion). Quelltext-Pin: kein GPU-Forcen im
+    CPU-Zweig mehr — Registry/Manager bleiben die Wahrheit."""
+    from pathlib import Path
+
+    text = Path("plugins/muq_plugin.py").read_text(encoding="utf-8")
+    assert "GPU wird verwendet" not in text
+    assert 'torch.device("cuda")' not in text
+    assert "kein GPU-Override (D-K4-22/L2)" in text
