@@ -1,13 +1,13 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-26 01:03 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-26 01:11 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
+| ?? | `docs/guides/S4_HOERPAKET_RUNBOOK.md` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-22_studio2026_ablations_erstbeleg.jsonl` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_clicks.json` | ungetrackt |
 | ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_compression_artifacts.json` | ungetrackt |
