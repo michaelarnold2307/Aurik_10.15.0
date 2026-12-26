@@ -691,6 +691,24 @@ def _never_worsen_anteil(
     return float((p_out <= p_reference + NW_TOL).float().mean())
 
 
+def _eval_chunked(model: nn.Module, x: torch.Tensor, chunk: int = 32) -> torch.Tensor:
+    """Stapel-Forward in Chunks (CUDA-OOM-Schutz, Befund 2026-12-26).
+
+    Der resize_linear_skip_v2-Kopf hält im Vorwärtsweg große Feature-Maps;
+    der Gesamtstapel großer Klassen (clicks ≈ 1970 Regionen) sprengte 24 GiB
+    VRAM (Allokation 8,18 GiB scheiterte). Im eval-Modus sind die Batches
+    unabhängig (Conv1d/Resize-Conv ohne Statistik-Kopplung, BatchNorm auf
+    Running-Statistiken) — Chunking ist daher ergebnisgleich, nur speicherschonend.
+    Aufrufer MUSS eval()/no_grad() gesetzt haben; x bleibt unverändert.
+    """
+    if not len(x):
+        return x
+    teile: list[torch.Tensor] = []
+    for i in range(0, len(x), chunk):
+        teile.append(model(x[i : i + chunk]))
+    return torch.cat(teile, dim=0)
+
+
 def trainiere(
     klasse: str,
     epochen: int,
@@ -872,9 +890,9 @@ def trainiere(
         # die Auswahl bewertet Gewinn- UND Schutz-Arm zusammen wie das Gate.
         model.eval()
         with torch.no_grad():
-            out_h = model(Hs_t.to(device))
+            out_h = _eval_chunked(model, Hs_t.to(device))
             l1_h = nn.functional.l1_loss(out_h, Hc_t.to(device)).item()
-            out_h_id = model(Hc_id_t.to(device))
+            out_h_id = _eval_chunked(model, Hc_id_t.to(device))
             l1_id_h = nn.functional.l1_loss(out_h_id, Hc_id_t.to(device)).item()
             mel_h = _mel_torch(out_h.reshape(len(out_h), -1))
             rms_pen_h = _db_roh_ausgabe(out_h, R_s_ho.to(device)) if w_skip else None
@@ -991,8 +1009,8 @@ def trainiere(
     model.load_state_dict(best_state)
     model.eval()
     with torch.no_grad():
-        out_s = model(Xs_t.to(device))
-        out_h = model(Hs_t.to(device)) if len(Hs_t) else out_s
+        out_s = _eval_chunked(model, Xs_t.to(device))
+        out_h = _eval_chunked(model, Hs_t.to(device)) if len(Hs_t) else out_s
     ps = (
         _witness_p_mittel(
             witness,
