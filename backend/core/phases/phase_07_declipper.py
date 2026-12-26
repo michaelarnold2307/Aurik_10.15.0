@@ -263,6 +263,22 @@ def _harmonic_distortion_proxy(x: np.ndarray, sr: int) -> float:
     return float(np.sqrt(harm) / fund)
 
 
+def _hat_clipping_plateau(channel: np.ndarray) -> bool:
+    """Prüft auf ein echtes Clipping-Plateau (mind. 3 bit-gleiche Samples an der Spitze).
+
+    np.clip-Deckelungen erzeugen konstante Spitzen-Segmente; Rampen oder
+    Sinus-Spitzen nicht. Ohne dieses Gate siegte der Harmonik-Proxy auf
+    sauberen Signalen und die Reparatur-Köpfe verletzten die Originaltreue
+    (Never-worsen-Boden, §G14 (copilot-instructions.md)).
+    """
+    _spitze = np.abs(channel)
+    _max = float(_spitze.max()) if _spitze.size else 0.0
+    if not (_max > 0.0):
+        return False
+    _gleich = _spitze >= _max * (1.0 - 1e-6)
+    return any(bool(_gleich[_i : _i + 3].all()) for _i in range(max(0, int(_gleich.size) - 2)))
+
+
 class DeclipperPhase(PhaseInterface):
     """Selbstkalibrierende Phase 07 — Declipping mit adaptiver Glättung.
 
@@ -425,6 +441,11 @@ class DeclipperPhase(PhaseInterface):
                 _ac_out = audio_out.copy()
                 _ac_acc = 0
                 for _ch in range(audio_in.shape[0]):
+                    # Defekt-Trigger (Wurzel-Fix 2026-12-26): A-SPADE repariert NUR
+                    # bei erkanntem Clipping-Plateau (Wurzel des Pre-Existing-Fails,
+                    # Never-worsen-Boden §G14 (copilot-instructions.md)).
+                    if not _hat_clipping_plateau(audio_in[_ch]):
+                        continue  # kein Defekt — PCHIP-Kaskade bleibt Amtsinhaber
                     _ac_cand = declip_aspade_class(audio_in[_ch], sample_rate, float(self._clip_threshold))
                     if _ac_cand is None:
                         continue  # §V6-Warnung erfolgte im Challenger — PCHIP-Kaskade bleibt
@@ -472,6 +493,12 @@ class DeclipperPhase(PhaseInterface):
                 _ko_out = np.asarray(audio_out, dtype=np.float64).copy()
                 _ko_acc = 0
                 for _ch in range(audio_in.shape[0]):
+                    # Defekt-Trigger (Wurzel-Fix 2026-12-26): Musik-Declip-Kopf
+                    # repariert NUR bei erkanntem Clipping-Plateau (Wurzel des
+                    # Pre-Existing-Fails, Never-worsen-Boden
+                    # §G14 (copilot-instructions.md)).
+                    if not _hat_clipping_plateau(audio_in[_ch]):
+                        continue  # kein Defekt — Kaskade bleibt Amtsinhaber
                     _ko_cand = declip_musik_kopf(audio_in[_ch], sample_rate, float(self._clip_threshold))
                     if _ko_cand is None:
                         continue  # §V6-Warnung erfolgte im Challenger
