@@ -113,6 +113,22 @@ def _dim_for_param(dim_name: str) -> int:
     return _DEFAULT_DIM
 
 
+_GPU_BESETZT_SIGNATUREN = ("out of memory", "gpu allocation failed", "allocation failed", "out of memory")
+
+
+def _ist_gpu_besetzt(exc: BaseException) -> bool:
+    """GPU-OOM-/Belegungs-Erkennung (Rescan-Schutz 2026-12-26).
+
+    Läuft der Kompatibilitäts-Scan, während eine Trainings-/Mess-Kette die
+    GPU belegt, scheitern ROCm-/MIGraphX-Loads mit OOM — das Modell ist dann
+    NICHT inkompatibel. Solche Läufe dürfen das bestehende Verdict nicht auf
+    „cpu“ überschreiben (sonst zementiert ein temporärer GPU-Engpass falsche
+    Verdikte).
+    """
+    text = f"{type(exc).__name__} {exc}".lower()
+    return any(sig in text for sig in _GPU_BESETZT_SIGNATUREN)
+
+
 def _dummy_inputs(session, overrides: dict | None = None) -> dict:
     """Erzeugt realistische Dummy-Inputs aus den ORT-Eingabe-Signaturen."""
     _inputs: dict = {}
@@ -313,6 +329,12 @@ def _scan_model(path: Path, overrides: dict | None = None) -> dict:
             else:
                 _ok_backends.add("rocm")
     except Exception as exc:
+        if _ist_gpu_besetzt(exc):
+            _entry["note"] = f"GPU besetzt ({type(exc).__name__}) — Verdict unverändert"
+            _cpu = None
+            _rocm = None
+            gc.collect()
+            return _entry
         _entry["note"] = f"ROCm-EP-Fehler: {type(exc).__name__}"
 
     # 3) MIGraphX (≤ 200 MB)
@@ -452,6 +474,23 @@ def main() -> int:
         _t0 = time.perf_counter()
         _entry = _scan_model(_p, _INPUT_OVERRIDES.get(_rel))
         _entry["scan_s"] = round(time.perf_counter() - _t0, 1)
+        _prev = _registry.get(_rel)
+        _ohne_gpu_messung = _entry.get("gpu_ms") is None and (
+            "GPU besetzt" in str(_entry.get("note", "")) or "nicht platziert" in str(_entry.get("note", ""))
+        )
+        if _prev and isinstance(_prev, dict) and _ohne_gpu_messung:
+            # Rescan-Schutz 2026-12-26: kam keine GPU-Messung zustande (GPU
+            # besetzt => OOM oder EP nicht platziert), darf der Lauf das
+            # bestehende Verdict nicht auf „cpu“ überschreiben — das Modell ist
+            # nicht inkompatibel, nur der Scan-Zeitpunkt war belegt.
+            _prev["note"] = _join_note(_prev.get("note", ""), "Rescan: keine GPU-Messung — Verdict beibehalten")
+            _registry[_rel] = _prev
+            print(
+                f"[{_i:2d}/{len(_models)}] {_rel:<70} → keine GPU-Messung — altes Verdict "
+                f"{_prev.get('verdict')} beibehalten",
+                flush=True,
+            )
+            continue
         _registry[_rel] = _entry
         print(
             f"[{_i:2d}/{len(_models)}] {_rel:<70} → {_entry['verdict']:<9} "

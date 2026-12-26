@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from scripts.onnx_gpu_compat_scan import _parity_note
+from scripts.onnx_gpu_compat_scan import _ist_gpu_besetzt, _parity_note
 
 
 class _FakeSession:
@@ -74,3 +74,27 @@ def test_int64_only_gives_no_verdict() -> None:
     _gpu = _FakeSession([np.zeros((2,), dtype=np.float32)])
     _inputs = {"audio_length": np.zeros((2,), dtype=np.int64)}
     assert _parity_note(_cpu, _gpu, _inputs) == ""
+
+
+def test_gpu_besetzt_erkannt_oom_signaturen() -> None:
+    # Rescan-Schutz 2026-12-26: OOM-/Belegungsfehler dürfen kein Verdict erzeugen.
+    assert _ist_gpu_besetzt(RuntimeError("Gpu allocation failed: out of memory"))
+    assert _ist_gpu_besetzt(RuntimeError("HIP out of memory"))
+    assert _ist_gpu_besetzt(OSError("Allocation failed on device"))
+
+
+def test_gpu_besetzt_nicht_fuer_modellfehler() -> None:
+    assert not _ist_gpu_besetzt(RuntimeError("Invalid model: unknown op"))
+    assert not _ist_gpu_besetzt(ValueError("input shape mismatch"))
+
+
+def test_rescan_schutz_im_merge_pin() -> None:
+    # Quelltext-Pin: der Merge-Schutz (keine GPU-Messung => altes Verdict behalten)
+    # muss im Hauptpfad verdrahtet bleiben.
+    from pathlib import Path
+
+    _src = Path(__file__).resolve().parent.parent.parent / "scripts" / "onnx_gpu_compat_scan.py"
+    _text = _src.read_text(encoding="utf-8")
+    assert '"nicht platziert" in str(_entry.get("note", ""))' in _text
+    assert "keine GPU-Messung — Verdict beibehalten" in _text.replace(" — ", " — ")
+    assert '_entry.get("gpu_ms") is None' in _text
