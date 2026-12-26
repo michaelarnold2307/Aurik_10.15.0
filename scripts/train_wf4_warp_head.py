@@ -416,7 +416,7 @@ def main() -> int:
     )
     p.add_argument("--seed", type=int, default=DEFAULT_SEED)
     p.add_argument("--out-dir", type=Path, default=Path("models/wf4_warp_head"))
-    p.add_argument("--device", type=str, default="cpu", choices=("auto", "cpu", "cuda"))
+    p.add_argument("--device", type=str, default="auto", choices=("auto", "cpu", "cuda"))
     p.add_argument("--hidden", type=int, default=DEFAULT_HIDDEN)
     p.add_argument("--blocks", type=int, nargs="*", default=list(DEFAULT_DILATIONS))
     args = p.parse_args()
