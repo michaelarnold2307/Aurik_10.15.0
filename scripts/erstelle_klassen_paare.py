@@ -34,7 +34,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import sys
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 
 import numpy as np
@@ -206,8 +209,8 @@ def pruefe_ausrichtung(manifest: Path, wurzel: Path, max_zeilen: int | None = No
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Per-Klassen-Trainingspaare aus den Schadens-Rezepten")
-    ap.add_argument("--schaden-dir", default="/home/michael/Musik/schadens_proben_ganz")
-    ap.add_argument("--clean-dir", default="/home/michael/Musik/k398_quellen")
+    ap.add_argument("--schaden-dir", default=None)
+    ap.add_argument("--clean-dir", default=None)
     ap.add_argument("--out", default=str(ROOT / "data" / "klassen_paare"))
     ap.add_argument("--rezepte", default="clipping,kassette")
     ap.add_argument("--merge-gap-s", type=float, default=0.25, help="Gleiche Klasse mit Gap ≤ s verschmelzen")
@@ -226,6 +229,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stichprobe", type=int, default=None, help="Prüfmodus: deterministische Stichprobe (Seed 42)")
     ap.add_argument("--beleg", default=None, help="Prüfmodus: Bericht als JSON schreiben")
     args = ap.parse_args(argv)
+
+    # §P1-Fix (B4, 2026-12-27): maschinenspezifische Defaults entfernt —
+    # Verzeichnisse muessen explizit angegeben und existieren (Evidenz-Pflicht).
+    _pfad_checks = []
+    _pfad_checks.append(("--schaden-dir", args.schaden_dir))
+    _pfad_checks.append(("--clean-dir", args.clean_dir))
+    for _name, _pfad in _pfad_checks:
+        if _pfad is None or not Path(_pfad).is_dir():
+            logger.error(
+                "FEHLER: %s nicht gefunden oder kein Verzeichnis: %s — bitte explizit angeben (Evidenz-Pflicht)",
+                _name,
+                _pfad,
+            )
+            return 2
 
     if args.pruefe_ausrichtung:
         mpfad = Path(args.pruefe_ausrichtung)

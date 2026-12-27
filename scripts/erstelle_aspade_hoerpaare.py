@@ -28,8 +28,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import subprocess
 import sys
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 
 import numpy as np
@@ -162,7 +165,7 @@ def _produktionspfad_lauf(audio: np.ndarray, sr: int, flag_an: bool) -> np.ndarr
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Blinde A/B-Hörpaare für A-SPADE (D-K4-1)")
-    ap.add_argument("--schaden-dir", default="/home/michael/Musik/schadens_proben_ganz")
+    ap.add_argument("--schaden-dir", default=None)
     ap.add_argument("--ausgang", default=str(ROOT / "study_stimuli" / "hoerproben" / "aspade"))
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--sekunden", type=float, default=10.0)
@@ -172,6 +175,19 @@ def main(argv: list[str] | None = None) -> int:
         help="A/B über den echten UV3-Produktionspfad (Flag-AUS vs. Flag-AN, Fahrplan A-1)",
     )
     args = ap.parse_args(argv)
+
+    # §P1-Fix (B4, 2026-12-27): maschinenspezifische Defaults entfernt —
+    # Verzeichnisse muessen explizit angegeben und existieren (Evidenz-Pflicht).
+    _pfad_checks = []
+    _pfad_checks.append(("--schaden-dir", args.schaden_dir))
+    for _name, _pfad in _pfad_checks:
+        if _pfad is None or not Path(_pfad).is_dir():
+            logger.error(
+                "FEHLER: %s nicht gefunden oder kein Verzeichnis: %s — bitte explizit angeben (Evidenz-Pflicht)",
+                _name,
+                _pfad,
+            )
+            return 2
 
     if args.produktionspfad and "aspade" in str(args.ausgang):
         print(

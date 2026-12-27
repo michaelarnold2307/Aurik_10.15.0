@@ -37,7 +37,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 
 import numpy as np
@@ -146,8 +149,8 @@ def _declip_lauf(audio: np.ndarray, sr: int, aspade_an: bool) -> np.ndarray:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Unabhängiger ΔSDR-Vollpfad-Nachweis A-SPADE (D-K4-1)")
-    ap.add_argument("--schaden-dir", default="/home/michael/Musik/schadens_proben_ganz")
-    ap.add_argument("--clean-dir", default="/home/michael/Musik/k398_quellen")
+    ap.add_argument("--schaden-dir", default=None)
+    ap.add_argument("--clean-dir", default=None)
     ap.add_argument(
         "--fenster-sek",
         type=float,
@@ -160,6 +163,20 @@ def main(argv: list[str] | None = None) -> int:
         "--volltitel-paare", default=None, help="JSONL {titel, schaden, clean} (Ganz-Titel, DRT-8) — Pflicht"
     )
     args = ap.parse_args(argv)
+
+    # §P1-Fix (B4, 2026-12-27): maschinenspezifische Defaults entfernt —
+    # Verzeichnisse muessen explizit angegeben und existieren (Evidenz-Pflicht).
+    _pfad_checks = []
+    _pfad_checks.append(("--schaden-dir", args.schaden_dir))
+    _pfad_checks.append(("--clean-dir", args.clean_dir))
+    for _name, _pfad in _pfad_checks:
+        if _pfad is None or not Path(_pfad).is_dir():
+            logger.error(
+                "FEHLER: %s nicht gefunden oder kein Verzeichnis: %s — bitte explizit angeben (Evidenz-Pflicht)",
+                _name,
+                _pfad,
+            )
+            return 2
 
     schaden_dir = Path(args.schaden_dir)
     clean_dir = Path(args.clean_dir)

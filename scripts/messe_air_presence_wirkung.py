@@ -30,7 +30,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
+
+logger = logging.getLogger(__name__)
 from datetime import date
 from pathlib import Path
 
@@ -157,12 +160,25 @@ def _delta_metriken(vorher: np.ndarray, nachher: np.ndarray) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="D-K3-98-Wirkungsmessung auf D-K3-95-Rezepten")
-    ap.add_argument("--verzeichnis", default="/home/michael/Musik/schadens_proben")
+    ap.add_argument("--verzeichnis", default=None)
     ap.add_argument("--rezepte", default="clipping,kassette")
     ap.add_argument("--stem-pfad", action="store_true", help="zusätzlich Produktions-Stem-Pfad messen")
     ap.add_argument("--panns", type=float, default=0.8, help="panns_singing für den Stem-Pfad")
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)
+
+    # §P1-Fix (B4, 2026-12-27): maschinenspezifische Defaults entfernt —
+    # Verzeichnisse muessen explizit angegeben und existieren (Evidenz-Pflicht).
+    _pfad_checks = []
+    _pfad_checks.append(("--verzeichnis", args.verzeichnis))
+    for _name, _pfad in _pfad_checks:
+        if _pfad is None or not Path(_pfad).is_dir():
+            logger.error(
+                "FEHLER: %s nicht gefunden oder kein Verzeichnis: %s — bitte explizit angeben (Evidenz-Pflicht)",
+                _name,
+                _pfad,
+            )
+            return 2
 
     rezepte = tuple(r.strip() for r in args.rezepte.split(",") if r.strip())
     proben = _lade_proben(Path(args.verzeichnis), rezepte)
