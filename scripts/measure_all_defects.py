@@ -10,6 +10,7 @@ Ausführung: venv_rocm72 python scripts/measure_all_defects.py
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -20,7 +21,9 @@ import numpy as np
 import soundfile as sf
 
 CLEAN = "corpus/vinyl/clean/vinyl_jazz_1960s_clean.wav"
-OUT = "/tmp/defect_matrix.json"
+OUT = os.environ.get(
+    "DEFECT_MATRIX_OUT", "data/measure_all_defects/defect_matrix.json"
+)  # §P1-Fix (B5, 2026-12-27): repo-lokal statt /tmp
 
 
 def _snr_db(signal: np.ndarray, ref: np.ndarray) -> float:
@@ -156,6 +159,7 @@ def main() -> int:
             print(f"  ❌ {exc}", flush=True)
             results.append({"defect": name, "error": str(exc), "snr_in_db": round(snr_in, 2)})
 
+    Path(OUT).parent.mkdir(parents=True, exist_ok=True)
     Path(OUT).write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nReport: {OUT}", flush=True)
     return 0
