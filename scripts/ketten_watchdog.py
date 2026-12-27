@@ -130,7 +130,7 @@ KETTEN_CONFIG: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "vinylnet-retrain",
-        _PY_TRAIN + " -B train.py",
+        _PY_TRAIN_Q + " -B train.py",
         (
             "cd " + shlex.quote(_REPO + "/models/de_crackle") + " && export LANG=C.UTF-8 LC_ALL=C.UTF-8 "
             "PYTHONPATH=" + shlex.quote(_REPO) + " && " + _PY_TRAIN_Q + " -B train.py "
