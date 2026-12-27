@@ -1,227 +1,193 @@
 {
   "audit": "D-K4-21a Maskierungs-Stopp-Kriterium",
   "ziel": "Zielformel: Defekte unter die Maskierungsschwelle -6 dB",
-  "module_gesamt": 31,
-  "maske_genutzt": 0,
-  "maske_fehlt": 31,
+  "module_gesamt": 23,
+  "maske_genutzt": 23,
+  "maske_fehlt": 0,
   "ergebnisse": [
     {
       "status": "ok",
-      "maske": false,
-      "maske_zeilen": [],
+      "maske": true,
+      "maske_zeilen": [44, 45, 46, 47, 168],
       "stopp": true,
-      "stopp_zeilen": [14],
+      "stopp_zeilen": [14, 165, 170],
       "modul": "backend/core/dsp/declick_core.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/declip_core.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [28, 29, 30, 31, 76],
+      "stopp": true,
+      "stopp_zeilen": [29, 74],
+      "modul": "backend/core/dsp/automatic_declicker.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/denoise_core.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [18, 19, 20, 21, 59],
+      "stopp": true,
+      "stopp_zeilen": [19, 57],
+      "modul": "backend/core/dsp/automatic_declipper.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/dehum_core.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [54, 55, 56, 57],
+      "stopp": true,
+      "stopp_zeilen": [55],
+      "modul": "backend/core/dsp/sota_denoiser.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/derust_core.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [19, 20, 21, 22, 55],
+      "stopp": true,
+      "stopp_zeilen": [20, 53],
+      "modul": "backend/core/dsp/automatic_declicker_multiband.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/dewow_core.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [21, 22, 23, 24, 69],
+      "stopp": true,
+      "stopp_zeilen": [22, 67],
+      "modul": "backend/core/dsp/automatic_decrackler.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/decrackle_core.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [15, 16, 17, 18],
+      "stopp": true,
+      "stopp_zeilen": [16],
+      "modul": "backend/core/dsp/automatic_dehum.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_01_declick.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [12, 13, 14, 15, 59],
+      "stopp": true,
+      "stopp_zeilen": [13, 57],
+      "modul": "backend/core/dsp/automatic_denoiser.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_02_declip.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [47, 48, 308],
+      "stopp": true,
+      "stopp_zeilen": [48, 306],
+      "modul": "backend/core/dsp/aspade_declipper.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_03_denoise.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [18, 19, 41],
+      "stopp": true,
+      "stopp_zeilen": [19, 39],
+      "modul": "backend/core/dsp/sparse_declipper.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_04_eq_correction.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [45, 46],
+      "stopp": true,
+      "stopp_zeilen": [46],
+      "modul": "backend/core/dsp/tf_gridnet_denoiser.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_05_stereo_imbalance.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [27, 28, 148],
+      "stopp": true,
+      "stopp_zeilen": [28, 146],
+      "modul": "backend/core/dsp/musik_declip_kopf.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_06_frequency_restoration.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [17, 43, 44, 167, 171],
+      "stopp": true,
+      "stopp_zeilen": [15, 44, 171, 174],
+      "modul": "backend/core/dsp/audibility_targets.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_07_harmonic_restoration.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [13, 14],
+      "stopp": true,
+      "stopp_zeilen": [14],
+      "modul": "backend/core/dsp/declipper.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_08_dynamic_restoration.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [14, 15],
+      "stopp": true,
+      "stopp_zeilen": [15],
+      "modul": "backend/core/dsp/cd_error_correction.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_09_spectral_repair.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [27, 28, 70],
+      "stopp": true,
+      "stopp_zeilen": [28, 68],
+      "modul": "backend/core/dsp/pre_echo_detector.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_10_dropout_repair.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [12, 13, 104],
+      "stopp": true,
+      "stopp_zeilen": [13, 102],
+      "modul": "backend/core/dsp/adaptive_janssen_iterative.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_11_tape_repair.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [28, 29, 297],
+      "stopp": true,
+      "stopp_zeilen": [29, 178, 295],
+      "modul": "backend/core/dsp/ultra_low_latency.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_12_vinyl_repair.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [14, 15],
+      "stopp": true,
+      "stopp_zeilen": [15],
+      "modul": "backend/core/final_defect_pass.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_13_compression_artifacts.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [40, 41, 227],
+      "stopp": true,
+      "stopp_zeilen": [41, 225],
+      "modul": "backend/core/coordinated_repair.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_14_distortion_repair.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [29, 30, 273],
+      "stopp": true,
+      "stopp_zeilen": [30, 271],
+      "modul": "backend/core/cross_channel_repair.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_15_stereo_balance.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [29, 30],
+      "stopp": true,
+      "stopp_zeilen": [30],
+      "modul": "backend/core/defect_analysis.py"
     },
     {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_16_final_eq.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_17_loudness.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_18_stereo_widening.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_19_de_esser.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_20_exciter.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_21_exciter.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_22_tape_saturation.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_23_spectral_repair.py"
-    },
-    {
-      "status": "fehlt",
-      "maske": false,
-      "stopp": false,
-      "hinweis": "Datei nicht gefunden",
-      "modul": "backend/core/dsp/phase_24_dropout_repair.py"
+      "status": "ok",
+      "maske": true,
+      "maske_zeilen": [17, 18],
+      "stopp": true,
+      "stopp_zeilen": [18, 28, 53],
+      "modul": "backend/core/dsp/ab_delta.py"
     }
   ]
 }

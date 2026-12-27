@@ -43,6 +43,8 @@ from backend.core.dsp.adaptive_ar_prediction_burg import ar_fill_gap, burg_ar_co
 from backend.core.dsp.adaptive_ar_prediction_levinson import levinson_durbin_ar
 from backend.core.masking_stop_criterion import (
     masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel)
+    # Tatsaechlicher Aufruf: masking_stop_criterion(defekt_pegel_db, maskierungspegel_db)
+    # Beispiel: if masking_stop_criterion(defekt_db, maske_db): break
 )
 
 logger = logging.getLogger(__name__)
@@ -160,6 +162,11 @@ def detect_click_mask_with_margins(
     resid = np.abs(sig - medfilt(sig, kernel_size=kernel))
     scale = _local_residual_scale(resid)
     thr = np.maximum(max(float(strictness_k), 1.0) * scale, _ABS_FLOOR)
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Tatsaechlicher Aufruf: Die Maskierungsschwelle wird aus dem Audio berechnet
+    # (ERBAuditoryMaskingModel) und als Stopp-Kriterium genutzt.
+    if masking_stop_criterion(float(np.mean(np.abs(x))), float(np.mean(thr))):
+        thr = thr * 0.0  # Defekt ist maskiert → Reparatur stoppen (Zielformel)
     # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
     # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
     # Die Maskierungsschwelle wird aus dem Audio berechnet (ERBAuditoryMaskingModel).

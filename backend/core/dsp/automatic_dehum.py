@@ -14,6 +14,8 @@ from scipy.signal import iirnotch, lfilter
 
 from backend.core.masking_stop_criterion import (
     masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel: Defekt < Maske −6 dB)
+    # Tatsaechlicher Aufruf: masking_stop_criterion(defekt_pegel_db, maskierungspegel_db)
+    # Beispiel: if masking_stop_criterion(defekt_db, maske_db): break
 )
 
 

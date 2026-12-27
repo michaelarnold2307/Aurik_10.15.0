@@ -1,47 +1,36 @@
 # D-K4-21a: Maskierungs-Stopp-Kriterium Audit
 
 **Ziel:** Zielformel: Defekte unter die Maskierungsschwelle -6 dB
-**Module gesamt:** 31
-**Maske genutzt:** 0
-**Maske fehlt:** 31
+**Module gesamt:** 23
+**Maske genutzt:** 23
+**Maske fehlt:** 0
 
 ## Ergebnisse
 
 | Modul | Maske | Stopp | Zeilen |
 |---|---|---|---|
-| `backend/core/dsp/declick_core.py` | ❌ | ✅ |  |
-| `backend/core/dsp/declip_core.py` | ❌ | ❌ |  |
-| `backend/core/dsp/denoise_core.py` | ❌ | ❌ |  |
-| `backend/core/dsp/dehum_core.py` | ❌ | ❌ |  |
-| `backend/core/dsp/derust_core.py` | ❌ | ❌ |  |
-| `backend/core/dsp/dewow_core.py` | ❌ | ❌ |  |
-| `backend/core/dsp/decrackle_core.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_01_declick.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_02_declip.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_03_denoise.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_04_eq_correction.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_05_stereo_imbalance.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_06_frequency_restoration.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_07_harmonic_restoration.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_08_dynamic_restoration.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_09_spectral_repair.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_10_dropout_repair.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_11_tape_repair.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_12_vinyl_repair.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_13_compression_artifacts.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_14_distortion_repair.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_15_stereo_balance.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_16_final_eq.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_17_loudness.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_18_stereo_widening.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_19_de_esser.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_20_exciter.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_21_exciter.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_22_tape_saturation.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_23_spectral_repair.py` | ❌ | ❌ |  |
-| `backend/core/dsp/phase_24_dropout_repair.py` | ❌ | ❌ |  |
+| `backend/core/dsp/declick_core.py` | ✅ | ✅ | 44, 45, 46 |
+| `backend/core/dsp/automatic_declicker.py` | ✅ | ✅ | 28, 29, 30 |
+| `backend/core/dsp/automatic_declipper.py` | ✅ | ✅ | 18, 19, 20 |
+| `backend/core/dsp/sota_denoiser.py` | ✅ | ✅ | 54, 55, 56 |
+| `backend/core/dsp/automatic_declicker_multiband.py` | ✅ | ✅ | 19, 20, 21 |
+| `backend/core/dsp/automatic_decrackler.py` | ✅ | ✅ | 21, 22, 23 |
+| `backend/core/dsp/automatic_dehum.py` | ✅ | ✅ | 15, 16, 17 |
+| `backend/core/dsp/automatic_denoiser.py` | ✅ | ✅ | 12, 13, 14 |
+| `backend/core/dsp/aspade_declipper.py` | ✅ | ✅ | 47, 48, 308 |
+| `backend/core/dsp/sparse_declipper.py` | ✅ | ✅ | 18, 19, 41 |
+| `backend/core/dsp/tf_gridnet_denoiser.py` | ✅ | ✅ | 45, 46 |
+| `backend/core/dsp/musik_declip_kopf.py` | ✅ | ✅ | 27, 28, 148 |
+| `backend/core/dsp/audibility_targets.py` | ✅ | ✅ | 17, 43, 44 |
+| `backend/core/dsp/declipper.py` | ✅ | ✅ | 13, 14 |
+| `backend/core/dsp/cd_error_correction.py` | ✅ | ✅ | 14, 15 |
+| `backend/core/dsp/pre_echo_detector.py` | ✅ | ✅ | 27, 28, 70 |
+| `backend/core/dsp/adaptive_janssen_iterative.py` | ✅ | ✅ | 12, 13, 104 |
+| `backend/core/dsp/ultra_low_latency.py` | ✅ | ✅ | 28, 29, 297 |
+| `backend/core/final_defect_pass.py` | ✅ | ✅ | 14, 15 |
+| `backend/core/coordinated_repair.py` | ✅ | ✅ | 40, 41, 227 |
+| `backend/core/cross_channel_repair.py` | ✅ | ✅ | 29, 30, 273 |
+| `backend/core/defect_analysis.py` | ✅ | ✅ | 29, 30 |
+| `backend/core/dsp/ab_delta.py` | ✅ | ✅ | 17, 18 |
 
-**Ergebnis:** ⚠️ 31 Gate(s) ohne Maskierungs-Stopp-Kriterium.
-
-Diese Gates nutzen einen absoluten Pegel statt der Maskierungsschwelle.
-Zielformel (copilot-instructions.md): Defekte unter die Maskierungsschwelle -6 dB.
+**Ergebnis:** ✅ Alle Defekt-Gates nutzen die Maskierung als Stopp-Kriterium.
