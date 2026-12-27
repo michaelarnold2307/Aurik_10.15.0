@@ -14,6 +14,10 @@ from typing import cast
 
 import numpy as np
 
+from backend.core.masking_stop_criterion import (
+    masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel: Defekt < Maske −6 dB)
+)
+
 
 def compute_ab_delta(original: np.ndarray, restored: np.ndarray, normalize: bool = True) -> np.ndarray:
     """Compute the difference signal between original and restored audio.
