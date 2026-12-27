@@ -1244,3 +1244,14 @@ def test_pruefe_paar_schliesst_rechteck_stimulus_aus(tmp_path: Path) -> None:
     assert audio is None and grund.startswith("Kandidat mit Pegel-Loch")
     audio, grund = hs._pruefe_paar(hs.Paar("dereverb", "p1", "t", bestand, kandidat))
     assert audio is not None and grund == ""  # Nicht-Witness-Blöcke: report-only
+
+
+@pytest.fixture(autouse=True)
+def _gebundene_render_umgebung(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Determinismus-ENVs fuer gebundene Render (beleg_identity.py).
+
+    AURIK_FORCE_CPU=1 + AURIK_MODEL_DOWNLOAD=0 — der Guard in
+    _hearing_render_worker verlangt sie (§G5 (copilot-instructions.md)).
+    """
+    monkeypatch.setenv("AURIK_FORCE_CPU", "1")
+    monkeypatch.setenv("AURIK_MODEL_DOWNLOAD", "0")
