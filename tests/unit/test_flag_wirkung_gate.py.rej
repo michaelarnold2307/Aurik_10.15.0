@@ -1,6 +1,0 @@
-diff a/tests/unit/test_flag_wirkung_gate.py b/tests/unit/test_flag_wirkung_gate.py	(rejected hunks)
-@@ -272,2 +272,3 @@
- def test_echtes_repo_ist_gruen() -> None:
--    """Die Invariante gilt für den echten Bestand — ohne Ausnahmen (D-K3-92)."""
-+    """Die Invariante gilt für den echten Bestand — Ausnahmen nur aus dem
-+    dokumentierten AUSNAHMEN-Katalog (D-K3-92; begründete Ausnahme D-K3-188)."""
