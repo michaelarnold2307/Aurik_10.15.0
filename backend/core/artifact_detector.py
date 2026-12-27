@@ -126,7 +126,11 @@ class ArtifactDetector:
 
         # Local statistics in 200-sample windows
         window = 200
-        n_windows = n // window
+        # D-K3-166: ceil statt floor — der Rest-Block [n_windows*window, n)
+        # erhaelt sonst thresholds=0.0 und zaehlt jeden Gradienten als Klick
+        # (Schein-Klicks auf sauberem Sinus, af-Proxy bricht ein). Bei
+        # n mod 200 == 0 ist ceil == floor (bit-identisch).
+        n_windows = -(-n // window)
         if n_windows < 3:
             return 0, 1.0
 

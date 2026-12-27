@@ -68,6 +68,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 PROBEN = ROOT / "study_stimuli" / "hoerproben"
 LAUF_BASIS = ROOT / "output_audio" / "hoersitzung"
+# Balanciertes Preference-Paar-Manifest (scripts/erstelle_balancierte_pref_paare.py,
+# D-K4-11) — liegt außerhalb der Hoerproben-Struktur, deshalb eigener Pfad.
+PREF_MANIFEST = ROOT / "docs" / "reports" / "current" / "2026-12-05_pref_paare_balanciert.jsonl"
 
 SCHEMA_PLAN = "aurik.hoersitzung_plan/1"
 SCHEMA_ANTWORT = "aurik.hoersitzung_antwort/1"
@@ -397,6 +400,86 @@ def _lade_amtstraeger(proben: Path, kanal: str) -> Block | None:
     )
 
 
+def _lade_pref_balanciert() -> Block | None:
+    """Balancierte Preference-Paare (``erstelle_balancierte_pref_paare.py``, D-K4-11).
+
+    ``schaden_vs_restauriert`` löst Bestand/Kandidat über ``a_rolle``/``b_rolle``
+    auf (Bestand = Schaden-Rolle, Kandidat = restauriert — auch bei vertauschter
+    a-Seite); ``rezept_kontrast`` nutzt die Manifest-Reihenfolge (bestand=a,
+    kandidat=b). Rollen fehlen oder sind degeneriert ⇒ fail-closed (ValueError):
+    ein vertauschtes Paar würde die Hör-Richtung kippen. Liest ``PREF_MANIFEST``
+    (liegt außerhalb der Hoerproben-Struktur, deshalb ohne ``proben``-Parameter).
+    """
+    manifest = PREF_MANIFEST
+    if not manifest.is_file():
+        return None
+    paare: list[Paar] = []
+    for zeile in manifest.read_text(encoding="utf-8").splitlines():
+        if not zeile.strip():
+            continue
+        d = json.loads(zeile)
+        a, b = _pfad(str(d["a"]), manifest.parent), _pfad(str(d["b"]), manifest.parent)
+        if d.get("klasse") == "schaden_vs_restauriert":
+            rolle_a, rolle_b = d.get("a_rolle"), d.get("b_rolle")
+            if {rolle_a, rolle_b} != {"schaden", "restauriert"}:
+                raise ValueError(
+                    f"pref_balanciert '{d.get('id')}': Rollen nicht konform "
+                    f"(a={rolle_a!r}, b={rolle_b!r}; erwartet schaden/restauriert)"
+                )
+            bestand = a if rolle_a == "schaden" else b
+            kandidat = b if rolle_a == "schaden" else a
+        else:
+            bestand, kandidat = a, b
+        paare.append(Paar("pref_balanciert", str(d.get("id", "")), str(d.get("titel", "")), bestand, kandidat))
+    return (
+        Block(
+            "pref_balanciert",
+            "Balancierte Preference-Paare: Schaden (Bestand) vs. restauriert (Kandidat) bzw. Rezept-Kontrast",
+            None,
+            paare,
+            "Paar-Manifest neu erzeugen: .venv_aurik/bin/python -B scripts/erstelle_balancierte_pref_paare.py",
+        )
+        if paare
+        else None
+    )
+
+
+def _lade_dither_powr(proben: Path) -> Block | None:
+    """Dither-A/B-Paare (``erstelle_dither_hoerpaare.py``, D-K3-134):
+    Schlüssel ``A=bestand_powr`` ⇒ A = Bestandspfad (B = N4-Kern, Kandidat);
+    jede andere Zuordnung wirft (fail-closed)."""
+    ordner = proben / "dither_powr"
+    schluessel = ordner / "schluessel.json"
+    if not schluessel.is_file():
+        return None
+    key = json.loads(schluessel.read_text(encoding="utf-8"))
+    paare = []
+    for stamm, zuordnung in sorted(key.items()):
+        zuordnung = str(zuordnung).strip()
+        if zuordnung != "A=bestand_powr":
+            raise ValueError(f"Dither-Schlüssel '{stamm}': unbekannte Zuordnung {zuordnung!r}")
+        paare.append(
+            Paar(
+                "dither_powr",
+                f"dither_powr__{stamm}",
+                stamm,
+                bestand=ordner / f"{stamm}_A.wav",
+                kandidat=ordner / f"{stamm}_B.wav",
+            )
+        )
+    return (
+        Block(
+            "dither_powr",
+            "Dither-Kern (D-K3-134): N4-Kern (Kandidat) vs. Bestands-POWR (Bestand)",
+            None,
+            paare,
+            "weitere Paare: AURIK_FORCE_CPU=1 .venv_aurik/bin/python -B scripts/erstelle_dither_hoerpaare.py --paare 6",
+        )
+        if paare
+        else None
+    )
+
+
 def _lade_witness(proben: Path) -> list[Block]:
     wurzel = proben / "witness_kopf"
     bloecke = []
@@ -475,6 +558,9 @@ def lade_bloecke(proben: Path = PROBEN) -> list[Block]:
         amt = _lade_amtstraeger(proben, ordner.name[len("amtstraeger_") :])
         if amt:
             bloecke.append(amt)
+    dither = _lade_dither_powr(proben)
+    if dither:
+        bloecke.append(dither)
     # Render-gebundene Sets (erstelle_hoerproben.py --gebunden) ersetzen gleichnamige Alt-Pakete:
     # nur sie binden Modell, Code, Parameter und Flag an die gehörten WAVs (Befund 2026-12-14).
     gebundene = [b for b in manifest_sets if _ist_render_gebunden(b)]
