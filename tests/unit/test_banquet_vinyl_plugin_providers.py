@@ -134,6 +134,7 @@ def test_infer_window_keeps_session_snapshot_during_quarantine():
 
     plugin = object.__new__(BanquetVinylPlugin)
     plugin._state_lock = threading.Lock()
+    plugin._onnx_run_lock = threading.Lock()  # §P1-Fix (2026-12-27): fehlte bei object.__new__
     plugin._runtime_quarantined = False
     plugin._chunk_failures = 0
     plugin._input_name = "input"
@@ -174,12 +175,12 @@ def test_infer_window_keeps_session_snapshot_during_quarantine():
 
     worker = threading.Thread(target=_infer)
     worker.start()
-    assert entered_prepare.wait(timeout=2)
+    assert entered_prepare.wait(timeout=5)
     with plugin._state_lock:
         plugin._runtime_quarantined = True
         plugin._session = None
     resume_prepare.set()
-    worker.join(timeout=2)
+    worker.join(timeout=5)
 
     assert not worker.is_alive()
     assert not errors

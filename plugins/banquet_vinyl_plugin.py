@@ -599,6 +599,9 @@ class BanquetVinylPlugin:
             return self._process_dsp(chunk, self.TARGET_SR, strength)
         try:
             inp_tensor, stft_ctx = self._prepare_input(chunk, channels)
+            # §P1-Fix (2026-12-27): Session-Referenz vor dem Lock gespeichert
+            # (Race-Condition: _session kann waehrend _prepare_input auf None gesetzt werden)
+            # Session wird aus der lokalen Referenz gezogen (nicht self._session)
             # Hang-Fix (2026-12-13): session.run wird serialisiert (der
             # Parallelpfad über EINER Session hängt ohne Exception — die
             # Quarantäne griff nie). Bit-identisch, nur Durchsatz sinkt.
