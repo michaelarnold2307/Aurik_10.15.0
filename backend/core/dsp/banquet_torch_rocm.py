@@ -180,6 +180,7 @@ def get_banquet_torch_core():
     # Zustands-Lock nur für die Auflösung — der teure Build (Gewichte, .to("cuda"))
     # läuft außerhalb des Locks, damit parallele Reload-Aufrufer ihn nicht blockieren
     # (CHANGELOG 10.14.1 „Session-Reload außerhalb des Zustands-Locks“).
+    core_local = None  # Fail-closed-Initialisierung (§V6 (copilot-instructions.md)) — verhindert UnboundLocalError im finally, wenn der return-None-Zweig oben läuft
     try:
         if not torch.cuda.is_available() or not runtime_gpu_allowed():
             logger.debug("§SOTA-ML-V5 BANQUET-torch-ROCm nicht verfügbar — ONNX-Pfad bleibt")
