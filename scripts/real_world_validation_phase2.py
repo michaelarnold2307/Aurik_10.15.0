@@ -40,8 +40,12 @@ OUTPUT_DIR = project_root / "output" / "real_world_validation_phase2"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Report output
-REPORT_FILE = OUTPUT_DIR / f"validation_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-SUMMARY_FILE = OUTPUT_DIR / f"validation_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+REPORT_FILE = (
+    OUTPUT_DIR / "validation_report.json"
+)  # §P1-Fix (B10, 2026-12-27): deterministischer Name (§G5 (copilot-instructions.md)) — wird bei erneutem Lauf überschrieben
+SUMMARY_FILE = (
+    OUTPUT_DIR / "validation_summary.md"
+)  # §P1-Fix (B10, 2026-12-27): deterministischer Name (§G5 (copilot-instructions.md)) — wird bei erneutem Lauf überschrieben
 
 
 def find_audio_files():

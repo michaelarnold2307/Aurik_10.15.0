@@ -328,7 +328,9 @@ class ContinuousDeepAnalyzer:
         # §Fix-Blocker4: quality_status auch auf Top-Ebene propagieren (bisher nur in "summary").
         result_dict["quality_status"] = result_dict["summary"].get("quality_status")  # type: ignore[union-attr]
 
-        result_file = Path(output_dir) / f"analysis_{Path(audio_path).stem}_{mode}_{int(time.time())}.json"
+        result_file = (
+            Path(output_dir) / f"analysis_{Path(audio_path).stem}_{mode}.json"
+        )  # §P1-Fix (B10, 2026-12-27): deterministischer Name (§G5 (copilot-instructions.md)) — wird bei erneutem Lauf überschrieben
         with open(result_file, "w", encoding="utf-8") as f:
             json.dump(result_dict, f, indent=2, default=str)
         self.logger.info("✓ Ergebnisse gespeichert: %s", result_file)

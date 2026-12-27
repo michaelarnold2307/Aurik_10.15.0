@@ -20,6 +20,7 @@ Ausgabe: data/gp_warmstart/<material>.json
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sys
@@ -27,6 +28,10 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+# §P1-Fix (B8, 2026-12-27): feste Referenz-Epoche statt time.time() — Determinismus §G5 (copilot-instructions.md).
+_REF_EPOCHE = 1764547200  # 2026-12-01T00:00:00Z
+
 
 # --- Projekt-Root ins sys.path ---
 _ROOT = Path(__file__).resolve().parent.parent
@@ -353,7 +358,8 @@ def _generate_observations(material: str, n: int = 20, rng_seed: int = 42) -> li
         return {
             "params": [round(v, 6) for v in norm_vec],
             "score": round(float(np.clip(composite, 0.0, 1.0)), 4),
-            "ts": time.time() - rng.uniform(3600, 3600 * 24 * 60),  # 1h–60 Tage zurück
+            "ts": _REF_EPOCHE
+            - rng.uniform(3600, 3600 * 24 * 60),  # 1h–60 Tage vor Referenz (§G5 (copilot-instructions.md))
             "goal_scores": goal_scores,
         }
 
@@ -400,7 +406,11 @@ def _generate_observations(material: str, n: int = 20, rng_seed: int = 42) -> li
 def generate_all(output_dir: Path = OUTPUT_DIR) -> None:
     """Generiert Memory-Dateien für alle Materialien."""
     for material in MATERIALS:
-        observations = _generate_observations(material, n=20, rng_seed=hash(material) % (2**31))
+        observations = _generate_observations(
+            material,
+            n=20,
+            rng_seed=int.from_bytes(hashlib.sha256(material.encode("utf-8")).digest()[:4], "big") % (2**31),
+        )
         out_path = output_dir / f"{material}.json"
         with out_path.open("w", encoding="utf-8") as f:
             json.dump(observations, f, indent=None)

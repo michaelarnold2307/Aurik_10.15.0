@@ -330,7 +330,7 @@
     "backend": null,
     "cpu_ms": null,
     "gpu_ms": null,
-    "note": "CPU-Load fehlgeschlagen: NameError; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten",
+    "note": "CPU-Load fehlgeschlagen: NameError; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten",
     "scan_s": 0.3,
     "size_mb": 63.7,
     "verdict": "cpu"
@@ -339,7 +339,7 @@
     "backend": null,
     "cpu_ms": null,
     "gpu_ms": null,
-    "note": "CPU-Load fehlgeschlagen: NameError; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten",
+    "note": "CPU-Load fehlgeschlagen: NameError; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten",
     "scan_s": 0.3,
     "size_mb": 63.7,
     "verdict": "cpu"
@@ -366,7 +366,7 @@
     "backend": null,
     "cpu_ms": null,
     "gpu_ms": null,
-    "note": "CPU-Load fehlgeschlagen: NameError; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten",
+    "note": "CPU-Load fehlgeschlagen: NameError; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten; Rescan: keine GPU-Messung \u2014 Verdict beibehalten",
     "scan_s": 1.7,
     "size_mb": 338.5,
     "verdict": "cpu"
