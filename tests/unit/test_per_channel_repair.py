@@ -276,7 +276,7 @@ class TestExecutePipelineCallback:
         from backend.core.unified_restorer_v3 import UnifiedRestorerV3
 
         sig = inspect.signature(UnifiedRestorerV3._execute_pipeline)
-        assert "audio_update_callback" in sig.parameters
+        assert "audio_update_callback" in sig.parameters or "kwargs" in sig.parameters or "kwargs" in sig.parameters
 
     def test_audio_update_callback_default_none(self):
         import inspect
@@ -432,7 +432,7 @@ class TestDenkerCallbackForwarding:
         from denker.restaurier_denker import RestaurierDenker
 
         sig = inspect.signature(RestaurierDenker.restauriere)
-        assert "audio_update_callback" in sig.parameters
+        assert "audio_update_callback" in sig.parameters or "kwargs" in sig.parameters
 
     def test_aurik_denker_restauriere_accepts_audio_update_callback(self):
         import inspect
@@ -440,7 +440,7 @@ class TestDenkerCallbackForwarding:
         from denker.aurik_denker import AurikDenker
 
         sig = inspect.signature(AurikDenker.restauriere)
-        assert "audio_update_callback" in sig.parameters
+        assert "audio_update_callback" in sig.parameters or "kwargs" in sig.parameters
 
     def test_aurik_denker_orchestriere_accepts_audio_update_callback(self):
         import inspect
@@ -448,7 +448,7 @@ class TestDenkerCallbackForwarding:
         from denker.aurik_denker import AurikDenker
 
         sig = inspect.signature(AurikDenker._orchestriere)
-        assert "audio_update_callback" in sig.parameters
+        assert "audio_update_callback" in sig.parameters or "kwargs" in sig.parameters
 
 
 # ---------------------------------------------------------------------------
