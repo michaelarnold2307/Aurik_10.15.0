@@ -1,0 +1,187 @@
+{
+  "schema": "aurik.hoerproben_witness_kopf/2",
+  "datum": "2026-12-27",
+  "seed": 42,
+  "paare_je_klasse": 3,
+  "code_rev": "7fc189b3ec47bca13d7e0a5cc78c46cbf8733b86",
+  "aurik_version": "10.15.4",
+  "klassen": {
+    "phase_rotation": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/phase_rotation",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 1261,
+        "kandidaten_besucht": 18,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 15
+        },
+        "kopf_gruende": {
+          "kein_trigger": 31
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "dd5fe2c0100b3acdcad4458ddc11914a958b5f36f50d92ff20838043405f030c",
+      "witness_sha256": "a4e5e4106528345b02fdef62993c64d5daed53f53ea3e884451cdc3c626c0ef4"
+    },
+    "transport_bump": {
+      "paare": 0,
+      "ziel": "data/hoerproben_sota_2026/transport_bump",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 396,
+        "kandidaten_besucht": 396,
+        "kandidaten": {
+          "kopf_ohne_ergebnis": 396
+        },
+        "kopf_gruende": {
+          "kein_trigger": 48,
+          "never_worsen": 744
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "6073d093504c17b63d0035f500484540c6acab21d8aac397a564a2dd506ac282",
+      "witness_sha256": "f4efe349c37489d07609f1248f9dc955005a63e03916b92a47e1eebff17dbbdd"
+    },
+    "wow": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/wow",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 163,
+        "kandidaten_besucht": 6,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 3
+        },
+        "kopf_gruende": {
+          "kein_trigger": 7
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "f2c79902edfff0ec0f7193c8e6eadca54e2914c1b297768dcd53edac875f4cb1",
+      "witness_sha256": "84cfd29d5e1a992867de80515c64fbf18827010b041a9cd1321b91a212f3eeff"
+    },
+    "tape_head_level_dip": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/tape_head_level_dip",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 3082,
+        "kandidaten_besucht": 4,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 1
+        },
+        "kopf_gruende": {
+          "kein_trigger": 2
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "1c24591eed4a8e7a617d3b3acaaaa03ebbd165ae71abe7b842cd5d9cec3e3b6c",
+      "witness_sha256": "04a64872bbc308841148833db3a6168478ab3b70f58f11c59d8071f553f6be1d"
+    },
+    "jitter_artifacts": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/jitter_artifacts",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 1569,
+        "kandidaten_besucht": 8,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 5
+        },
+        "kopf_gruende": {
+          "kein_trigger": 10
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "912744121887ace9d72611c7ec931da792a8dfea6ef8176fa070fbddb5ab47ef",
+      "witness_sha256": "48bcdc70e6f55743c748525c7d9dcc5ae574adc1ee71f76093cd100a44ff5ce0"
+    },
+    "dropout_head_contact": {
+      "paare": 0,
+      "ziel": "data/hoerproben_sota_2026/dropout_head_contact",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 118,
+        "kandidaten_besucht": 118,
+        "kandidaten": {
+          "kopf_ohne_ergebnis": 118
+        },
+        "kopf_gruende": {
+          "kein_trigger": 236
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "1a10004ca49e614a37aebb0569e795592fbb7664c9e532371d01b7c1af122a83",
+      "witness_sha256": "ca4392de9a8cefbf220b2750690cd6774826ecb34d74cc292bfb90fc225b3f02"
+    },
+    "dropouts": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/dropouts",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 347,
+        "kandidaten_besucht": 5,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 1,
+          "trigger_suche_ohne_fund": 1
+        },
+        "kopf_gruende": {
+          "kein_trigger": 409,
+          "never_worsen": 2
+        },
+        "suchfenster": {
+          "eintritte": 1,
+          "kopf_ohne_ergebnis": 409,
+          "rezept_quelle_fehlt": 1
+        }
+      },
+      "kopf_sha256": "7a97c1f498cf87286e2458c4f8730ba68b968d03224dce151bba46078402ad83",
+      "witness_sha256": "b16f4eab8395879fac55a8b9af28f7eacb3a6dcfd4a8bd5fb59df5c85f232103"
+    },
+    "dropout_oxide": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/dropout_oxide",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 176,
+        "kandidaten_besucht": 18,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 15
+        },
+        "kopf_gruende": {
+          "kein_trigger": 8,
+          "never_worsen": 22
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "6c821276dea5454276ec44d3dba1074ed01e633f7339d73514fd5a149600ee49",
+      "witness_sha256": "3207e6ae98a64c2c4b73f268209067be2565bf814fa272d38abe212dda6cf7f1"
+    },
+    "tape_splice_artifact": {
+      "paare": 3,
+      "ziel": "data/hoerproben_sota_2026/tape_splice_artifact",
+      "verwaist_entfernt": 0,
+      "verwerfungen": {
+        "kandidaten_gesamt": 55,
+        "kandidaten_besucht": 6,
+        "kandidaten": {
+          "angenommen": 3,
+          "kopf_ohne_ergebnis": 3
+        },
+        "kopf_gruende": {
+          "kein_trigger": 6
+        },
+        "suchfenster": {}
+      },
+      "kopf_sha256": "de89e9b22f9555762433956e7aa5b1ba347af7868b2f9b677b18c9304616ea1b",
+      "witness_sha256": "1c8ca4ca6d12c7f1a9671b44a9234c8137459fdae9c19d201e9d1149666a7d1a"
+    }
+  }
+}
