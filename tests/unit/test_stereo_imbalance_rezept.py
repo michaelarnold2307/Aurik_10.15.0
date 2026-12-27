@@ -214,9 +214,10 @@ def test_stereo_balance_ratio_grundwerte() -> None:
 
 
 def test_rezepte_reihenfolge_pinnt_mono_idx_seeds() -> None:
-    """stereo_imbalance hängt HINTEN an beiden REZEPTE-Tupeln — die
+    """Neue Rezepte hängen HINTEN an beiden REZEPTE-Tupeln — die
     Rezept-Indizes der Bestands-Rezepte (und damit die rng_item-Seeds
-    [seed, song, idx]) bleiben identisch (§G5 (copilot-instructions.md))."""
+    [seed, song, idx]) bleiben identisch (§G5 (copilot-instructions.md)).
+    Zuletzt ergänzt: stereo_imbalance, dann clipping_severe."""
     from scripts.bewerte_schadens_proben import REZEPTE as B_REZEPTE
     from scripts.erstelle_schadens_proben import REZEPTE as E_REZEPTE
 
@@ -237,6 +238,7 @@ def test_rezepte_reihenfolge_pinnt_mono_idx_seeds() -> None:
         "lautheit",
         "amp_drift",
         "stereo_imbalance",
+        "clipping_severe",
     )
     assert erwartet == E_REZEPTE
     assert erwartet == B_REZEPTE
@@ -273,8 +275,8 @@ def test_mono_decode_pfad_quelltext_pin(monkeypatch) -> None:
         _decode_48k,
         _decode_48k_stereo,
         _mp3_128,
+        _schaden_rezept_roh,
         restauriere_schnipsel,
-        schaden_rezept,
     )
 
     for decoder, channels in ((_decode_48k, 1), (_decode_48k_stereo, 2)):
@@ -289,7 +291,9 @@ def test_mono_decode_pfad_quelltext_pin(monkeypatch) -> None:
             assert command[command.index("-c:a") + 1] == ("pcm_f32le" if floating else "pcm_s16le")
             assert decoded.shape == ((8,) if channels == 1 else (2, 8))
     assert '"-ac", "1"' in inspect.getsource(_mp3_128)
-    src_rezept = inspect.getsource(schaden_rezept)
+    # D-K3-187: die Rezept-Körper (Mono-Zweige) liegen seit der End-Peak-Decke
+    # in _schaden_rezept_roh — schaden_rezept ist nur noch der Deckel-Wrapper.
+    src_rezept = inspect.getsource(_schaden_rezept_roh)
     for token in (
         'defekt_variante(x, "bandlimit", rng)',
         'defekt_variante(y, "rausch", rng)',

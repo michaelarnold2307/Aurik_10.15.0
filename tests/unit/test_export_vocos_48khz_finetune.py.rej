@@ -1,0 +1,10 @@
+diff a/tests/unit/test_export_vocos_48khz_finetune.py b/tests/unit/test_export_vocos_48khz_finetune.py	(rejected hunks)
+@@ -77,6 +77,6 @@
+     0 / 36.828.290). Das Manifest wurde von „ok" auf „no_op" korrigiert
+-    (§V6; D-K3-84-Klasse: ein Lauf ohne eine einzige Epoche ist KEIN Erfolg).
++    (§V6 (copilot-instructions.md); D-K3-84-Klasse: ein Lauf ohne eine einzige Epoche ist KEIN Erfolg).
+     „no_op" wird nur MIT forensischem Beleg akzeptiert, „ok" nur ohne
+     Null-Gewichts-Delta — ein stiller No-Op bleibt rot. Die models/-Artefakte
+     sind untracked (model_downloader); ohne sie skippt der Test, statt
+-    umgebungsabhängig zu kippen (§G5).
++    umgebungsabhängig zu kippen (§G5 (copilot-instructions.md)).

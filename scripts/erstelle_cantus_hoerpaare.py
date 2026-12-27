@@ -2,8 +2,9 @@
 """Cantus-§4-Hörproben-Erzeuger — D-K4-16 Schließplan (2), Mess-/Render-Werkzeug.
 
 A/B-Definition laut `scripts/verify_cantus_gate.py`:
-  A = Wiener-DSP-Fallback (heutiger Produktionspfad, `CantusPlugin()` ohne
-      Modell ⇒ `dsp_fallback`, §V6 (copilot-instructions.md)),
+  A = Wiener-DSP-Fallback (Manifest-Rolle `wiener_basis`, heutiger
+      Produktionspfad, `CantusPlugin()` ohne Modell ⇒ `dsp_fallback`,
+      §V6 (copilot-instructions.md)),
   B = Cantus-v3-Kandidat (`CantusPlugin(model_path=…cantus_dit_v3_kandidat.onnx)`)
       auf demselben degradierten Eingang.
 Konsumiert `data/cantus_real/*_degraded.wav` (60 Paare Vorrat, erzeugt von

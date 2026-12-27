@@ -57,17 +57,23 @@ class TestLedgerArithmetik:
         assert ledger["total_budget_s"] == pytest.approx(32.0 * 60.0)
 
     def test_soll_anteile_folgen_der_normativen_prioritaet(self) -> None:
-        """Soll = PHASE_PRIORITIES normalisiert; die Summe schöpft das Budget aus."""
+        """Soll = PHASE_PRIORITIES normalisiert; die Summe schöpft das Budget aus.
+
+        Zwei Phasen mit unterschiedlicher Priorität aus der revalidierten
+        Tabelle (Phasen-Inventur 2026-12-13; `final_polish` ist ein Denker-/
+        Guard-Konzept ohne Phasen-Modul und steht seitdem nicht mehr in der
+        Tabelle — fail-closed gepinnt in test_phase_priorities_aufloesbar.py).
+        """
         guard = _guard(60.0)
         _add_phase(guard, "click_removal", 10.0)  # Priorität 10
-        _add_phase(guard, "final_polish", 10.0)  # Priorität 3
+        _add_phase(guard, "denoise", 10.0)  # Priorität 8
         ledger = guard.get_budget_allocation()
 
         rows = {row["phase_id"]: row for row in ledger["phases"]}
         assert rows["click_removal"]["priority"] == 10
-        assert rows["final_polish"]["priority"] == 3
-        assert rows["click_removal"]["share"] == pytest.approx(10 / 13, abs=1e-3)
-        assert rows["final_polish"]["share"] == pytest.approx(3 / 13, abs=1e-3)
+        assert rows["denoise"]["priority"] == 8
+        assert rows["click_removal"]["share"] == pytest.approx(10 / 18, abs=1e-3)
+        assert rows["denoise"]["share"] == pytest.approx(8 / 18, abs=1e-3)
         assert sum(row["share"] for row in ledger["phases"]) == pytest.approx(1.0, abs=1e-3)
         assert ledger["allocated_s"] == pytest.approx(ledger["total_budget_s"], abs=1e-2)
 

@@ -95,6 +95,11 @@ def test_klassen_liste_stimmt_mit_checkpoint_pfaden_ueberein() -> None:
         "compression_artifacts",
         "transport_bump",
         "clipping",
+        # Detektoren der datenlückigen Klassen (2026-12-26, Kette-6): Checkpoints
+        # frisch trainiert (models/klassen_koepfe/), Verdrahtung für die
+        # Kopf-Treue- und DRT-5-Arme.
+        "bandwidth_loss",
+        "vocal_harshness",
         # Kanal-Gerüst Master-Finish/Lautheit (2026-12-12, W2): registriert,
         # Checkpoint noch nicht trainiert.
         "lautheit",

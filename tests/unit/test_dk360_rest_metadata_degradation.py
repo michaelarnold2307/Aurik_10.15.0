@@ -61,10 +61,17 @@ def test_dk360_degradations_evidenz_wird_gespiegelt() -> None:
 
 @pytest.mark.timeout(10)
 def test_dk360_evidence_state_in_beiden_buildern_verdrahtet() -> None:
-    """Beide Builder-Varianten (bridge.py + bridge_export.py) tragen den Evidenzstand."""
-    for path in (_BRIDGE, _BRIDGE_EXPORT):
-        src = _text(path)
-        assert '"evidence_state": "evaluated" if _wcs_gate else "not_evaluated"' in src, path.name
+    """Evidenzstand im kanonischen Builder + der bridge.py-Verdrahtung.
+
+    N11-Konsolidierung (D-K3-153): der Export-Gate-Payload hat GENAU eine
+    Definition — kanonisch in bridge_export.py; bridge.py re-exportiert sie
+    für CLI/GUI. Früher trugen beide Dateien eine eigene Builder-Variante
+    mit identischem Evidenzstand.
+    """
+    src_export = _text(_BRIDGE_EXPORT)
+    assert '"evidence_state": "evaluated" if _wcs_gate else "not_evaluated"' in src_export
+    src_bridge = _text(_BRIDGE)
+    assert "from .bridge_export import build_export_quality_gate_payload" in src_bridge
 
 
 @pytest.mark.timeout(10)

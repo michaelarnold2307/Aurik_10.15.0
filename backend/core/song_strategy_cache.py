@@ -201,6 +201,12 @@ def compute_audio_fingerprint(audio: np.ndarray, sr: int) -> str:
         if rms > 1e-9:
             audio_f32 = audio_f32 / rms
 
+        # D-K3-96: Quantisierung vor dem Hash — macht den Fingerprint robust
+        # gegen Float-Rundung nach der RMS-Normalisierung (Pegel-Unabhaengigkeit):
+        # skalierte Signale (z.B. x1.05) werden nach der Norm identisch
+        # quantisiert und liefern denselben SHA-256 (§G5 (copilot-instructions.md)).
+        audio_f32 = np.round(audio_f32 * 10000.0) / 10000.0
+
         n = len(audio_f32)
         if n < _AUDIO_FINGERPRINT_SAMPLES:
             # Zu kurz — zero-pad

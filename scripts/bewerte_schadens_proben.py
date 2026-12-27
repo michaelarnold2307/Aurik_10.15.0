@@ -64,6 +64,7 @@ REZEPTE = (
     "lautheit",
     "amp_drift",
     "stereo_imbalance",
+    "clipping_severe",
 )
 
 

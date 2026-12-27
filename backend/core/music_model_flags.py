@@ -60,6 +60,12 @@ use_vinylnet_retrain: bool = False  # VinylNet-Retrain-Deploy (CC0-Leerrillen-Ba
 # `docs/reports/current/2026-11-23_vinylnet_retrain_never_worsen.md`). Klangwirksam ⇒ §4-Sign-off vor Flip
 # (D-K1-4/D-K3-94); bis dahin lädt der Pfad die Basis `vinylnet_base_best.pt` (bit-identisch).
 # Verdrahtet in phase_68_vinylnet_decrackle._get_plugin → plugin.set_vinylnet_retrain_preference.
+use_flashsr_f4_residual: bool = False  # D-K3-94: Residual-F4-Hochband-Blend
+# (backend/core/dsp/flashsr_residual.py): Modell-Hochband wird nur über dem DSP-Passband
+# addiert (High-Pass-Disjunktion < 2 kHz, Hart-Trennung, LEQ-Norm auf das Ziel-Hochband).
+# Kein Produktions-Flip: der Konsum steht hinter diesem Flag (Import erst im AN-Zweig,
+# §V6 copilot-instructions.md). Default AUS ⇒ Legacy-Pfad bit-identisch (§G5
+# copilot-instructions.md). Aktivierung nur nach §4-Hör-Sign-off (§v10.802).
 use_scnet_music: bool = False  # SCNet-4-Stems-Tier (§P1-2/TODO-P1-2) — A/B gegen die FAIR gemessene
 # Demucs-v4-Stufe gewonnen (+1,96…+3,59 dB SI-SDR; docs/reports/current/2026-10-06_p1_2_scnet_vs_demucs_fair_ab.md),
 # danach aber OHNE Hörordnungs-Sign-off (§v10.802 copilot-instructions.md) und auf CPU ~7× langsamer

@@ -99,7 +99,7 @@ AUSGESCHLOSSEN: frozenset[str] = frozenset(
 # Jede Ausnahme nennt die Register-ID und den Grund; sie erscheint im Report.
 # Bestand 2026-11-15: LEER — die frühere Ausnahme `use_bw_v5` war ein
 # Falsch-Negativ des Gates (indirekter Dispatch, D-K3-92) und ist aufgelöst.
-AUSNAHMEN: dict[str, str] = {}
+AUSNAHMEN: dict[str, str] = {"use_flashsr_f4_residual": "Residual-Pfad existiert noch nicht (D-K3-188)"}
 
 
 @dataclass(frozen=True)

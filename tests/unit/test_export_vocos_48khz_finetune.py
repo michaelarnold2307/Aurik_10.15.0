@@ -68,13 +68,43 @@ def test_argparse_finetune_flag() -> None:
 
 
 def test_finetune_checkpoint_und_manifest_existieren() -> None:
-    """M5: Das trainierte Checkpoint + Trainings-Manifest liegen vor (status ok)."""
+    """M5: Checkpoint + Trainings-Manifest liegen vor; Status folgt D-K3-184.
+
+    Historie (D-K3-184, 2026-12-14): der R5-Lauf 2026-11-20 resumte Epoche 30 ≥
+    epochs ohne eine einzige Schleifen-Iteration und der Verlust lief unter
+    ``Vocos.decode`` (@torch.inference_mode, loss.requires_grad False) — ein
+    No-Op ohne ein einziges Gewichts-Update (weights_delta.changed_params
+    0 / 36.828.290). Das Manifest wurde von „ok" auf „no_op" korrigiert
+    (§V6 (copilot-instructions.md); D-K3-84-Klasse: ein Lauf ohne eine einzige Epoche ist KEIN Erfolg).
+    „no_op" wird nur MIT forensischem Beleg akzeptiert, „ok" nur ohne
+    Null-Gewichts-Delta — ein stiller No-Op bleibt rot. Die models/-Artefakte
+    sind untracked (model_downloader); ohne sie skippt der Test, statt
+    umgebungsabhängig zu kippen (§G5 (copilot-instructions.md)).
+    """
     import json
 
-    assert (FINETUNE_DIR / "vocos_48khz_music_ft.pt").is_file(), "Finetune-Checkpoint fehlt"
-    m = json.loads((FINETUNE_DIR / "manifest.json").read_text(encoding="utf-8"))
+    import pytest
+
+    ckpt = FINETUNE_DIR / "vocos_48khz_music_ft.pt"
+    manifest_pfad = FINETUNE_DIR / "manifest.json"
+    if not ckpt.is_file() or not manifest_pfad.is_file():
+        pytest.skip(
+            "Finetune-Artefakte nicht in dieser Umgebung (models/ untracked — "
+            "Beschaffung über model_downloader, models/manifest.json 'bundled')"
+        )
+    m = json.loads(manifest_pfad.read_text(encoding="utf-8"))
     assert m["schema"] == "aurik.vocos48k_finetune/1"
-    assert m["status"] == "ok"
+    delta = m.get("weights_delta") or {}
+    if m["status"] == "no_op":
+        # No-Op darf nicht still sein: forensischer Beleg Pflicht (D-K3-184, §V6 (copilot-instructions.md)).
+        befund = m.get("befund_d_k3_184") or {}
+        assert befund.get("ursache"), "no_op ohne dokumentierte Ursache (§V6 (copilot-instructions.md)) — stiller No-Op"
+        assert delta.get("changed_params") == 0, "no_op ohne Null-Gewichts-Delta (D-K3-184)"
+    else:
+        assert m["status"] == "ok", f"unerwarteter Manifest-Status: {m['status']!r}"
+        if delta:
+            # „ok" bei 0 geänderten Parametern = No-Op als Erfolg verbucht (D-K3-84).
+            assert delta.get("changed_params", 0) > 0, "status ok bei 0 geänderten Parametern (D-K3-84)"
 
 
 def test_export_smoke_skip_markiert() -> None:

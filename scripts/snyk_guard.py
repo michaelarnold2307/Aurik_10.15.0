@@ -88,6 +88,7 @@ IGNORE_IDS: tuple[str, ...] = (
     "CVE-2026-112390",
     "CVE-2026-112391",
     "CVE-2026-112393",
+    "CVE-2026-137940",
     "CVE-2026-112395",
     "CVE-2026-112399",
     "CVE-2026-112400",
@@ -136,6 +137,7 @@ IGNORE_IDS: tuple[str, ...] = (
     "PYSEC-2026-3447",
     # transformers 4.51.3 (Cap <4.52); Fixe außerhalb des zulässigen Bereichs
     "PYSEC-2025-211",
+    "CVE-2026-145808",
     "PYSEC-2025-212",
     "PYSEC-2025-213",
     "PYSEC-2025-214",

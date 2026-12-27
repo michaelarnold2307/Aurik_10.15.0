@@ -175,7 +175,7 @@ def run_album_consistency_pass(
     from backend.core.album_consistency import get_album_consistency_pass as _get
 
     _pass = _get()
-    _report = _pass.process_output_files(output_files, sr=sr, dry_run=dry_run)  # type: ignore[attr-defined]
+    _report = _pass.process_output_files(output_files, sr=sr, dry_run=dry_run)
 
     songs_out = []
     for _sp in _report.songs:

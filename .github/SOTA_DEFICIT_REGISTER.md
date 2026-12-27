@@ -607,3 +607,4 @@ bereits abgelehnte Reparaturkerne bleiben nach D-K3-154 ausgeschlossen.
 > Beobachtungen): im jeweiligen Report dokumentiert; ohne Code-Eingriff
 > (z. B. SPSC-Ring-Ordering = ARM-Hinweis, Timeout-Nebenläufigkeit) — bei
 > Bedarf als eigene Welle nach Sweep-Green.
+| D-K3-188 | **Flag-Buchung `use_flashsr_f4_residual` (D-K3-94 Residual-F4-Hochband-Blend)** — Buchung nach D-K4-12/P3 | K3 | musik | Schalter `backend/core/music_model_flags.py` (Default AUS = bit-identisch), Pins `tests/unit/test_dk3_94_flashsr_residual.py`; Residual-Konsum existiert noch nicht — begründete Ausnahme im Flag-Wirkungs-Gate §V7 (copilot-instructions.md) | offen | Residual-Pfad-Verdrahtung + Flip-Test; danach AUSNAHMEN streichen | `backend/core/music_model_flags.py`, `tests/unit/test_dk3_94_flashsr_residual.py`, `scripts/flag_wirkung_gate.py` |

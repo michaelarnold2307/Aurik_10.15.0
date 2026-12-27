@@ -53,6 +53,9 @@ class SongConsistencyProfile:
     tilt_correction_db: float = 0.0
     stereo_width: float = 0.5
     rms_dbfs: float = -20.0
+    correction_applied: bool = False
+    # True ⇔ die Korrektur wurde tatsächlich in die Datei zurückgeschrieben
+    # (Konsumenten-API process_output_files; v9.11.24-Semantik).
 
 
 @dataclass
@@ -66,6 +69,9 @@ class AlbumConsistencyReport:
     corrections_applied: int = 0
     songs: list[SongConsistencyProfile] = field(default_factory=list)
     skipped_insufficient_songs: bool = False
+    elapsed_seconds: float = 0.0
+    # Laufzeit des Passes (Konsumenten-API process_output_files; bridge/batch
+    # berichten den Wert unverändert durch).
 
 
 @dataclass
@@ -247,17 +253,20 @@ class AlbumConsistencyPass:
 
         was_1d = audio.ndim == 1
         work = np.atleast_2d(audio)
-        if work.shape[0] > work.shape[-1]:
-            work = work.T  # (N, C) → channels-last
+        transposed = work.shape[0] > work.shape[-1]
+        if transposed:
+            work = work.T  # (N, C) → (C, N): Zeit auf der letzten Achse
 
         import scipy.signal as _sig
 
         try:
-            out = _sig.sosfiltfilt(sos, work, axis=0)
+            out = _sig.sosfiltfilt(sos, work, axis=-1)
         except ValueError:
             # Kurzsignal (z.B. Test-Segmente): filtfilt-Padding nicht möglich —
             # kausale Phase ist bei dieser Länge vernachlässigbar.
-            out = _sig.sosfilt(sos, work, axis=0)
+            out = _sig.sosfilt(sos, work, axis=-1)
+        if transposed:
+            out = out.T  # zurück in die Eingangs-Lage
         if was_1d:
             out = out.flatten()
 
@@ -291,6 +300,128 @@ class AlbumConsistencyPass:
             "tilt_correction_db": profile.tilt_correction_db,
         }
         return corrected, meta
+
+    # -- Datei-API --
+
+    def process_output_files(
+        self,
+        output_files: list[str],
+        sr: int = 48000,
+        dry_run: bool = False,
+    ) -> AlbumConsistencyReport:
+        """Datei-basierte Album-Konsistenz über fertige Ausgaben (bridge/batch-API).
+
+        Misst alle Ausgaben (``analyze``) und wendet die Outlier-Korrekturen
+        (``apply``) an — außer bei ``dry_run`` werden die korrigierten Songs
+        atomar in-place zurückgeschrieben (Original-Subtyp).
+        §V5 (copilot-instructions.md): bei Integer-Subtypen < 32 bit genau ein
+        Dither-Schritt vor der Re-Quantisierung.
+
+        Args:
+            output_files: Ausgabedateien der Restaurierung.
+            sr: Annahme-Sample-Rate (Fallback, wenn eine Datei keine meldet).
+            dry_run: Nur analysieren, nichts schreiben.
+
+        Returns:
+            ``AlbumConsistencyReport``; ``corrections_applied`` zählt die
+            tatsächlich zurückgeschriebenen Songs (trocken immer 0),
+            ``elapsed_seconds`` die Laufzeit.
+        """
+        import time
+
+        t0 = time.monotonic()
+        audios: list[np.ndarray] = []
+        srs: list[int] = []
+        pfade: list[str] = []
+        for fp in output_files:
+            try:
+                # R02 (Export-Sicherheit): Audio ausschließlich über load_audio_file()
+                # (backend.file_import) laden — direkter soundfile-Read ist verboten.
+                from backend.file_import import load_audio_file
+
+                _res = load_audio_file(str(fp), do_carrier_analysis=False)
+                if _res is None or _res.get("error") or _res.get("audio") is None:
+                    raise RuntimeError(str((_res or {}).get("error") or "kein Audio im Import-Ergebnis"))
+                data = _res["audio"]
+                file_sr = int(_res.get("sr") or 0)
+            except Exception as exc:
+                # §V6 (copilot-instructions.md): übersprungene Songs begründet melden.
+                logger.warning("AlbumConsistencyPass: %s nicht lesbar (%s) — Song übersprungen", fp, exc)
+                continue
+            audios.append(np.nan_to_num(np.asarray(data, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0))
+            srs.append(file_sr if file_sr > 0 else int(sr))
+            pfade.append(str(fp))
+
+        report = self.analyze(audios, srs, pfade)
+        if dry_run or report.skipped_insufficient_songs:
+            # Nichts geschrieben ⇒ Semantik „tatsächlich angewendete Songs" = 0;
+            # die abgeleiteten Korrekturen stehen in ``songs``.
+            report.corrections_applied = 0
+            report.elapsed_seconds = time.monotonic() - t0
+            return report
+
+        for profile, audio, file_sr in zip(report.songs, audios, srs):
+            if abs(profile.lufs_correction_db) <= 0.01 and abs(profile.tilt_correction_db) <= 0.01:
+                continue
+            corrected, meta = self.apply(audio, file_sr, profile)
+            try:
+                self._rewrite_in_place(profile.file_path, corrected, file_sr)
+            except Exception as exc:
+                logger.warning(
+                    "AlbumConsistencyPass: %s konnte nicht zurückgeschrieben werden (%s)",
+                    profile.file_path,
+                    exc,
+                )
+                continue
+            profile.correction_applied = bool(meta.get("correction_applied", False))
+
+        report.corrections_applied = sum(1 for p in report.songs if p.correction_applied)
+        report.elapsed_seconds = time.monotonic() - t0
+        return report
+
+    @staticmethod
+    def _rewrite_in_place(path: str, corrected: np.ndarray, file_sr: int) -> None:
+        """Schreibt einen korrigierten Song atomar zurück (Original-Subtyp)."""
+        import hashlib
+        import os
+
+        import soundfile as sf
+
+        info = sf.info(str(path))
+        subtype = str(info.subtype) if info.subtype else "PCM_16"
+        bits = {"PCM_S8": 8, "PCM_U8": 8, "PCM_16": 16, "PCM_24": 24, "PCM_32": 32}.get(subtype.upper())
+        data: np.ndarray = corrected
+        if bits is not None and bits < 32:
+            # §V5 (copilot-instructions.md): genau ein Dither-Schritt auf dem
+            # PCM-Raster vor der Re-Quantisierung (Kern: powr_dither; Seed aus
+            # dem Audio-Hash ⇒ deterministisch, §G5 (copilot-instructions.md)).
+            seed = int(
+                hashlib.sha256(np.asarray(corrected, dtype=np.float32).tobytes()[:4096]).hexdigest()[:16],
+                16,
+            ) % (2**31)
+            try:
+                from backend.core.dsp.powr_dither import apply_powr_dither
+
+                data = apply_powr_dither(corrected, file_sr, bit_depth=bits, seed=seed)
+            except Exception as exc:
+                logger.warning(
+                    "§V6 (copilot-instructions.md) powr_dither fehlgeschlagen (%s) — TPDF-Ersatzpfad (bit_depth=%d)",
+                    exc,
+                    bits,
+                )
+                rng = np.random.default_rng(seed)
+                full = float(2 ** (bits - 1))
+                noise = rng.uniform(-0.5, 0.5, corrected.shape) + rng.uniform(-0.5, 0.5, corrected.shape)
+                data = (
+                    np.rint(np.clip(np.asarray(corrected, dtype=np.float64) * full + noise, -full, full - 1.0)) / full
+                ).astype(np.float32)
+        tmp = str(path) + ".tmp"
+        try:
+            sf.write(tmp, data, file_sr, format=str(info.format), subtype=subtype)
+            os.replace(tmp, str(path))
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
 
 
 # ---------------------------------------------------------------------------

@@ -23,9 +23,9 @@ from backend.core.song_strategy_cache import compute_audio_fingerprint
 from plugins.bigvgan_v2_plugin import compute_mel_produktion
 
 
-def _welle(sek: float, sr: int) -> np.ndarray:
+def _welle(sek: float, sr: int, f: float = 440.0) -> np.ndarray:
     _t = np.arange(int(sek * sr), dtype=np.float64) / sr
-    return (0.25 * np.sin(2 * np.pi * 440.0 * _t) + 0.1 * np.sin(2 * np.pi * 110.0 * _t)).astype(np.float32)
+    return (0.25 * np.sin(2 * np.pi * f * _t) + 0.1 * np.sin(2 * np.pi * 110.0 * _t)).astype(np.float32)
 
 
 class TestMelWahrheit:
@@ -58,7 +58,18 @@ class TestFingerprintG5:
 
     def test_fingerprint_deterministisch(self) -> None:
         _np = _welle(3.0, 48000)
+        # §G5 (copilot-instructions.md): gleicher Input + gleiche Version ⇒
+        # bit-identischer Output.
         assert compute_audio_fingerprint(_np, 48000) == compute_audio_fingerprint(_np, 48000)
-        _anders = _welle(3.0, 48000)
-        _anders += 0.05 * _anders  # echtes anderes Signal → anderer Fingerprint
+        # Dokumentierte LUFS-Robustheit (Docstring compute_audio_fingerprint +
+        # test_song_strategy_cache.py::test_level_invariant): eine REINE
+        # Pegeländerung ist kein anderer Input und muss denselben Fingerprint
+        # liefern. Alt-Befund (D-K3-96): `_anders += 0.05 * _anders` war nur
+        # ×1,05 lauter (selber Inhalt) — die Ungleichheits-Assertion kollidierte
+        # daher erwartbar und ist hier als Positive-Pin festgehalten.
+        _lauter = _np * np.float32(1.05)
+        assert compute_audio_fingerprint(_np, 48000) == compute_audio_fingerprint(_lauter, 48000)
+        # echtes anderes Signal (anderer Inhalt: 660 Hz statt 440 Hz) →
+        # anderer Fingerprint
+        _anders = _welle(3.0, 48000, f=660.0)
         assert compute_audio_fingerprint(_np, 48000) != compute_audio_fingerprint(_anders, 48000)

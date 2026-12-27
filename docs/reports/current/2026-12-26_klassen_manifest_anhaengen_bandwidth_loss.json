@@ -1,0 +1,11 @@
+{
+  "schema": "aurik.klassen_manifest_anhaengen/1",
+  "datum": "2026-12-26",
+  "klasse": "bandwidth_loss",
+  "quelle": "data/klassen_paare_bandlimit/manifest.jsonl",
+  "ziel": "/media/michael/Software 4TB/Aurik_Standalone/data/klassen_paare/manifest.jsonl",
+  "quelle_zeilen": 1482,
+  "neu_angehaengt": 1482,
+  "uebersprungen_duplikat": 0,
+  "blockiert_unausgerichtet": 0
+}

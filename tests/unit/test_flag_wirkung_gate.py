@@ -277,7 +277,9 @@ def test_echtes_repo_ist_gruen() -> None:
     assert meldungen == [], "\n".join(meldungen)
     assert len(befunde) >= 20
     ausnahmen = {b.flag for b in befunde if b.ausnahme}
-    assert ausnahmen == set(), f"Unerwartete Ausnahmen: {ausnahmen}"
+    # Nur gebuchte Ausnahmen sind zulässig (Register-ID im Katalog, D-K4-12);
+    # der Katalog darf nur echte Schalter nennen — keine Phantom-Einträge.
+    assert ausnahmen == set(fwg.AUSNAHMEN), f"Unerwartete Ausnahmen: {ausnahmen}"
     bw = next(b for b in befunde if b.flag == "use_bw_v5")
     assert any("plugins/bw_reconstructor_plugin.py" in stelle for stelle in bw.produktionsstellen)
     assert any("resolve_model_path" in stelle for stelle in bw.produktionsstellen)

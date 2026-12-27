@@ -164,7 +164,20 @@ def test_ungueltige_sample_rate_wert_error() -> None:
 def test_synth_rir_schaetzung_grob_korrekt(gt_rt60: float) -> None:
     """Synth-RIR mit bekanntem GT-RT60 ⇒ Schätzung grob korrekt (±40 % tolerant)."""
     x = _synth_reverb(gt_rt60, seed=13, dur_s=2.5)
-    r = rr.Rt60Regressor(checkpoint=None)
+    # Testabsicht laut Kommentar: „Heuristik ohne Training, nur Smoke-Gate" —
+    # also der METHODE-Pin (Schroeder-EDC + T30: span = t(-35 dB) - t(-5 dB),
+    # RT60 ≈ 2·span; für den Synth-Generator env=e^(-6.9078·t/RT60) gilt
+    # exakt span = RT60/2 ⇒ est = GT). checkpoint=None AUTO-lädt seit dem
+    # 2026-12-11-Durchbruch das Produktions-Artefakt models/rt60/
+    # rt60_regressor_v1.npz (siehe test_fehlendes_artefakt_warnung); dessen
+    # Ridge-Fit ist OOD auf rein exponentiellen Synth-RIRs (Trainingsdaten:
+    # Real-RIRs BUT/dEchorate + Sim-Korpus, dur=max(1.2, 1.5·rt) — kein
+    # 2.5-s-Synth-Paar) und unterschätzt GT 0,3 s → 0,121 s (−60 %).
+    # Artefakt-Genauigkeit ist Flag-Flip-Gate (R²-Holdout), nicht Unit-Test;
+    # hier wird die Methode geprüft — explizit fehlender Pfad erzwingt die
+    # Heuristik (§G5 (copilot-instructions.md): Tests dürfen nicht umgebungsabhängig kippen).
+    r = rr.Rt60Regressor(checkpoint=Path("/__nicht_vorhanden__/rt60_regressor.npz"))
+    assert r.source == "heuristic"
     est = r.predict_rt60(x, SR)
     assert rr.RT60_MIN_S <= est <= rr.RT60_MAX_S
     # Tolerant: ±40 % (Heuristik ohne Training, nur Smoke-Gate)
