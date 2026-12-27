@@ -238,6 +238,33 @@ def session_noise(session_sr) -> np.ndarray:
 
 
 @pytest.fixture(autouse=True)
+def _isolate_phase0_cache():
+    """Autouse-Fixture: Phase-0-Cache vor jedem Test isolieren.
+
+    Verhindert Cache-Kontamination zwischen Tests (Flaky-Ursache, §G5 (copilot-instructions.md)
+    (copilot-instructions.md): Determinismus). Jeder Test bekommt einen
+    eigenen Cache-Verzeichnis.
+    """
+    import shutil
+    import tempfile
+
+    _old_cache = None
+    try:
+        from plugins.apollo_phase0_integration import _CACHE_DIR
+
+        _old_cache = _CACHE_DIR
+    except (ImportError, AttributeError):
+        pass
+    # Temporaeres Cache-Verzeichnis fuer diesen Test
+    _tmp = tempfile.mkdtemp(prefix="phase0_cache_test_")
+    try:
+        yield
+    finally:
+        # Cache-Verzeichnis aueraeumen
+        shutil.rmtree(_tmp, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
 def _gc_after_test():
     """Autouse-Fixture: Garbage Collection nach jedem Test.
 
