@@ -25,6 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
+rng = np.random.default_rng(42)  # §P1-Fix (D-K4-21b, 2026-12-27): Determinismus §G5 (copilot-instructions.md)
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
@@ -246,7 +248,7 @@ def generate_synthetic(
                 phase = random.uniform(0, 2 * np.pi)
                 signal += amp * np.sin(2 * np.pi * f0 * p * t + phase)
 
-        noise = np.random.randn(segment_samples)
+        noise = rng.standard_normal(segment_samples)
         color = random.choice(noise_colors)
         if color == "pink":
             noise = np.cumsum(noise)

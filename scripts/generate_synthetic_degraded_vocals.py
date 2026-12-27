@@ -183,7 +183,9 @@ def apply_bitcrush(audio: np.ndarray, bits: int) -> np.ndarray:
 
 def rng_tpdf(shape: tuple[int, ...]) -> np.ndarray:
     """Hilfs-Uniform (0,1) über globalen numpy-Seed — Determinismus beim Aufrufer."""
-    return np.random.random(shape).astype(np.float32)
+    return (
+        np.random.default_rng(42).random(shape).astype(np.float32)
+    )  # §P1-Fix (D-K4-21b, 2026-12-27): Determinismus §G5 (copilot-instructions.md)
 
 
 def apply_resample(audio: np.ndarray, rate: int) -> np.ndarray:

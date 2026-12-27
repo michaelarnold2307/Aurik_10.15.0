@@ -948,6 +948,7 @@
 | tests/unit/test_wohlklang_sweep_resume_race.py | ACTIVE | tests/unit | ja | — | Race-Schutz der Sweep-Messzeile (2026-12-26, modellfrei): `_haenge_messzeile_an` schreibt unter flock nur, wenn der Stamm nicht inzwischen eine Beleg-Zeile hat (Doppelstart-Befund: zwei parallele Läufe hängten denselben Titel doppelt an). 4 Pins. |
 | tests/unit/test_train_device_defaults.py | ACTIVE | tests/unit | ja | — | Geräte-Defaults der Trainer (2026-12-26, D-K4-22, modellfrei): auto-Defaults mit runtime_gpu_allowed in 6 Trainern, §V6-Rückfall bei hartkodiertem cuda in 4, MERT-ONNX CPU (§III.9), M9-Gerät im Beleg. 5 Pins. |
 | scripts/werte_pref_urteile_aus.py | ACTIVE | scripts | ja | — | Pref-Urteile je Defekt-Rezept auswerten (2026-12-10, D-K4-11): Sitzung → Manifest-Join, Gewinn-Richtung je Rezept; report-only, deterministisch, kein Flag. |
+| scripts/audit_maskierung_stopp.py | ACTIVE | scripts | nein | — | D-K4-21a Audit-Skript Maskierungs-Stopp-Kriterium (2026-12-27) |
 | scripts/witness_retrain_kette_13.py | ACTIVE | scripts | ja | — | Serielle Witness-Re-Train-Kette (13 Klassen, Variante C; 2026-12-09, D-K3-154/§0b): strikt seriell NACH Sweep-Ende, Start nur bei ≥ 12 GB RAM frei und ohne laufenden Sweep (fail-closed am Start UND vor jeder Klasse). |
 | scripts/wohlklang_modul_audit_pair.py | ACTIVE | scripts | ja | — | Paar-Ablations-Runner D-K4-14 (Modus B2, Mess-Werkzeug, kein Flag): Interaktions-Beweis für die 15 Phasen mit Modus-B-Delta sub-0,001 als ungeordnete Paar-Ablation. |
 

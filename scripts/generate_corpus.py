@@ -20,6 +20,8 @@ import numpy as np
 import soundfile as sf
 import yaml
 
+rng = np.random.default_rng(42)  # §P1-Fix (D-K4-21b, 2026-12-27): Determinismus §G5 (copilot-instructions.md)
+
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -90,7 +92,7 @@ def _make_rhythm(duration_s: float) -> np.ndarray:
         if i % 4 in (0, 2):
             start = int(i * beat_len * SAMPLE_RATE)
             length = int(0.05 * SAMPLE_RATE)
-            noise = np.random.randn(length) * 0.15
+            noise = rng.standard_normal(length) * 0.15
             envelope = np.exp(-np.arange(length) / (0.03 * SAMPLE_RATE))
             signal[start : start + length] += noise * envelope
     return signal * 0.3
@@ -108,7 +110,7 @@ def _make_stereo(mono: np.ndarray, width: float = 0.6) -> np.ndarray:
 
 # ── Defect generators (all handle mono and stereo) ──────────────────────
 def _add_hiss(audio: np.ndarray, level: float = 0.02) -> np.ndarray:
-    return audio + np.random.randn(*audio.shape) * level  # type: ignore[no-any-return]
+    return audio + rng.standard_normal(*audio.shape) * level  # type: ignore[no-any-return]
 
 
 def _add_hum(audio: np.ndarray, freq: float = 50.0, level: float = 0.03) -> np.ndarray:
@@ -156,7 +158,7 @@ def _add_crackle(audio: np.ndarray, density: float = 0.05) -> np.ndarray:
     for _ in range(n_clicks):
         pos = random.randint(0, n_total - 50)
         length = random.randint(2, 15)
-        impulse = np.random.randn(length) * random.uniform(0.1, 0.4)
+        impulse = rng.standard_normal(length) * random.uniform(0.1, 0.4)
         decay = np.exp(-np.arange(length) / 5)
         shaped = impulse * decay
         end = min(pos + length, n_total)
@@ -172,14 +174,14 @@ def _add_surface_noise(audio: np.ndarray, level: float = 0.015) -> np.ndarray:
     from scipy.signal import butter, lfilter
 
     n = len(audio)
-    noise = np.random.randn(*audio.shape)
+    noise = rng.standard_normal(*audio.shape)
     b, a_coeff = butter(2, [300 / (SAMPLE_RATE / 2), 4000 / (SAMPLE_RATE / 2)], "band")
     noise = lfilter(b, a_coeff, noise, axis=0)
     noise *= level / (noise.std() + 1e-8)
     result = audio + noise
     for _ in range(random.randint(3, 8)):
         pos = random.randint(0, n - 100)
-        pop = np.random.randn(50) * 0.3
+        pop = rng.standard_normal(50) * 0.3
         if audio.ndim > 1:
             result[pos : pos + 50, :] += pop[:, np.newaxis]
         else:
