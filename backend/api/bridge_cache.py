@@ -45,7 +45,8 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _ANALYSIS_CACHE_MAX = 64
-_CONTENT_CHUNK = 4096  # Bytes vom Anfang + Ende für SHA-256 Content-Key
+# B6-Fix (State-Threading-Bericht 2026-12-24): Vollinhalt-Hash — Lesepuffer 1 MiB.
+_CONTENT_HASH_CHUNK = 1024 * 1024
 _CONTENT_KEY_CACHE_MAX = 512
 
 # Disk-Persistenz der Analyse-Caches (Prozess-übergreifend, §G5 (copilot-instructions.md)-deterministisch).
@@ -160,9 +161,13 @@ class _AnalysisLruCache:
 def content_cache_key(file_path: str) -> str:
     """Berechnet a content-addressed cache key for *file_path*.
 
-    Uses SHA-256 over the first and last ``_CONTENT_CHUNK`` bytes of the
-    file (fast, file-size independent).  Falls back to the path itself when
-    the file is not readable (e.g. missing/locked).
+    B6-Fix (State-Threading-Bericht 2026-12-24): SHA-256 über den
+    VOLLSTÄNDIGEN Dateiinhalt (chunked, 1 MiB-Puffer). Der frühere Key aus
+    Kopf+Ende+Größe kollidierte bei gleichem Intro/Outro und gleicher Länge
+    (A/B-Varianten desselben Songs) und lieferte song-fremde Analyse-Caches —
+    das verfälscht Material-Gate-Entscheidungen (§G14 (copilot-instructions.md)).
+    Fällt bei I/O-Fehler weiterhin auf den Pfad zurück (Datei fehlt/gesperrt);
+    der Pfad-Key ist pfad-gebunden und kann nicht mit fremden Songs kollidieren.
 
     Args:
         file_path: Absolute path to an audio file.
@@ -191,14 +196,17 @@ def content_cache_key(file_path: str) -> str:
             return cached
 
     try:
+        # Vollinhalt-Hash statt Kopf+Ende-Sampling: identisches Intro/Outro
+        # + identische Größe (A/B-Varianten) ergeben jetzt verschiedene Keys
+        # (Race-/Qualitäts-Schutz, State-Threading-Bericht 2026-12-24, B6).
+        hasher = hashlib.sha256()
         with open(normalized_path, "rb") as fh:
-            head = fh.read(_CONTENT_CHUNK)
-            if size > _CONTENT_CHUNK * 2:
-                fh.seek(-_CONTENT_CHUNK, 2)
-                tail = fh.read(_CONTENT_CHUNK)
-            else:
-                tail = b""
-        digest = hashlib.sha256(head + tail + str(size).encode()).hexdigest()
+            while True:
+                chunk = fh.read(_CONTENT_HASH_CHUNK)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+        digest = hasher.hexdigest()
     except OSError as exc:
         logger.debug(
             "§V6 (copilot-instructions.md) Datei-Lesen fehlgeschlagen — Dateipfad als Zwischenspeicher-Key verwendet: %s",

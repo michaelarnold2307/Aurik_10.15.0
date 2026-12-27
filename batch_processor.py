@@ -196,6 +196,10 @@ class BatchProcessor:
         # Resume state
         self.state_file = self.output_dir / ".batch_state.json"
         self.completed = self._load_state() if resume else set()
+        # Race-Schutz, State-Threading-Bericht 2026-12-24 (B4): completed und die
+        # State-Datei werden aus bis zu `workers` Threads geschrieben — alle
+        # Mutationen und der Datei-Write müssen über diesen Lock serialisiert werden.
+        self._state_lock = threading.Lock()
 
         logger.info("BatchProcessor initialisiert: %d workers, Ausgabe: %s", workers, output_dir)
         if resume and self.completed:
@@ -214,9 +218,25 @@ class BatchProcessor:
         return set()
 
     def _save_state(self):
-        """Save completed files to state file."""
-        with open(self.state_file, "w", encoding="utf-8") as f:
-            json.dump({"completed": list(self.completed)}, f)
+        """Save completed files to state file.
+
+        MUSS unter self._state_lock aufgerufen werden. Der Write ist atomar
+        (Tempdatei + os.replace), damit parallele Worker die Datei nie
+        interleaved/truncated schreiben (Race-Schutz, State-Threading-Bericht
+        2026-12-24, B4); sorted() macht den Datei-Inhalt deterministisch
+        (§G5 (copilot-instructions.md)).
+        """
+        tmp_path = str(self.state_file) + ".tmp"
+        try:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump({"completed": sorted(self.completed)}, f)
+            os.replace(tmp_path, self.state_file)
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    logger.debug("Tempdatei konnte nicht entfernt werden: %s", tmp_path)
 
     def find_audio_files(self, input_paths: list[str]) -> list[Path]:
         """
@@ -401,9 +421,12 @@ class BatchProcessor:
 
             elapsed = time.time() - start_time
 
-            # Mark as completed
-            self.completed.add(str(input_file))
-            self._save_state()
+            # Mark as completed — unter Lock: `completed` wird aus mehreren
+            # Worker-Threads geschrieben und gespeichert (Race-Schutz,
+            # State-Threading-Bericht 2026-12-24, B4).
+            with self._state_lock:
+                self.completed.add(str(input_file))
+                self._save_state()
 
             _result_dict: dict = {
                 "file": str(input_file),

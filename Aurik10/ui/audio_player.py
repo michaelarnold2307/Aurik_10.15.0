@@ -91,6 +91,10 @@ class StreamingAudioPlayer:
         # Keeps last 3 entries — enough for original + restored + preview.
         self._resample_cache: list[tuple[tuple, np.ndarray]] = []
         self._MAX_CACHE = 3
+        # Race-Schutz, State-Threading-Bericht 2026-12-24 (B8): play() und
+        # invalidate_cache() sind thread-übergreifend aufrufbar — alle
+        # Container-Operationen am Resample-Cache laufen über diesen Lock.
+        self._resample_lock = threading.Lock()
 
     # ------------------------------------------------------------------
     # Properties (all thread-safe, read without lock for atomicity)
@@ -246,7 +250,10 @@ class StreamingAudioPlayer:
 
     def invalidate_cache(self) -> None:
         """Löscht the resample cache (call after loading a new file)."""
-        self._resample_cache.clear()
+        # Race-Schutz, State-Threading-Bericht 2026-12-24 (B8): clear() unter
+        # demselben Lock wie die Cache-Iteration in _prepare().
+        with self._resample_lock:
+            self._resample_cache.clear()
 
     def shutdown(self) -> None:
         """Release all resources.  Call from ``closeEvent``."""
@@ -261,7 +268,8 @@ class StreamingAudioPlayer:
                 except Exception:
                     logger.warning("audio_player.py::Herunterfahren Ersatzpfad", exc_info=True)
                 self._stream = None
-            self._resample_cache.clear()
+            with self._resample_lock:
+                self._resample_cache.clear()
 
     # ------------------------------------------------------------------
     # PortAudio callback (runs in dedicated audio thread)
@@ -440,7 +448,8 @@ class StreamingAudioPlayer:
             return False
 
     def _prepare(self, audio: np.ndarray, sr: int, output_sr: int) -> np.ndarray | None:
-        """Normalise + resample audio to output SR.  NOT locked (slow!)."""
+        """Normalise + resample audio to output SR.  Resampling NOT locked (slow!);
+        nur die Cache-Container-Zugriffe laufen unter self._resample_lock."""
         # Cache lookup — uses content fingerprint (first 4 KB) + shape to avoid
         # false-positive hits from GC-reused memory addresses (§v10.131 BUG-012).
         try:
@@ -448,9 +457,13 @@ class StreamingAudioPlayer:
         except Exception:
             _fp = None
         if _fp is not None:
-            for entry in self._resample_cache:
-                if entry[0] == _fp:
-                    return entry[1]
+            # Cache-Lookup unter Lock: paralleles invalidate_cache() darf die
+            # Liste nicht während der Iteration leeren (Race-Schutz,
+            # State-Threading-Bericht 2026-12-24, B8).
+            with self._resample_lock:
+                for entry in self._resample_cache:
+                    if entry[0] == _fp:
+                        return entry[1]
 
         try:
             data = np.asarray(audio, dtype=np.float32)
@@ -498,11 +511,15 @@ class StreamingAudioPlayer:
 
         data = np.ascontiguousarray(data, dtype=np.float32)
 
-        # Update cache (FIFO eviction) — stores (fingerprint, data) pairs
-        if len(self._resample_cache) >= self._MAX_CACHE:
-            self._resample_cache.pop(0)
-        if _fp is not None:
-            self._resample_cache.append((_fp, data))
+        # Update cache (FIFO eviction) — stores (fingerprint, data) pairs.
+        # Container-Operationen unter Lock: paralleles play()/invalidate_cache()
+        # darf die Liste nicht mutieren (Race-Schutz, State-Threading-Bericht
+        # 2026-12-24, B8).
+        with self._resample_lock:
+            if len(self._resample_cache) >= self._MAX_CACHE:
+                self._resample_cache.pop(0)
+            if _fp is not None:
+                self._resample_cache.append((_fp, data))
 
         return data
 

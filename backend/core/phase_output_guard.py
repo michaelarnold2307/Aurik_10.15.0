@@ -15,9 +15,9 @@ backend/core/phase_output_guard.py — §3.9.1 + §3.9.3 Stability Invariants
 
 from __future__ import annotations
 
-import concurrent.futures
 import functools
 import logging
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -69,9 +69,10 @@ def _run_inference_with_timeout(
     On timeout: logs error and raises InferenceTimeoutError.
     On any other exception: propagates as-is.
 
-    Thread is marked daemon so it does not prevent process exit.
-    The executor uses a single worker thread to avoid spawning many threads
-    for sequential heavy inference calls.
+    Der Aufruf läuft in einem echten Daemon-Thread (kein ThreadPoolExecutor),
+    damit ein hängender Aufruf den Prozess-Exit nie blockiert; pro Aufruf wird
+    genau ein Thread erzeugt. Nach einem Timeout wird ein später fertig
+    werdendes Ergebnis verworfen und als Warning geloggt.
 
     Usage::
 
@@ -89,11 +90,37 @@ def _run_inference_with_timeout(
         InferenceTimeoutError: Inference exceeded *timeout* seconds.
         Any exception raised by *fn*: propagated unchanged.
     """
-    exc = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="aurik-inf")
-    fut = exc.submit(fn, *args, **kwargs)
-    try:
-        return fut.result(timeout=timeout)
-    except concurrent.futures.TimeoutError:
+    # B7-Fix (State-Threading-Bericht 2026-12-24): eigener Daemon-Thread statt
+    # ThreadPoolExecutor. Executor-Worker bleiben bis zu ihrem Ende in
+    # concurrent.futures._threads_queues registriert und werden beim
+    # Interpreter-Exit auch nach shutdown(wait=False) gejoint — ein hängender
+    # Inference-Aufruf blockierte damit den Prozess-Exit. Der hier erzeugte
+    # Thread ist ein echter Daemon; ein nach dem Timeout fertig werdendes
+    # Ergebnis wird verworfen und sichtbar geloggt (§V6 (copilot-instructions.md),
+    # DSP-Ersatzpfad-Integrität).
+    result_box: dict[str, Any] = {}
+    error_box: dict[str, BaseException] = {}
+    done = threading.Event()
+    orphaned = False
+
+    def _worker() -> None:
+        try:
+            result_box["value"] = fn(*args, **kwargs)
+        except Exception as exc:
+            error_box["value"] = exc
+        finally:
+            if orphaned:
+                logger.warning(
+                    "Inference-Aufruf nach Timeout fertig geworden — Ergebnis verworfen (DSP-Ersatzpfad aktiv): fn=%s",
+                    getattr(fn, "__qualname__", repr(fn)),
+                )
+            done.set()
+
+    worker = threading.Thread(target=_worker, name="aurik-inf-timeout", daemon=True)
+    worker.start()
+
+    if not done.wait(timeout=timeout):
+        orphaned = True
         logger.error(
             "Inference Zeitlimit after %.0f s — fn=%s. DSP Ersatzpfad required; Verarbeitungsschritt added to deferred_phases.",
             timeout,
@@ -102,13 +129,10 @@ def _run_inference_with_timeout(
         raise InferenceTimeoutError(
             f"Inference timeout ({timeout:.0f} s): {getattr(fn, '__qualname__', repr(fn))}"
         ) from None
-    except Exception:
-        raise
-    finally:
-        # shutdown(wait=False) so we never block on a hung inference thread.
-        # cancel_futures=True cancels any pending (not yet started) futures.
-        # The worker thread is left to finish naturally in the background.
-        exc.shutdown(wait=False, cancel_futures=True)
+
+    if "value" in error_box:
+        raise error_box["value"]
+    return result_box["value"]
 
 
 # ---------------------------------------------------------------------------
