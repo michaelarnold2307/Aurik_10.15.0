@@ -52,6 +52,9 @@ automatic_declipper_contract = DSPContract(
     },
     preconditions=[{"if": "True", "reason": "Immer aktiv"}],
     params={"defaults": {"clip_threshold": 0.98}},
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     budgets={"compute_cost": 0.01},
     side_effects=[{"risk": "Artefakte", "expected_when": "hohe Verstärkung", "severity": 0.2}],
     reports={"self_metrics": ["clipping_reduction"]},

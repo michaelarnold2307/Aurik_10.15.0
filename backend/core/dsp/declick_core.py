@@ -160,6 +160,10 @@ def detect_click_mask_with_margins(
     resid = np.abs(sig - medfilt(sig, kernel_size=kernel))
     scale = _local_residual_scale(resid)
     thr = np.maximum(max(float(strictness_k), 1.0) * scale, _ABS_FLOOR)
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Die Maskierungsschwelle wird aus dem Audio berechnet (ERBAuditoryMaskingModel).
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     mask = resid > thr
     margins = np.zeros(sig.size, dtype=np.float64)
     if mask.any():

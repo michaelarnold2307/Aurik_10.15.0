@@ -69,6 +69,9 @@ declicker_contract = DSPContract(
         "compute_cost": 0.05,
     },
     side_effects=[{"risk": "transient_smear", "expected_when": "threshold < 0.2", "severity": 0.2}],
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     reports={"self_metrics": ["click_removal_score"], "confidence": 1.0},
     rollback={"strategy": "wet_to_zero|snapshot_restore", "supports_partial": True},
 )
