@@ -46,9 +46,20 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 INTERVALL_S = 300
-LOCKFILE = Path("/tmp/ketten_watchdog.lock")
-LOGFILE = Path("/tmp/ketten_watchdog.log")
+# Repo-lokale Lock/Log-Pfade (Konvention aus run_aurik.sh:23) statt /tmp — §P1-Fix (B2, 2026-12-27)
+_LOCK_DIR = Path(__file__).resolve().parents[1] / "temp_repro"
+_LOCK_DIR.mkdir(parents=True, exist_ok=True)
+LOCKFILE = _LOCK_DIR / "ketten_watchdog.lock"
+LOGFILE = _LOCK_DIR / "ketten_watchdog.log"
 _REPO = str(Path(__file__).resolve().parents[1])
+# Trainings-Interpreter: Env AURIK_TRAIN_PY, Fallback sys.executable mit Warnung (§V6 (copilot-instructions.md))
+_PY_TRAIN = os.environ.get("AURIK_TRAIN_PY") or sys.executable
+if not os.environ.get("AURIK_TRAIN_PY"):
+    logger.warning(
+        "ketten_watchdog: AURIK_TRAIN_PY nicht gesetzt — nutze sys.executable (%s) als Trainings-Interpreter (§V6 (copilot-instructions.md))",
+        sys.executable,
+    )
+_PY_TRAIN_Q = shlex.quote(_PY_TRAIN)
 
 
 def _wait_for_success(name: str) -> str:
@@ -79,8 +90,8 @@ KETTEN_CONFIG: list[tuple[str, str, str, str, str]] = [
         "signal10-resume",
         "ausgang data/schadens_proben_signal10b",
         (
-            "cd '" + _REPO + "' && export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONPATH=. "
-            "AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 && PY='" + _REPO + "/.venv_aurik/bin/python' && "
+            "cd " + shlex.quote(_REPO) + " && export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONPATH=. "
+            "AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 && PY=" + shlex.quote(_REPO + "/.venv_aurik/bin/python") + " && "
             '"$PY" -B scripts/erstelle_schadens_proben.py --verzeichnis data/schadens_quellen '
             "--ausgang data/schadens_proben_signal10b --rezepte clicks,hum,wowflutter --songs 10 --seed 42 && "
             '"$PY" -B scripts/bewerte_schadens_proben.py --verzeichnis data/schadens_proben_signal10b && '
@@ -95,8 +106,8 @@ KETTEN_CONFIG: list[tuple[str, str, str, str, str]] = [
         "stereo-n10",
         "ausgang data/schadens_proben_stereo10",
         (
-            "cd '" + _REPO + "' && export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONPATH=. "
-            "AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 && PY='" + _REPO + "/.venv_aurik/bin/python' && "
+            "cd " + shlex.quote(_REPO) + " && export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONPATH=. "
+            "AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 && PY=" + shlex.quote(_REPO + "/.venv_aurik/bin/python") + " && "
             '"$PY" -B scripts/erstelle_schadens_proben.py --verzeichnis data/schadens_quellen '
             "--ausgang data/schadens_proben_stereo10 --rezepte stereo_imbalance --songs 10 --seed 43"
         ),
@@ -107,8 +118,8 @@ KETTEN_CONFIG: list[tuple[str, str, str, str, str]] = [
         "crackle-kette",
         "erstelle_crackle_expansion.py",
         (
-            "cd '" + _REPO + "' && export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONPATH=. "
-            "AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 && PY='" + _REPO + "/.venv_aurik/bin/python' && "
+            "cd " + shlex.quote(_REPO) + " && export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONPATH=. "
+            "AURIK_FORCE_CPU=1 AURIK_NO_RT_LIMIT=1 && PY=" + shlex.quote(_REPO + "/.venv_aurik/bin/python") + " && "
             'nice -n 19 "$PY" -B scripts/erstelle_crackle_expansion.py --titel 6 --seed 42 && '
             '"$PY" -B scripts/erstelle_klassen_paare.py --schaden-dir data/klassen_paare_expand_src '
             "--clean-dir data/klassen_paare_expand_clean --rezepte vinyl --out data/klassen_paare_crackle_expansion && "
@@ -119,10 +130,10 @@ KETTEN_CONFIG: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "vinylnet-retrain",
-        "venv_rocm72/bin/python -B train.py",
+        _PY_TRAIN + " -B train.py",
         (
-            "cd '" + _REPO + "/models/de_crackle' && export LANG=C.UTF-8 LC_ALL=C.UTF-8 "
-            "PYTHONPATH='" + _REPO + "' && /home/michael/.local/share/aurik/venv_rocm72/bin/python -B train.py "
+            "cd " + shlex.quote(_REPO + "/models/de_crackle") + " && export LANG=C.UTF-8 LC_ALL=C.UTF-8 "
+            "PYTHONPATH=" + shlex.quote(_REPO) + " && " + _PY_TRAIN_Q + " -B train.py "
             "--data ../../data/musdb18hq/train --pattern mixture.wav --preset base "
             "--noise-bank ../../data/vinyl_noise_bank --epochs 100 --gan --gan-start 50000 "
             "--mert ../../models/mert/mert_330m.onnx --mem-fraction 0.6 --resume runs/vinylnet/last.pt"

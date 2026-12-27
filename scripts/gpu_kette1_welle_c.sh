@@ -4,7 +4,8 @@
 # (bash scripts/gpu_kette1_welle_c.sh) — Job-Locks + Manifeste verhindern Doppel-
 # laeufe; train_job_runner.py erlaubt Auto-Resume pro Job (siehe docs/SOTA_HANDOVER.md).
 cd "$(dirname "$0")/.." || exit 1
-PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
+PY="${AURIK_TRAIN_PY:-$HOME/.local/share/aurik/venv_rocm72/bin/python}"
+if [ ! -x "$PY" ]; then echo "FEHLER: Trainings-Interpreter nicht gefunden: $PY (AURIK_TRAIN_PY setzen?)" >&2; exit 2; fi
 export PYTHONPATH=.
 kette_rc=0
 R() {

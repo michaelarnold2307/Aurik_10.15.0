@@ -11,7 +11,8 @@
 # K1-Defizit erzeugen (SOTA_DEFICIT_REGISTER Klasse K1) — deshalb hier bewusst
 # NICHT verwendet.
 cd "$(dirname "$0")/.." || exit 1
-PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
+PY="${AURIK_TRAIN_PY:-$HOME/.local/share/aurik/venv_rocm72/bin/python}"
+if [ ! -x "$PY" ]; then echo "FEHLER: Trainings-Interpreter nicht gefunden: $PY (AURIK_TRAIN_PY setzen?)" >&2; exit 2; fi
 export PYTHONPATH=.
 R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 

@@ -23,7 +23,8 @@ while pgrep -f "gpu_kette1_welle_c\.sh( |$)" >/dev/null; do echo "warte auf Kett
 # "gpu_kette1_welle_c.sh" zwar in seiner Kommandozeile, aber gefolgt von ";" —
 # sonst matcht pgrep den Elternprozess und die Schleife wartet ewig (Befund
 # 2026-12-14: 3,7 h Stillstand zwischen Kette 1 und Kette 2).
-PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
+PY="${AURIK_TRAIN_PY:-$HOME/.local/share/aurik/venv_rocm72/bin/python}"
+if [ ! -x "$PY" ]; then echo "FEHLER: Trainings-Interpreter nicht gefunden: $PY (AURIK_TRAIN_PY setzen?)" >&2; exit 2; fi
 export PYTHONPATH=.
 R() { "$PY" -B scripts/train_job_runner.py "$@"; echo "JOB_EXIT=$?"; }
 

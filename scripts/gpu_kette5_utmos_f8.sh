@@ -18,7 +18,8 @@
 # Start: nohup bash scripts/gpu_kette5_utmos_f8.sh > /tmp/k5.log 2>&1 &
 set -u
 cd "$(dirname "$0")/.." || exit 1
-PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
+PY="${AURIK_TRAIN_PY:-$HOME/.local/share/aurik/venv_rocm72/bin/python}"
+if [ ! -x "$PY" ]; then echo "FEHLER: Trainings-Interpreter nicht gefunden: $PY (AURIK_TRAIN_PY setzen?)" >&2; exit 2; fi
 export PYTHONPATH=.
 
 R() {

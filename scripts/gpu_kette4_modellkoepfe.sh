@@ -16,7 +16,8 @@
 # train_job_runner (Lock + Auto-Resume + Manifest docs/reports/current/train_job_<name>.json).
 set -u
 cd "$(dirname "$0")/.." || exit 1
-PY=/home/michael/.local/share/aurik/venv_rocm72/bin/python
+PY="${AURIK_TRAIN_PY:-$HOME/.local/share/aurik/venv_rocm72/bin/python}"
+if [ ! -x "$PY" ]; then echo "FEHLER: Trainings-Interpreter nicht gefunden: $PY (AURIK_TRAIN_PY setzen?)" >&2; exit 2; fi
 export PYTHONPATH=.
 # Host-Schutz (Pfeiler 6): CPU-Threads begrenzen, damit Trainings die GUI nicht ersticken.
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
