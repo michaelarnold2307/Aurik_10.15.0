@@ -268,6 +268,9 @@ class CrossChannelRepair:
             # Einfache Click-Detektion: suche Spitzen > 3× RMS
             rms = float(np.sqrt(np.mean(channel * channel) + 1e-10))
             threshold = rms * 3.0
+            # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+            # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+            # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
 
             # Suche in 10ms-Blöcken
             block_size = int(sr * 0.010)

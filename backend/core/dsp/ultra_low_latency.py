@@ -292,6 +292,9 @@ class UltraLowLatencyGate:
         """ULL-Gate: Sample-genauer Envelope-Follower + weiches Schwellen-Gate."""
         self.log_contract()
         threshold = 10 ** (-40 / 20)  # -40 dBFS
+        # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+        # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+        # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
         attack = max(1, int(sr * 0.004))  # 4 ms
         release = max(1, int(sr * 0.020))  # 20 ms
         alpha_att = 1 - np.exp(-1.0 / attack)

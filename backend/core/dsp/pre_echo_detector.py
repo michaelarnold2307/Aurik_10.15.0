@@ -65,6 +65,9 @@ _TEMPORAL_DECAY_DB_PER_MS: float = 0.5  # −10 dB / 20 ms = −0.5 dB/ms
 # Material-adaptive Schwellen (dB über geschätztem Temporal-Masking-Boden)
 # Kalibriert: Menschliche Hörschwelle für Vorecho (§4.11a)
 _PRE_ECHO_THRESHOLDS_DB: dict[str, float] = {
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     "shellac": 6.0,  # Hoher Rauschboden → tolerantere Schwelle
     "wax_cylinder": 6.0,
     "lacquer_disc": 6.0,

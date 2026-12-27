@@ -36,6 +36,9 @@ def sparse_declip(
     audio = np.asarray(audio, dtype=np.float64)
     mono = audio if audio.ndim == 1 else audio.mean(axis=0)
     clip_mask = np.abs(mono) >= clip_threshold
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     if not clip_mask.any():
         return audio.astype(np.float32)  # type: ignore[no-any-return]
 

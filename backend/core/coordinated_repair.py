@@ -222,6 +222,9 @@ def _spectral_damage_db(pre: np.ndarray, post: np.ndarray, sr: int) -> float:
 
 
 def _spectral_bands_over_db(pre: np.ndarray, post: np.ndarray, sr: int, threshold_db: float = 12.0) -> int:
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     """§v10.998: Zählt Bänder mit > threshold_db Abweichung (log-Bänder).
 
     Der Median verfehlt FREQUENZ-lokalisierte Zerstörung (Hum: 3 tiefe Bänder

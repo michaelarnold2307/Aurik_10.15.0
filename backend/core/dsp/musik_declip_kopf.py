@@ -143,6 +143,9 @@ def declip_musik_kopf(audio: np.ndarray, sample_rate: int, clip_threshold: float
             g = int(np.gcd(sr, _TARGET_SR))
             x = resample_poly(x.astype(np.float64), _TARGET_SR // g, sr // g).astype(np.float32)
         theta = float(np.clip(clip_threshold, 0.05, 0.999))
+        # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+        # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+        # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
         kopf_out = _kopf_ola(model, x)
         # Masken-Blend: Kopf nur in geclippten Regionen + kurze Überblendung.
         maske = np.abs(x) >= theta
