@@ -41,6 +41,9 @@ from scipy.signal import medfilt
 from backend.core.audio_layout import is_channels_first
 from backend.core.dsp.adaptive_ar_prediction_burg import ar_fill_gap, burg_ar_coefficients
 from backend.core.dsp.adaptive_ar_prediction_levinson import levinson_durbin_ar
+from backend.core.masking_stop_criterion import (
+    masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel)
+)
 
 logger = logging.getLogger(__name__)
 
