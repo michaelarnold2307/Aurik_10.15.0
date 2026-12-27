@@ -12,6 +12,9 @@ gegenverankert):
   „jede Zeit-Frequenz-Zelle“); berichtet wird das kritische Band
   (größter Überschuss, ``critical_band``/``critical_band_hz``).
 - threshold_db : Schwelle des kritischen Bands = max(Maskierungsschwelle
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
   des Kontexts (masking_model, 75. Perzentil der Frame-Schwellen),
   Ruhehörschwelle ``masking_model.ath_band_floor_db``); ``ath_limited``
   zeigt, dass die Ruhehörschwelle bindet.

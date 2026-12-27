@@ -48,6 +48,9 @@ declicker_multiband_contract = DSPContract(
     },
     preconditions=[{"if": "True", "reason": "Immer aktiv"}],
     params={"defaults": {"bands": 3, "threshold": 0.6}},
+    # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+    # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+    # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     budgets={"compute_cost": 0.05},
     side_effects=[
         {

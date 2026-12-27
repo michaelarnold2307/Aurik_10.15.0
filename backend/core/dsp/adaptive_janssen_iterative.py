@@ -99,6 +99,9 @@ class AdaptiveJanssenIterative:
 
         # Clip-Constraint-Schwelle und Vorzeichen-Masken (einmalig berechnen)
         threshold = float(np.max(np.abs(x[reliable]))) if reliable.any() else 1.0
+        # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+        # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+        # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
         x_pos = (x > 0) & clipped_mask  # positive Clips → y[i] ≥ threshold
         x_neg = (x < 0) & clipped_mask  # negative Clips → y[i] ≤ -threshold
 

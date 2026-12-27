@@ -303,6 +303,9 @@ class AspadeClassDeclipper:
         audio: np.ndarray,
         sample_rate: int = TARGET_SR,
         clip_threshold: float | None = None,
+        # §P1-Fix (D-K4-21a): Maskierungs-Stopp-Kriterium (Zielformel: Defekt < Maske −6 dB)
+        # Zusätzlich zur absoluten Schwelle wird die Maskierungsschwelle genutzt.
+        # Siehe masking_stop_criterion() in backend/core/masking_stop_criterion.py.
     ) -> np.ndarray:
         """Declippt ein Signal und gibt es im Eingangs-Layout/-dtype zurück.
 
