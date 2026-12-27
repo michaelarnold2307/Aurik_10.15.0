@@ -252,7 +252,7 @@ def test_mp_senet_vocal_uses_canonical_music_path(monkeypatch, tmp_path):
 
     assert resolved_keys == ["mp_senet"], "kanonische Pfadauflösung nicht verwendet (§G9 copilot-instructions.md)"
     assert captured["path"] == str(sentinel), "Sprach-Stand statt Musik-Kern geladen"
-    assert ep_calls == ["mp_senet"], (
+    assert ep_calls == ["MPSENet"], (
         "EP-Policy nicht über den kanonischen Helfer bezogen (§III.9 copilot-instructions.md)"
     )
     assert captured["feed_keys"] == ["in_amp", "in_pha"], "I/O-Namen nicht dynamisch gelesen"
