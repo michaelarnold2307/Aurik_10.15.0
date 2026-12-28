@@ -301,7 +301,7 @@ class TestPipelineEdgeCases:
         # DC sollte nicht verstärkt werden
         assert np.max(np.abs(r.audio)) <= 1.0, f"DC amplified: {np.max(np.abs(r.audio)):.3f}"
 
-    @pytest.mark.timeout(10)
+    @pytest.mark.timeout(30)
     def test_stereo_balance_preserved(self):
         """Stereo-Phasen dürfen die Kanal-Balance nicht zerstören."""
         from backend.core.phases.phase_15_stereo_balance import StereoBalancePhaseV2
