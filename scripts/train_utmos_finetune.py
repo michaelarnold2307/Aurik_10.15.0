@@ -82,6 +82,9 @@ def main() -> int:
     # configure_args-Äquivalent: seed auf dem vorhandenen split-Namespace setzen
     # (nicht ersetzen — split trägt .type/.strategy für split_data).
     cfg.split.seed = args.seed  # type: ignore[attr-defined]
+    # §P1-Fix (2026-12-28): Val-Set vergroessern fuer aussagekraeftige Korrelationen
+    # (NaN bei zu kleinem Val-Set, §V6 (copilot-instructions.md))
+    cfg.num_folds = 3  # Weniger Folds = groessere Val-Sets
     cfg.fold = args.fold
     cfg.weight = None  # keine interne Ladung — wir laden manuell (Plugin-Muster)
     cfg.phase = "inference"  # verhindert Pretraining-Sub-Checkpoint-Ladung im Modell-Bau
