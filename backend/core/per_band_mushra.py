@@ -162,7 +162,6 @@ class PerBandMUSHRA:
         Returns:
             PerBandMUSHRA mit 24 Bark-Band-Scores + Metadaten
         """
-        from dataclasses import field as dc_field
 
         # Ensure audio is 1D
         if audio.ndim > 1:

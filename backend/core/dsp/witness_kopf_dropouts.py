@@ -202,9 +202,7 @@ def witness_kopf_dropouts(
         return None
     try:
         from scripts.train_witness_detektor import (  # pylint: disable=import-outside-toplevel
-            WitnessCRNN,
             lade_witness,
-            witness_rms_tensor,
         )
         from scripts.train_witness_kopf import WitnessKopf  # pylint: disable=import-outside-toplevel
 

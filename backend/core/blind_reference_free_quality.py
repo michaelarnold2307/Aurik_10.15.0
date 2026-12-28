@@ -30,7 +30,6 @@ Date: 2026-07-26
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 

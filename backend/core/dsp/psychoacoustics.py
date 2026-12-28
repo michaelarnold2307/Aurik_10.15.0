@@ -35,7 +35,6 @@ import logging
 import threading
 import warnings
 from dataclasses import dataclass
-from typing import cast
 
 import numpy as np
 from scipy import signal as _sp_signal

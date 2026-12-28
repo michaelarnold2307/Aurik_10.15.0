@@ -35,7 +35,7 @@ from typing import cast
 import numpy as np
 from scipy import signal as _spsig
 
-from backend.core.audio_layout import mono_mix, to_channels_first
+from backend.core.audio_layout import to_channels_first
 
 logger = logging.getLogger(__name__)
 

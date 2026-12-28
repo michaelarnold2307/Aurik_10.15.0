@@ -26,7 +26,6 @@ import logging
 from typing import Any
 
 import numpy as np
-import scipy.signal as signal
 
 logger = logging.getLogger(__name__)
 

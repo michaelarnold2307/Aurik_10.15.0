@@ -68,8 +68,6 @@ from backend.core.performance_guard import DeploymentMode, PerformanceGuard, Qua
 from backend.core.phase_contract_guard import (
     PhaseOutputShapeError,
     align_phase_output,
-    guard_phase_input,
-    guard_phase_output,
 )
 from backend.core.phase_skipping import PhaseSkipper
 from backend.core.phases.phase_interface import PhaseInterface
@@ -2370,7 +2368,6 @@ class UnifiedRestorerV3:
         material_key: optional material type for floor guarantee (v10.0.0).
         """
         from backend.core.audio_utils import apply_musical_gain_envelope as _amge  # §v10.101
-        from backend.core.audio_utils import safe_filtfilt
 
         return _amge(  # type: ignore[no-any-return]
             audio,
@@ -11158,7 +11155,7 @@ class UnifiedRestorerV3:
 
             # §v10.304 AST Instrument Context: Top-Instrumente für Phase-Steering speichern
             try:
-                from backend.core.ast_audio_set_classifier import AUDIOSET_LABELS, get_ast_classifier
+                from backend.core.ast_audio_set_classifier import get_ast_classifier
 
                 _ast_ctx = get_ast_classifier()
                 if _ast_ctx.is_loaded() and not getattr(self, "_restoration_context", {}).get("ast_instruments"):
@@ -14845,7 +14842,7 @@ class UnifiedRestorerV3:
         # §v10.304: Chain-Depth-adaptives Brightness-Target
         try:
             from backend.core.anti_muffling_pass import AntiMufflingPass
-            from backend.core.post_processing_gate import PostProcessingGate, get_post_processing_gate
+            from backend.core.post_processing_gate import get_post_processing_gate
 
             _amp_depth = int(getattr(self, "_restoration_context", {}).get("transfer_chain_depth", 1))
             _amp_result = get_post_processing_gate().apply(
@@ -38461,7 +38458,7 @@ class UnifiedRestorerV3:
                             # Diese Korrektur eliminiert die strukturelle 52%-Wirkungs-Bremse
                             # für ALLE Import-Songs (depth≥1), nicht nur Kassetten.
                             try:
-                                from backend.core.signal_flow_tracer import get_hallucination_guard_threshold
+                                pass
 
                             except Exception:
                                 logger.warning(

@@ -27,14 +27,12 @@ Version: 2.0.0
 from __future__ import annotations
 
 import logging
-import os
 import time
 
 import numpy as np
 import scipy.signal as sig
 
 from backend.core.audio_utils import to_channels_last
-from backend.core.ml_model_readiness import check_ml_model_ready
 
 from .phase_interface import PhaseCategory, PhaseInterface, PhaseMetadata, PhaseResult
 

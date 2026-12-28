@@ -19,7 +19,7 @@ Integration:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 # ── Physikalische Limiten pro Trägermedium ────────────────────────────────
 # Quellen: IEC 60094 (Tape), ITU-R BS.468 (Noise), AES E-Library (Vinyl),

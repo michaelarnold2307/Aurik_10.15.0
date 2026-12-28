@@ -13,8 +13,6 @@ Vorteil: 20-30 Epochen statt 500+ — 95% weniger Training.
 from __future__ import annotations
 
 import argparse
-import math
-import os
 import random
 import sys
 import time
@@ -24,7 +22,6 @@ import librosa
 import numpy as np
 import soundfile as sf
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 

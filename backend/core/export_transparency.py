@@ -16,8 +16,7 @@ gespeichert und von der GUI im Export-Dialog angezeigt.
 from __future__ import annotations
 
 import logging
-import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np

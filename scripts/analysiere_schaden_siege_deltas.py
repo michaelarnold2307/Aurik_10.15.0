@@ -21,7 +21,6 @@ Report-only, deterministisch (§G5 (copilot-instructions.md)), CPU-sparsam
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np

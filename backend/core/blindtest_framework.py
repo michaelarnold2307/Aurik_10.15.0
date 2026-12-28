@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import logging
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -128,7 +127,6 @@ class BlindTestFramework:
         Returns:
             BlindTestResult mit Qualitätsbewertung und Verbesserung.
         """
-        import numpy as np
 
         # Konvertiere zu float32 und mono
         _degraded = self._to_mono_float32(degraded)

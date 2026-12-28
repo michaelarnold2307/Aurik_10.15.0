@@ -71,7 +71,6 @@ Date: 15. Februar 2026
 """
 
 import logging
-import os
 import time
 from typing import Any
 

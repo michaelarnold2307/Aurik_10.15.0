@@ -22,7 +22,7 @@ der Bit-Identitäts-Test (tests/unit/test_pyin_viterbi_fast.py) pinnt
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 

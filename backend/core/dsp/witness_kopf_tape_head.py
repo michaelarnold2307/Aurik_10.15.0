@@ -149,7 +149,6 @@ def witness_kopf_tape_head_level_dip(
         logger.warning("Witness-Kopf tape_head_level_dip: sr=%d ungültig — Ersatzpfad.", sample_rate)
         return None
     try:
-        from scripts.train_witness_detektor import WitnessCRNN  # pylint: disable=import-outside-toplevel
         from scripts.train_witness_kopf import WitnessKopf  # pylint: disable=import-outside-toplevel
 
         x = np.asarray(audio, dtype=np.float32)

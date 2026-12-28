@@ -18,7 +18,7 @@ Referenz: Spec 08 §11 Softwareschichten-Architektur.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -172,7 +172,6 @@ def get_medium_classifier_fn():
     Signatur-kompatibel zu ``classify_medium(mono_audio, sr)`` für Altaufrufer,
     intern jedoch detector-only (kein direkter MediumClassifier-Aufruf).
     """
-    import numpy as np
 
     from forensics.medium_detector import get_medium_detector as _get_md  # type: ignore[import]
 

@@ -23,7 +23,7 @@ Migration aus hartcodierten Konstanten:
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from backend.core.calibration_context import CalibrationContext, get_calibration_context

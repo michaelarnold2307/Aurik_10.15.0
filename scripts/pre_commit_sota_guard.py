@@ -12,9 +12,7 @@ Exit 0 wenn sauber, Exit 1 bei Verstößen.
 """
 
 import ast
-import importlib
 import logging
-import os
 import re
 import sys
 from pathlib import Path

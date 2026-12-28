@@ -29,10 +29,8 @@ Aufruf:
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import os
-import sys
 
 import numpy as np
 from scipy.io import wavfile

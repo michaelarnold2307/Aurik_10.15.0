@@ -13,9 +13,6 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Any
-
-import numpy as np
 
 logger = logging.getLogger(__name__)
 

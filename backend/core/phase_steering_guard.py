@@ -308,7 +308,6 @@ def wrap_steering(engine: PhaseSteeringEngine, original_fn):
 
     def _steered_phase_call(self, phase, audio, **kwargs):
         """Gesteuerter Phase-Call mit HPE-Messung und Steering."""
-        import types as _types
 
         phase_name = str(getattr(phase, "phase_id", getattr(phase, "__name__", "?")))
         strength = float(kwargs.get("strength", 1.0))

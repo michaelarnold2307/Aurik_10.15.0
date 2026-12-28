@@ -17,7 +17,6 @@ Usage:
 
 import argparse
 import random
-import sys
 from pathlib import Path
 
 import librosa

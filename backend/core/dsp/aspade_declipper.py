@@ -44,9 +44,6 @@ import torch
 import torch.nn as nn
 
 from backend.core import audio_layout
-from backend.core.masking_stop_criterion import (
-    masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel: Defekt < Maske −6 dB)
-)
 
 logger = logging.getLogger(__name__)
 

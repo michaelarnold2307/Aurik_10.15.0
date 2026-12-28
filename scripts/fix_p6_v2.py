@@ -11,7 +11,6 @@ import os
 import py_compile
 import re
 import subprocess
-import sys
 
 NORMALIZER = "_mk = material.value if isinstance(material, MaterialType) else material  # §v10.113"
 

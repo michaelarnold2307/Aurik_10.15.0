@@ -6,8 +6,7 @@ Erweitert PhaseImpactPredictor: Statt apply/skip → [0.87, 0.45, 0.12, 0.91, 0.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 

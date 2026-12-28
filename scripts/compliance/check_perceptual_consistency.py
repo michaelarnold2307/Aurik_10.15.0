@@ -13,7 +13,6 @@ Exit-Codes: 0 = OK, 1 = Fehler (Block), 2 = Warnung (Non-Blocking)
 
 import glob
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

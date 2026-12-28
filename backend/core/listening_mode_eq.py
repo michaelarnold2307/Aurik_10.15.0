@@ -23,7 +23,7 @@ import logging
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.signal import butter, sosfilt, sosfiltfilt
+from scipy.signal import butter, sosfiltfilt
 
 logger = logging.getLogger(__name__)
 

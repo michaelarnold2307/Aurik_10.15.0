@@ -424,7 +424,6 @@ def load_core(device) -> object:
     Lazy-Singleton-API dort ist GPU-only — hier wird der Builder direkt auf
     dem Ziel-Device benutzt (Training braucht vollen Parameter-Zugriff).
     """
-    import torch
 
     from backend.core.dsp import banquet_torch_rocm as btr
 

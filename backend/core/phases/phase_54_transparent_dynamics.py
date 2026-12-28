@@ -56,7 +56,6 @@ Date: 16. Februar 2026
 
 import logging
 import math
-import os
 import time
 
 import numpy as np

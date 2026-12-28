@@ -38,7 +38,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import logging
 import math
@@ -46,7 +45,6 @@ import os
 import random
 import sys
 import tempfile
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
@@ -81,7 +79,7 @@ from backend.core.training_artifacts import (
 from backend.core.training_artifacts import (
     system_mem_available_gb as _system_mem_available_gb,
 )
-from models.cantus.cantus_model import CantusModel, create_cantus
+from models.cantus.cantus_model import create_cantus
 
 logger = logging.getLogger(__name__)
 

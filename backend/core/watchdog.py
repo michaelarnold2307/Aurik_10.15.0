@@ -14,7 +14,6 @@ from __future__ import annotations
 import faulthandler
 import logging
 import threading
-import time
 
 logger = logging.getLogger(__name__)
 

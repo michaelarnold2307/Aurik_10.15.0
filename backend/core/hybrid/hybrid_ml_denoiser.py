@@ -36,8 +36,6 @@ Date: 16. Februar 2026
 """
 
 import logging
-import os
-import tempfile
 import time
 from dataclasses import dataclass
 from enum import Enum
@@ -527,7 +525,7 @@ class HybridMLDenoiser:
             audio = np.mean(audio, axis=0)
 
         # High-pass filter to isolate noise
-        from scipy.signal import butter, filtfilt  # pylint: disable=import-outside-toplevel
+        from scipy.signal import butter  # pylint: disable=import-outside-toplevel
 
         b, a = cast(tuple[np.ndarray, np.ndarray], butter(4, 0.3, btype="high", output="ba"))
         # filtfilt requires at least padlen+1 = 15+1 samples; fall back to RMS on short clips

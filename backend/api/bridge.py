@@ -67,7 +67,6 @@ Referenz: Spec 08 §11 Softwareschichten-Architektur.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from typing import TYPE_CHECKING, Any
 
@@ -85,23 +84,16 @@ logger = logging.getLogger(__name__)
 
 # §G9 (copilot-instructions.md): Re-Exports aus bridge_infrastructure (D-K3-138)
 from backend.api.bridge_infrastructure import (
-    get_artist_fingerprint_store,
     get_deferred_refinement_job_class,
-    get_era_completion,
     get_era_medium_constraint,
     get_ml_memory_budget,
     get_ml_memory_budget_import_status,
     get_ml_memory_budget_status,
     get_model_downloader,
     get_plugin_lifecycle_manager,
-    get_plugin_registry,
-    get_presence_embedding,
-    get_preview_mode,
     get_recovery_checkpoint_fns,
-    get_rollback_sanity_guard,
     get_save_checkpoint_fn,
     warmup_models_background,
-    warmup_rocm,
 )
 
 # N11-Konsolidierung 2026-12-11: AST-identische Re-Exports aus bridge_audio (D-K3-153)
@@ -110,18 +102,13 @@ from .bridge_audio import (
     get_audio_exporter_status,
     get_cleanup_after_file_fn,
     get_clipping_classifier,
-    get_live_preview,
     get_load_audio_fn,
     get_lyrics_guided_enhancement_fn,
     get_pipeline_health_state_enum,
     get_stem_remix_balancer_fn,
-    inject_cd_noise_profile,
-    limit_quiet_edge_boost,
     normalize_pipeline_health_state,
-    prepare_export_audio,
 )
 from .bridge_cache import (
-    _AnalysisLruCache,
     cache_defect_result,
     cache_era_genre_result,
     cache_medium_result,
@@ -147,19 +134,15 @@ from .bridge_core import (
     get_medium_classifier_fn,
     get_medium_detector,
     get_medium_type_enum,
-    get_ml_device_manager,
     get_processing_mode_enum,
     get_quality_mode,
     get_restorability_estimator_class,
     get_restorer_classes,
-    get_unified_restorer_v3_instance,
-    is_preview_mode,
     normalize_user_mode,
 )
 
 # N11-Konsolidierung 2026-12-11: AST-identische Re-Exports aus bridge_export (D-K3-153)
 from .bridge_export import (
-    build_export_metadata,
     export_guard,
     get_export_transparency,
     validate_export_quality,
@@ -169,13 +152,9 @@ from .bridge_export import (
 from .bridge_pipeline import (
     get_guard_report,
     get_new_crash_reports,
-    get_pipeline_ab_snapshots,
-    get_pipeline_trace,
     get_repair_plan_consent,
     get_restoration_bericht,
-    install_crash_handler,
     mark_crash_reports_seen,
-    run_album_consistency_pass,
 )
 
 # N11-Konsolidierung 2026-12-11: AST-identische Re-Exports aus bridge_quality (D-K3-153)
@@ -1007,7 +986,6 @@ def get_layman_summary(result: Any) -> dict[str, Any]:
         'quality_detail', 'recommendation', 'icon', 'fun_fact', 'stats'
     """
     import random as _random
-    import time as _time
 
     insights = get_experience_insights(result)
 

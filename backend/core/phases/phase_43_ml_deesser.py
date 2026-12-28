@@ -39,7 +39,6 @@ from __future__ import annotations
 
 # v10.101 SOTA: Bark-kalibrierte Sibilanz-Erkennung, Pipeline-Gates geschützt.
 import logging
-import os
 import time
 
 import numpy as np

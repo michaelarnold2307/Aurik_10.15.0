@@ -26,7 +26,6 @@ Exit 1 bei jedem Verstoß. Kein Mutator — nur Prüfung.
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent.parent

@@ -29,7 +29,6 @@ Aktivierungsgate: panns_singing ≥ 0.25 AND (ΔHNR > 2.5 OR |tilt_delta| > 1.5)
 from __future__ import annotations
 
 import logging
-import os
 import threading
 import time
 from typing import Any

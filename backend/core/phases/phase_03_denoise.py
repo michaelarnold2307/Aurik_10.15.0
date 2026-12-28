@@ -66,7 +66,6 @@ Date: 15. Februar 2026
 """
 
 import logging
-import os
 import time
 from typing import Any
 
@@ -83,7 +82,6 @@ from ._denoise_algorithms import (
     apply_gain_gradient_phase_correction,
     apply_masking_gate,
     apply_multiband_gate,
-    compute_adaptive_guard_profile,
     compute_erb_bands,
     compute_omlsa_gain,
     compute_salience_g_floor,
@@ -95,7 +93,6 @@ from ._denoise_algorithms import (
 
 # ── Extracted helpers & algorithms ────────────────────────────────────────────
 from ._denoise_helpers import (
-    ERA_DECADE_KNOTS,
     _determine_era_nr_routing,
     decade_strength_multiplier,
 )
@@ -2014,8 +2011,6 @@ class DenoisePhase(PhaseInterface):
                 # Die gated-RMS-Erhaltung kann breitbandige ML-Artefakt-Energie
                 # unterhalb des Gates übersehen → naive RMS-Ratio entscheidet.
                 try:
-                    from backend.core.audio_layout import mono_mix as _mm_guard03b
-
                     _in_b = _mm_guard03(np.asarray(audio, dtype=np.float32))
                     _out_b = _mm_guard03(np.asarray(ml_result.audio, dtype=np.float32))
                     if _in_b.shape == _out_b.shape and _in_b.size > 512:

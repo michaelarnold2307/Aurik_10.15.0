@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 
 import argparse
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -85,7 +84,7 @@ def generate_training_data(num_samples: int = 10_000, cache_dir: str | None = No
         X: (num_samples, 512) CLAP embeddings
         y: (num_samples,) integer labels [0..15]
     """
-    from backend.core.forensics.dataset_generator import DatasetGenerator, SyntheticSample
+    from backend.core.forensics.dataset_generator import DatasetGenerator
     from backend.core.forensics.signatures import MediaType
     from plugins.laion_clap_plugin import get_laion_clap
 

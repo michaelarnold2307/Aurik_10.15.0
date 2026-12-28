@@ -932,7 +932,6 @@ class UnifiedAudioEnhancer:
 
     def _enhance_clarity(self, audio: np.ndarray, amount: float) -> np.ndarray:
         """Eigenentwicklung: Clarity enhancement via adaptive EQ."""
-        from scipy import signal
 
         # Mid-high boost (2-8 kHz) for clarity
         # Design parametric EQ
@@ -967,7 +966,6 @@ class UnifiedAudioEnhancer:
 
     def _enhance_presence(self, audio: np.ndarray, amount: float) -> np.ndarray:
         """Eigenentwicklung: Presence enhancement via high-frequency emphasis."""
-        from scipy import signal
 
         # High-shelf boost (> 6 kHz)
         cutoff = 6000  # Hz

@@ -44,8 +44,6 @@ def _estimate_vram_mb(config: MLEngineConfig) -> int | None:
         return None
     try:
         if provider == "cuda":
-            import onnxruntime as ort  # type: ignore
-
             # CUDA-VRAM via onnxruntime ist begrenzt — Fallback auf Treiber-API
             return None  # onnxruntime exponiert VRAM nicht direkt
         if provider in ("rocm", "mps", "directml"):

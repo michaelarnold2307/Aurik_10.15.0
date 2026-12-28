@@ -73,7 +73,6 @@ import contextlib
 import logging
 import os  # §v10.105 module-level (prevents UnboundLocalError)
 import time
-from pathlib import Path
 from typing import Any
 
 import numpy as np

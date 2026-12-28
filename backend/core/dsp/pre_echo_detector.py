@@ -24,10 +24,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 import scipy.signal as sps
 
-from backend.core.masking_stop_criterion import (
-    masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel: Defekt < Maske −6 dB)
-)
-
 if TYPE_CHECKING:
     pass
 

@@ -32,7 +32,6 @@ Determinismus (§G5 (GEBOTE.md)): keine Zufallszahlen, keine Zeitstempel.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from typing import Any
 
 import numpy as np

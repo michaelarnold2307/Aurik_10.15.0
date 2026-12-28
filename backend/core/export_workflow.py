@@ -20,7 +20,6 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 from backend.core.audio_layout import to_samples_first
 from backend.core.defect_audibility_gate import enforce_audibility_evidence

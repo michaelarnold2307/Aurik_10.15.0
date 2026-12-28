@@ -1447,7 +1447,6 @@ def run_pre_analysis(
                 try:
                     from backend.core.material_consensus import (
                         resolve_material_consensus,
-                        validate_material_era_consistency,
                     )
 
                     _consensus = resolve_material_consensus(

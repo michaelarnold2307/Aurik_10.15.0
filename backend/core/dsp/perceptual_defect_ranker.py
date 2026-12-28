@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 from backend.core.dsp.bark_lufs_util import (
     BARK_EDGES_HZ,
     BARK_HEARING_THRESHOLD_DB,
-    N_GAMMATONE,
     measure_lufs_per_bark,
     split_into_gammatone_bands,
 )

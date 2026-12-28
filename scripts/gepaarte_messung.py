@@ -33,7 +33,6 @@ os.environ.setdefault("AURIK_FORCE_CPU", "1")
 os.environ.setdefault("AURIK_NO_RT_LIMIT", "1")
 
 from scripts.messe_kanalsatz_ab import (
-    KANALSAETZ_FLAGS,
     _paare_auswaehlen,
     _parse_flags,
 )

@@ -16,7 +16,6 @@ import logging
 logger = logging.getLogger(__name__)
 
 import ast
-import os
 import re
 import sys
 from collections.abc import Callable

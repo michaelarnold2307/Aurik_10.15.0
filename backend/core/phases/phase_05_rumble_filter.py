@@ -685,7 +685,6 @@ class RumbleFilterPhase(PhaseInterface):
         filtfilt applies filter forward+backward (zero phase, no settling artefact).
         Replaces previous causal Python-loop (α=0.995 → ~38 Hz, slow, causal artefact).
         """
-        from scipy.signal import filtfilt as _filtfilt_dc  # pylint: disable=import-outside-toplevel
 
         alpha = 0.9995  # 1 Hz cutoff @ 48 kHz
         b, a = [1.0, -1.0], [1.0, -alpha]

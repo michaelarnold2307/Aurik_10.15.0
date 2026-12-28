@@ -176,7 +176,7 @@ class VocalStyleProfiler:
                 return 0.0, 0.0
 
             f0_sr = 100.0  # 100 Hz (10 ms hop)
-            from scipy.signal import butter, filtfilt  # pylint: disable=import-outside-toplevel
+            from scipy.signal import butter  # pylint: disable=import-outside-toplevel
 
             lo = _VIBRATO_RATE_MIN_HZ / (f0_sr / 2.0)
             hi = _VIBRATO_RATE_MAX_HZ / (f0_sr / 2.0)

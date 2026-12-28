@@ -148,7 +148,7 @@ class TFSPreservationGuard:
         -------
         TFSResult with per-band coherence values.
         """
-        from scipy.signal import butter, filtfilt, hilbert
+        from scipy.signal import butter, hilbert
 
         orig_m = self._to_mono_f64(original)
         rest_m = self._to_mono_f64(restored)

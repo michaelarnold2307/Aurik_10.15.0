@@ -42,9 +42,6 @@ from typing import Any
 import numpy as np
 
 from backend.core import audio_layout, music_model_flags
-from backend.core.masking_stop_criterion import (
-    masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel: Defekt < Maske −6 dB)
-)
 
 logger = logging.getLogger(__name__)  # §III.7 (copilot-instructions.md)
 

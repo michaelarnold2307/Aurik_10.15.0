@@ -37,7 +37,6 @@ Version: 2.0.0 Professional
 """
 
 import logging
-import os
 import threading
 import time
 

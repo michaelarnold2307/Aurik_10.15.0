@@ -234,7 +234,6 @@ class ContentAwareProcessor:
         elif phoneme_type == "vowel_stressed":
             # LPC Burg Ord. 30–40 → F1–F4 → symmetric shelving ±2 semitones
             try:
-                from scipy.signal import filtfilt as _lge_filtfilt
                 from scipy.signal import lfilter
 
                 order = min(36, n // 4)  # Ord 30–40 preferred; cap for short segments

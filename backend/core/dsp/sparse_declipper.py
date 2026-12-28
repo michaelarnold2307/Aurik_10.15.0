@@ -15,10 +15,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend.core.masking_stop_criterion import (
-    masking_stop_criterion,  # §P1-Fix (D-K4-21a): Maskierungs-Stopp (Zielformel: Defekt < Maske −6 dB)
-)
-
 _NFFT = 2048
 _HOP = 512
 _ITER = 30

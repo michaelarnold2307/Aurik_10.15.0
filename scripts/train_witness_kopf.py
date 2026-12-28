@@ -60,7 +60,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.train_witness_detektor import WitnessCRNN, lade_witness, witness_rms_tensor
+from scripts.train_witness_detektor import lade_witness, witness_rms_tensor
 
 MANIFEST = _ROOT / "data" / "klassen_paare" / "manifest.jsonl"
 OUT_BASE = _ROOT / "models" / "klassen_koepfe"

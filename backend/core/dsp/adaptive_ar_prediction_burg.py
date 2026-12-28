@@ -30,7 +30,7 @@ from typing import Any
 
 import numpy as np
 from scipy.linalg import convolution_matrix, lstsq
-from scipy.signal import fftconvolve, medfilt
+from scipy.signal import fftconvolve
 
 logger = logging.getLogger(__name__)
 

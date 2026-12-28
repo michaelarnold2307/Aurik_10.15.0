@@ -251,7 +251,6 @@ def _never_worsen_gate(
 
 def _decode_mel(model, mel, device):
     """Mel -> Waveform ueber den kanonischen Vocos-Pfad (vocos.pretrained.Vocos.decode)."""
-    import torch
 
     m = mel.to(device)
     if hasattr(model, "decode"):

@@ -443,8 +443,6 @@ class GenderDetector:
         IRGENDWO ein voiced Segment existiert).
         """
         try:
-            import librosa
-
             from backend.core.dsp.pyin_viterbi_fast import pyin_compat
 
             n = int(self.sr * max_seconds)
@@ -1113,7 +1111,6 @@ class BreathPreservingProcessor:
         artistic_breath = self._classify_breath_artistic(audio, breath_mask, characteristics)
         try:
             from backend.core.transient_breath_processor import (
-                classify_breath_frame,
                 process_breath_transient_aware,
             )
 

@@ -468,7 +468,6 @@ class MertMushraProxy:
         try:
             from plugins.panns_plugin import (  # pylint: disable=import-outside-toplevel
                 get_loaded_panns_plugin,
-                get_panns_plugin,
             )
 
             panns = get_loaded_panns_plugin()
@@ -487,7 +486,6 @@ class MertMushraProxy:
         # Try FCPE next (no model load — only if already in memory)
         try:
             from plugins.fcpe_plugin import (  # pylint: disable=import-outside-toplevel
-                get_fcpe_plugin,
                 get_loaded_fcpe_plugin,
             )
 
@@ -923,7 +921,6 @@ class MertMushraProxy:
             logger.warning("§3.6 speichern: keine kalibrierten Gewichte zum Speichern")
             return None
 
-        import hashlib
         import json as _json
         from datetime import datetime, timezone
 

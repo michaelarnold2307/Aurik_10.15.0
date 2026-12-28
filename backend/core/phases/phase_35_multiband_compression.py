@@ -64,7 +64,6 @@ import logging
 import time
 
 import numpy as np
-from scipy import signal
 
 from backend.core.audio_utils import compute_gated_rms_linear, to_channels_last
 from backend.core.defect_scanner import MaterialType

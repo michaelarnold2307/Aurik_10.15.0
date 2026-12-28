@@ -6,7 +6,6 @@ Reproduzierbarkeit. Exit 0 wenn alle Garantien erfüllt, Exit 1 bei Verstößen.
 Usage: python3 scripts/pre_commit_reproducibility_guard.py [file ...]
 """
 
-import ast
 import logging
 import re
 import sys

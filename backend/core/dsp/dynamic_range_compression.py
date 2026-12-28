@@ -66,7 +66,6 @@ def _compress_band(signal: np.ndarray, threshold_dbfs: float, ratio: float) -> n
 # Adaptive Parameter‑Auswahl basierend auf LUFS und Roughness
 from typing import cast
 
-from .loudness_meter import compute_loudness
 from .zwicker_metrics import compute_roughness_asper
 
 

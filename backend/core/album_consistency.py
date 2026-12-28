@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 import numpy as np
-from scipy import signal as scipy_signal
 
 from backend.core.audio_layout import to_samples_first
 

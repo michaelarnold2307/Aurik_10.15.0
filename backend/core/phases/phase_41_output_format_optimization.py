@@ -58,12 +58,10 @@ Date: February 2026
 """
 
 import logging
-import os
 import time
 from math import gcd
 
 import numpy as np
-from scipy import signal
 
 from backend.core.audio_utils import (
     apply_musical_gain_envelope,

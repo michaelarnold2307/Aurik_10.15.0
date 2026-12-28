@@ -89,8 +89,6 @@ def _estimate_f0_median(mono: np.ndarray, sr: int) -> float | None:
 
     # pYIN-Fallback (§PERF-R8: pyin_compat — bit-identisch, mit librosa-Fallback)
     try:
-        import librosa  # type: ignore[import]
-
         from backend.core.dsp.pyin_viterbi_fast import pyin_compat
 
         f0_pyin, voiced_flag, _ = pyin_compat(
@@ -325,8 +323,6 @@ def detect_vocal_register_temporal(
         if len(voiced_f0) < 2:
             # Fallback pYIN (§PERF-R8: pyin_compat — bit-identisch)
             try:
-                import librosa  # type: ignore[import]
-
                 from backend.core.dsp.pyin_viterbi_fast import pyin_compat
 
                 f0_p, vf, _ = pyin_compat(seg, fmin=50.0, fmax=1000.0, sr=sr, frame_length=min(2048, seg_len))

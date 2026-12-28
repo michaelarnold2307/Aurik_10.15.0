@@ -154,7 +154,6 @@ def _cv_evaluate(model: Any, X: np.ndarray, y: np.ndarray, labels: list[str]) ->
 def main() -> int:
     import joblib
     from sklearn.ensemble import RandomForestClassifier
-    from sklearn.linear_model import LogisticRegression
 
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     items = golden["items"]

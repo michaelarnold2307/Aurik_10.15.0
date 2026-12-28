@@ -955,7 +955,7 @@ class WowFlutterFix(PhaseInterface):
                 # das bei Kassetten/Tapes auch ohne messbare Tonhöhenschwankung auftritt.
                 if _effective_strength > 0.0:
                     try:
-                        from scipy.signal import butter, filtfilt
+                        from scipy.signal import butter
 
                         # §v10.14.1 Transient-preserving Envelope Stabilizer:
                         # Die ursprüngliche Implementierung (8 Hz Cutoff, 60% Blend)

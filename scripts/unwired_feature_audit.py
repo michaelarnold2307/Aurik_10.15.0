@@ -6,9 +6,6 @@ genutzt werden — obwohl sie verfügbar und für die Phase relevant sind.
 Usage: PYTHONPATH=. python3 scripts/unwired_feature_audit.py
 """
 
-import os
-import re
-import sys
 from pathlib import Path
 from typing import Any
 

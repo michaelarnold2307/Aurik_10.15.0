@@ -325,7 +325,6 @@ class ReflectiveListeningPass:
 
     def _apply_corrections(self, audio: np.ndarray, sr: int, issues: list[RLPIssue], material: str) -> np.ndarray:
         """Wendet Mikro-Korrekturen an — kumulativ, aber mit strengen Limits."""
-        from scipy import signal as scipy_signal
 
         arr = np.asarray(audio, dtype=np.float64).copy()
         # §III RLP-last: Die Korrektur-Filter (SOS, Ordnung 2–4) brauchen

@@ -205,7 +205,6 @@ def phase_vocoder_timestretch_fast(
     interpolation (sinc kernel, kaiser window) instead of np.interp.
     Falls back to the full STFT phase vocoder if audio is short or stretch is small.
     """
-    from scipy.signal import resample_poly as _resample_poly
 
     audio_f = np.asarray(audio, dtype=np.float32)
     n_samples = len(audio_f)

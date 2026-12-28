@@ -47,7 +47,6 @@ Version: 2.0.0 Professional
 """
 
 import logging
-import os
 import time
 from typing import Any
 

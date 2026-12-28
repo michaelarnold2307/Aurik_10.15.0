@@ -18,7 +18,6 @@ Artifacts"; Godsill & Rayner (1998) "Digital Audio Restoration".
 from __future__ import annotations
 
 import logging
-import os
 import time as _time
 
 import numpy as np

@@ -12,8 +12,7 @@ Empfehlung zurück: APPLY, REDUCE, oder SKIP.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from pathlib import Path
+from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)

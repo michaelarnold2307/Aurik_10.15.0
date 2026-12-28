@@ -26,7 +26,6 @@ import logging
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy import signal as _scipy_signal
 
 logger = logging.getLogger(__name__)
 

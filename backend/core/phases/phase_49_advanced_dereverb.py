@@ -49,7 +49,6 @@ Version: 3.0.0 (scipy.signal.stft/istft, kein np.fft.rfft mehr)
 from __future__ import annotations
 
 import logging
-import os
 import time
 
 import numpy as np

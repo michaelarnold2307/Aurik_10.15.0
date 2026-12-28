@@ -29,10 +29,9 @@ from typing import cast
 import numpy as np
 
 # ── Imports der bestehenden Guards ────────────────────────────────────────
-from backend.core.dsp.hnr_guard import check_hnr_delta, compute_hnr
-from backend.core.dsp.lpc_formant_tracker import check_formant_shift_db, resolve_jnd_tolerance_db
+from backend.core.dsp.hnr_guard import check_hnr_delta
+from backend.core.dsp.lpc_formant_tracker import check_formant_shift_db
 from backend.core.dsp.vibrato_guard import (
-    VIBRATO_MAX_REDUCTION_PCT,
     VibratoDepthResult,
     check_vibrato_depth_preservation,
 )

@@ -41,7 +41,6 @@ import numpy as np
 from backend.core.lyrics_guided_enhancement import (  # canonical (§dedup)
     ContentAwareProcessor,
     LyricsTranscriptionResult,
-    WordTimestamp,
 )
 
 # Duck-typed Stubs: Der Processor benötigt nur diese Attribute, keine konkrete Plugin-Klasse.

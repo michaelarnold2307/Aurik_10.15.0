@@ -188,7 +188,6 @@ def main() -> int:
     gan = _build_gan(ckpt)
     shim = globals()["_shim"]
     torch_mod = sys.modules.get("torch") or __import__("torch")
-    import soundfile as sf
 
     # Test-Vocals → WAV (22,05 kHz) über die F2-Datenfunktion.
     f2_spec = importlib.util.spec_from_file_location("f2", str(_ROOT / "scripts" / "train_gacela_vocal_inpaint.py"))

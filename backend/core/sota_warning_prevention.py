@@ -25,7 +25,6 @@ def initialize_warning_filters():
     WICHTIG: Diese Filter MÜSSEN vor allen ML/DSP Imports laufen!
     Nutzen wir simplefilter für SOFORTIGE Wirkung.
     """
-    import sys
 
     # CRITICAL: Set this IMMEDIATELY before any other imports
     # This catches warnings DURING module initialization
@@ -175,7 +174,6 @@ def configure_audio_processing_safeguards():
     """
 
     # Validate input/output audio shapes
-    import numpy as np
 
     def validate_audio_shape(audio, sr, max_duration_s=7200):
         """Ensure audio shape is valid."""

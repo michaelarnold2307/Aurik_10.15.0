@@ -33,7 +33,6 @@ Version: 2.0.0 (keine ML-Import-Abhängigkeit)
 from __future__ import annotations
 
 import logging
-import os
 import time
 
 import numpy as np

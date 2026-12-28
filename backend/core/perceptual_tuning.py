@@ -26,10 +26,6 @@ Drei Stufen der Wahrnehmungs-Optimierung für maximalen Wohlklang:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
-from typing import ClassVar
-
-import numpy as np
 
 
 def _default_transfer_chain_depth() -> int:

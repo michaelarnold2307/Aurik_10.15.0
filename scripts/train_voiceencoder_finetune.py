@@ -26,12 +26,11 @@ import json
 import logging
 import math
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import butter, lfilter, resample_poly, sosfilt
+from scipy.signal import butter, resample_poly, sosfilt
 
 logger = logging.getLogger(__name__)
 

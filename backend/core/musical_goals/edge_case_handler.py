@@ -397,7 +397,7 @@ class EdgeCaseHandler:
         Detects clicks, pops, crackles using high-pass filtered energy spikes.
         """
         # High-pass filter to isolate transients/defects
-        from scipy.signal import butter, filtfilt
+        from scipy.signal import butter
 
         nyquist = sr / 2
         cutoff = min(8000, nyquist - 100)
@@ -505,7 +505,7 @@ class EdgeCaseHandler:
 
     def _detect_rumble(self, audio: np.ndarray, sr: int) -> bool:
         """Erkennt low-frequency rumble (< 50 Hz)."""
-        from scipy.signal import butter, filtfilt
+        from scipy.signal import butter
 
         nyquist = sr / 2
         cutoff = min(50, nyquist - 10)
@@ -519,7 +519,7 @@ class EdgeCaseHandler:
 
     def _detect_hiss(self, audio: np.ndarray, sr: int) -> bool:
         """Erkennt high-frequency hiss (> 6 kHz)."""
-        from scipy.signal import butter, filtfilt
+        from scipy.signal import butter
 
         nyquist = sr / 2
         cutoff = min(6000, nyquist - 100)
@@ -535,7 +535,7 @@ class EdgeCaseHandler:
     def _detect_crackles(self, audio: np.ndarray, sr: int) -> bool:
         """Erkennt crackles (rapid impulses)."""
         # Detect rapid zero-crossings in high-pass filtered signal
-        from scipy.signal import butter, filtfilt
+        from scipy.signal import butter
 
         nyquist = sr / 2
         b, a = cast(tuple[np.ndarray, np.ndarray], butter(4, 4000 / nyquist, btype="high", output="ba"))

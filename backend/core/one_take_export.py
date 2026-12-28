@@ -85,7 +85,7 @@ class OneTakeExport:
         Returns:
             OneTakeResult mit export-bereitem Audio.
         """
-        from backend.core.export_quality_gate import ExportQualityGate, ExportQualityResult
+        from backend.core.export_quality_gate import ExportQualityGate
 
         result = OneTakeResult(audio=audio)
         current = np.asarray(audio, dtype=np.float64)

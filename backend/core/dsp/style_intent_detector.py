@@ -181,7 +181,6 @@ class StyleIntentDetector:
 
     def _extract_f0_pyin(self, audio: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
         """F0 via pYIN — §PERF-R8: pyin_compat (band-begrenztes Viterbi, bit-identisch)."""
-        import librosa  # type: ignore[import]  # pylint: disable=import-outside-toplevel
 
         from backend.core.dsp.pyin_viterbi_fast import pyin_compat
 
