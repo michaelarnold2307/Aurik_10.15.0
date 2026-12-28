@@ -260,6 +260,15 @@ def _isolate_phase0_cache():
     try:
         yield
     finally:
+        # PLM-Singleton wiederherstellen (geteilter Zustand, §G5 (copilot-instructions.md))
+        try:
+            from backend.core import plugin_lifecycle_manager as _plm
+
+            if _old_plm_instance is not None:
+                _plm._instance = _old_plm_instance
+        except (ImportError, NameError, AttributeError):
+            pass
+        gc.collect()
         # Cache-Verzeichnis aueraeumen
         shutil.rmtree(_tmp, ignore_errors=True)
 
