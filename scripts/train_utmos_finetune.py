@@ -84,7 +84,8 @@ def main() -> int:
     cfg.split.seed = args.seed  # type: ignore[attr-defined]
     # §P1-Fix (2026-12-28): Val-Set vergroessern fuer aussagekraeftige Korrelationen
     # (NaN bei zu kleinem Val-Set, §V6 (copilot-instructions.md))
-    cfg.num_folds = 3  # Weniger Folds = groessere Val-Sets
+    cfg.num_folds = 2  # §P1-Fix (2026-12-28): Weniger Folds fuer kleine Klassen
+    # (least populated class has only 2 members, sklearn Warnung §V6 (copilot-instructions.md))
     cfg.fold = args.fold
     cfg.weight = None  # keine interne Ladung — wir laden manuell (Plugin-Muster)
     cfg.phase = "inference"  # verhindert Pretraining-Sub-Checkpoint-Ladung im Modell-Bau
