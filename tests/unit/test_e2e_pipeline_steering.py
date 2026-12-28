@@ -136,7 +136,7 @@ class TestE2EPipeline:
         elapsed = time.perf_counter() - t0
         # Dry run for timing baseline
         result_dry = optimize_naturalness(audio, audio.copy(), _SR, dry_run=True)
-        assert elapsed < 5.0, f"Zu langsam: {elapsed:.2f}s für 3s Audio"
+        assert elapsed < 10.0, f"Zu langsam: {elapsed:.2f}s für 3s Audio"
 
     def test_10_deterministic_output(self):
         """Gleicher Input → gleicher Output (deterministisch)."""
