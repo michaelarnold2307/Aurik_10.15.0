@@ -605,6 +605,6 @@ bereits abgelehnte Reparaturkerne bleiben nach D-K3-154 ausgeschlossen.
 > Beobachtungen): im jeweiligen Report dokumentiert; ohne Code-Eingriff
 > (z. B. SPSC-Ring-Ordering = ARM-Hinweis, Timeout-Nebenläufigkeit) — bei
 > Bedarf als eigene Welle nach Sweep-Green.
-| D-K3-189 | **use_witness_kanal_1** — Witness-Kanal 1 (Buchung) | K3 | musik | Flag im Flag-Registry, keine Traeger-Zeile (2026-12-28) | offen | Traeger-Zeile ergaenzen |  |
-| D-K3-190 | **use_witness_kanal_2** — Witness-Kanal 2 (Buchung) | K3 | musik | Flag im Flag-Registry, keine Traeger-Zeile (2026-12-28) | offen | Traeger-Zeile ergaenzen |  |
+| D-K3-189 | **use_witness_kanal_1** — Witness-Kanal 1 (Buchung) | K3 | musik | `backend/core/music_model_flags.py` (Flag-Registry, keine Traeger-Zeile 2026-12-28) | offen | Traeger-Zeile ergaenzen | `backend/core/music_model_flags.py` |
+| D-K3-190 | **use_witness_kanal_2** — Witness-Kanal 2 (Buchung) | K3 | musik | `backend/core/music_model_flags.py` (Flag-Registry, keine Traeger-Zeile 2026-12-28) | offen | Traeger-Zeile ergaenzen | `backend/core/music_model_flags.py` |
 | D-K3-188 | **Flag-Buchung `use_flashsr_f4_residual` (D-K3-94 Residual-F4-Hochband-Blend)** — Buchung nach D-K4-12/P3 | K3 | musik | Schalter `backend/core/music_model_flags.py` (Default AUS = bit-identisch), Pins `tests/unit/test_dk3_94_flashsr_residual.py`; Residual-Konsum existiert noch nicht — begründete Ausnahme im Flag-Wirkungs-Gate §V7 (copilot-instructions.md) | offen | Residual-Pfad-Verdrahtung + Flip-Test; danach AUSNAHMEN streichen | `backend/core/music_model_flags.py`, `tests/unit/test_dk3_94_flashsr_residual.py`, `scripts/flag_wirkung_gate.py`  Hoer-Probe vorbereitet 2026-12-27 (data/hoerproben_sota_2026/, Beleg 2026-12-27_hoerproben_sota_beleg.jsonl) |

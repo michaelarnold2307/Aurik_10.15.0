@@ -294,7 +294,7 @@ class TestEraAdaptiveFusion:
 # 4. Phase-03 Denoise: Material profiles + smooth decade modulation
 # ═══════════════════════════════════════════════════════════════════════════════
 
-from backend.core.phases._denoise_helpers import ERA_DECADE_KNOTS
+from backend.core.phases._denoise_helpers import ERA_DECADE_KNOTS, decade_strength_multiplier
 from backend.core.phases.phase_03_denoise import DenoisePhase
 
 

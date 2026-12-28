@@ -48,7 +48,7 @@ LATEST_PT = CHECKPOINT_DIR / "mert_denoiser_latest.pt"
 
 
 class MERTFeatureExtractor:
-    def __init__(self, device="cuda"):
+    def __init__(self, device="auto"):
         import onnxruntime as ort
 
         model_path = _PROJECT / "models" / "mert" / "mert.onnx"
@@ -119,7 +119,7 @@ class MERTConditionedDecoder(nn.Module):
 
 
 class MERTDenoiser(nn.Module):
-    def __init__(self, device="cuda"):
+    def __init__(self, device="auto"):
         super().__init__()
         self.device = device
         self.mert = MERTFeatureExtractor(device)

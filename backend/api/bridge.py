@@ -91,9 +91,11 @@ from backend.api.bridge_infrastructure import (
     get_ml_memory_budget_status,
     get_model_downloader,
     get_plugin_lifecycle_manager,
+    get_plugin_registry,
     get_recovery_checkpoint_fns,
     get_save_checkpoint_fn,
     warmup_models_background,
+    warmup_rocm,
 )
 
 # N11-Konsolidierung 2026-12-11: AST-identische Re-Exports aus bridge_audio (D-K3-153)
@@ -106,7 +108,10 @@ from .bridge_audio import (
     get_lyrics_guided_enhancement_fn,
     get_pipeline_health_state_enum,
     get_stem_remix_balancer_fn,
+    inject_cd_noise_profile,
+    limit_quiet_edge_boost,
     normalize_pipeline_health_state,
+    prepare_export_audio,
 )
 from .bridge_cache import (
     cache_defect_result,
@@ -134,10 +139,12 @@ from .bridge_core import (
     get_medium_classifier_fn,
     get_medium_detector,
     get_medium_type_enum,
+    get_ml_device_manager,
     get_processing_mode_enum,
     get_quality_mode,
     get_restorability_estimator_class,
     get_restorer_classes,
+    get_unified_restorer_v3_instance,
     normalize_user_mode,
 )
 
@@ -154,6 +161,7 @@ from .bridge_pipeline import (
     get_new_crash_reports,
     get_repair_plan_consent,
     get_restoration_bericht,
+    install_crash_handler,
     mark_crash_reports_seen,
 )
 

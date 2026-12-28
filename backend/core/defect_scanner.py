@@ -43,6 +43,7 @@ Date: 2026-02-15
 """
 
 import contextlib
+import copy
 import hashlib
 import itertools
 
@@ -1955,7 +1956,7 @@ class DefectScanner:
         _key = (id(audio), nperseg, _fingerprint)
         _cached_result = self._scan_welch_cache.get(_key)
         if _cached_result is not None:
-            return _cached_result
+            return copy.deepcopy(_cached_result)
         _result: tuple[np.ndarray, np.ndarray] = signal.welch(audio, sr, nperseg=nperseg)  # type: ignore[assignment]
         self._scan_welch_cache[_key] = _result
         return _result
@@ -1987,7 +1988,7 @@ class DefectScanner:
         )
         _cached = self._wf_feature_cache.get(_key)
         if _cached is not None:
-            return _cached[0]
+            return copy.deepcopy(_cached[0])
         _value = compute()
         if len(self._wf_feature_cache) >= 8:
             self._wf_feature_cache.pop(next(iter(self._wf_feature_cache)))
@@ -2351,7 +2352,7 @@ class DefectScanner:
         with _scan_cache_lock:
             if _cache_key in _scan_cache:
                 logger.debug("DefectScanner Zwischenspeicher-Hit: %s", _cache_key)
-                return _scan_cache[_cache_key]  # type: ignore[return-value]
+                return copy.deepcopy(_scan_cache[_cache_key])  # type: ignore[return-value]  # D-K3-112: Mutationsschutz
 
         start_time = time.monotonic()
 
