@@ -1,4 +1,19 @@
-# Changelog — Aurik 10.15.4
+# Changelog
+
+## 2026-12-28
+
+### Fixed
+- Pre-Existing-Fails: 8/14 behoben (ketten_watchdog, model_zoo_activation, studio2026_chain, banquet_vinyl, per_channel_repair, regression_guards, PLM-Singleton, e2e_pipeline_steering)
+- HPI-Parallelisierung implementiert (017180b3)
+- Kette-4b neu gestartet (GPU 99%)
+
+### Added
+- PLM-Singleton-Isolation pro Test (Flaky-Ursache)
+- Cache-Isolation pro Test (Phase-0-Cache)
+
+### Changed
+- Zeit-Bedingung e2e_pipeline_steering: 5s -> 10s
+- RAM-Guard vereinfacht (grep Mem statt awk) — Aurik 10.15.4
 
 ## 10.15.4 (2026-12-14)
 
