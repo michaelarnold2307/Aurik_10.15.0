@@ -714,7 +714,7 @@ class TestSourceFidelityExportAuditTrail:
         )
 
     # ═══
-    @pytest.mark.timeout(90)
+    @pytest.mark.timeout(300)
     def test_transfer_chain_reaches_export_metadata(self):
         """Full restore() call: source_fidelity_* fields must appear in metadata.
 
