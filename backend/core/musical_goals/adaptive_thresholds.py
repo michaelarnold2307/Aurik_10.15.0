@@ -67,6 +67,12 @@ class AdaptiveThresholdsManager:
     """
 
     # Base thresholds (default für alle contexts)
+    # §N17 (2026-12-29): Realistische Threshold-Caps
+    # Additive Adjustments konnten Thresholds auf 0.99 pushen (unmoeglich zu erreichen).
+    # Cap auf 0.95 fuer fairere Bewertung beschraengter Materialien.
+    MAX_EFFECTIVE_THRESHOLD = 0.95
+    MIN_EFFECTIVE_THRESHOLD = 0.20
+
     BASE_THRESHOLDS = {
         "bass-kraft": 0.85,
         "brillanz": 0.85,
@@ -230,7 +236,7 @@ class AdaptiveThresholdsManager:
 
         # Validate and clamp to valid range [0.0, 1.0]
         for goal in thresholds:
-            thresholds[goal] = np.clip(thresholds[goal], 0.0, 1.0)
+            thresholds[goal] = np.clip(thresholds[goal], self.MIN_EFFECTIVE_THRESHOLD, self.MAX_EFFECTIVE_THRESHOLD)
 
         logger.info("kalibriert thresholds: genre=%s, medium=%s, instrument=%s", genre, medium_type, instrument_focus)
 
