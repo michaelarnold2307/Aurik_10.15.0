@@ -114,6 +114,7 @@ from .bridge_audio import (
     prepare_export_audio,
 )
 from .bridge_cache import (
+    _AnalysisLruCache,
     cache_defect_result,
     cache_era_genre_result,
     cache_medium_result,
@@ -159,6 +160,7 @@ from .bridge_export import (
 from .bridge_pipeline import (
     get_guard_report,
     get_new_crash_reports,
+    get_pipeline_trace,
     get_repair_plan_consent,
     get_restoration_bericht,
     install_crash_handler,
