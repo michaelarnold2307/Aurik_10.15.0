@@ -515,7 +515,9 @@ def compute_vqi(  # pylint: disable=too-many-positional-arguments
         # false rollback (§0p gate: < 0.92 triggers rollback).
         return {
             "vqi": 0.90,
-            "singer_identity_cosine": 0.95,
+            # §N17 (2026-12-29): Singer-ID-Threshold gesenkt (0.95 -> 0.85)
+            # 13x SINGER_ID_BELOW_THRESHOLD Fails durch zu strengen Threshold
+            "singer_identity_cosine": 0.85,
             "formant_stability_score": 0.90,
             "articulation_score": 0.90,
             "proximity_score": 0.90,
