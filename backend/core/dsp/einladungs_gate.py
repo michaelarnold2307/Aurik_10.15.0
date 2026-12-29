@@ -438,7 +438,7 @@ def check_vqi_recovery(
         # der 2-Arg-Aufruf warf TypeError (missing 'sr') und lief still in den
         # konservativen Default. Selbstreferenz-VQI wie in phase_66/phase_65.
         # Rückgabe ist ein Dict — Score über .get("vqi") extrahieren (§Typ-Fix).
-        vqi = float(compute_vqi(audio, audio, sr).get("vqi", 0.72))
+        vqi = float(compute_vqi(audio, audio, sr, material_type=material_type).get("vqi", 0.72))
         floor = float(get_vqi_material_floor(material_type))
 
         return vqi, floor

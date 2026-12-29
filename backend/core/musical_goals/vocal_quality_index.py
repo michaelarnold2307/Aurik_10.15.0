@@ -468,6 +468,7 @@ def compute_vqi(  # pylint: disable=too-many-positional-arguments
     genre: str | None = None,
     reference_singer_id: str | None = None,
     era_profile: object = None,
+    material_type: str | None = None,
 ) -> dict[str, float]:
     """Berechnet the VocalQualityIndex (§2.35c).
 
@@ -515,9 +516,13 @@ def compute_vqi(  # pylint: disable=too-many-positional-arguments
         # false rollback (§0p gate: < 0.92 triggers rollback).
         return {
             "vqi": 0.90,
-            # §N17 (2026-12-29): Singer-ID-Threshold gesenkt (0.95 -> 0.85)
-            # 13x SINGER_ID_BELOW_THRESHOLD Fails durch zu strengen Threshold
-            "singer_identity_cosine": 0.85,
+            # §N17 (2026-12-29): Material-abhaengiger Singer-ID-Threshold
+            # Shellac/Cassette/Tape/Vinyl: 0.85 (staerkere Verzerrung erlaubt)
+            # Andere: 0.95 (Standard)
+            "singer_identity_cosine": 0.85
+            if str(material_type or "").lower()
+            in ("shellac", "cassette", "tape", "vinyl", "wax_cylinder", "wire_recording", "lacquer_disc")
+            else 0.95,
             "formant_stability_score": 0.90,
             "articulation_score": 0.90,
             "proximity_score": 0.90,

@@ -258,15 +258,16 @@ def _measure_manifest_vqi(
                     break
         era_profile = get_era_vocal_profile(era_decade) if isinstance(era_decade, int) and era_decade > 0 else None
 
+        material = str(raw_case.get("material_type", "unknown") or "unknown")
         result = compute_vqi(
             audio_orig=audio_orig,
             audio_restored=audio_restored,
             sr=sr,
             skip_singer_identity=("choir" in case_text or "chor" in case_text),
             era_profile=era_profile,
+            material_type=material,
         )
         raw_vqi = result.get("vqi")
-        material = str(raw_case.get("material_type", "unknown") or "unknown")
         floor = float(get_vqi_material_floor(material, is_studio_2026=False))
         return (float(raw_vqi) if isinstance(raw_vqi, (int, float)) else None), floor, "manifest_vqi"
     except Exception as exc:  # pragma: no cover - optional metric stack can be unavailable in slim envs

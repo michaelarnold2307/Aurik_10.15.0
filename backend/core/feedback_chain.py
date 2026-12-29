@@ -256,7 +256,9 @@ class FeedbackChain:
             _vqi_windows_c = self._score_windows(audio, sr)
             _vqi_scores: list[float] = []
             for _ow, _cw in zip(_vqi_windows_o, _vqi_windows_c):
-                _w_result = compute_vqi(_ow, _cw, sr, era_profile=_era_profile)
+                _w_result = compute_vqi(
+                    _ow, _cw, sr, era_profile=_era_profile, material_type=getattr(self, "_material_type", None)
+                )
                 _vqi_scores.append(float(np.clip(_w_result.get("vqi", 1.0), 0.01, 1.0)))
             vqi_score = float(np.mean(_vqi_scores)) if _vqi_scores else 1.0
             # §0p F-06: VQI^0.5 (sqrt) — stärkere Penalty bei sub-threshold VQI.
