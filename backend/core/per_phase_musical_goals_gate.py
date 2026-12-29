@@ -3797,6 +3797,7 @@ class PerPhaseMusicalGoalsGate:
         self._last_resolved_defects: dict[str, float] = {}
         self._last_reconstruction_localized_decision: dict[str, Any] = {}
         self._genre_goal_weights: dict[str, float] = {}  # §H: Genre-abhängige Goal-Gewichte
+        self._measure_fn: Any = None  # Injizierbare Messfunktion (PMGG-Flaky-Fix 2026-12-29)
 
     def reset(self) -> None:
         """Setzt Zähler für neuen Restaurierungsaufruf zurück."""
@@ -3807,6 +3808,7 @@ class PerPhaseMusicalGoalsGate:
         self._last_resolved_defects = {}
         self._last_reconstruction_localized_decision = {}
         self._genre_goal_weights = {}  # §H
+        # self._measure_fn wird NICHT zurueckgesetzt (Test-Injektion, PMGG-Flaky-Fix)
 
     @staticmethod
     def _resolve_retry_budget_policy(
@@ -3850,6 +3852,7 @@ class PerPhaseMusicalGoalsGate:
         effective_goals: list[str] | None = None,
         phase_kwargs: dict[str, Any] | None = None,
         _threshold: float = REGRESSION_THRESHOLD_GOOD,
+        _measure_fn: Any = None,
         **_kwargs: Any,
     ) -> tuple[np.ndarray, dict[str, float], PhaseGateLogEntry]:
         """Public alias to wrap_phase for direct access and testing.
@@ -3859,6 +3862,8 @@ class PerPhaseMusicalGoalsGate:
         (audio_out, scores_after, PhaseGateLogEntry) triple as wrap_phase.
         """
         _phase_id = self._get_phase_id(phase)
+        if _measure_fn is not None:
+            self._measure_fn = _measure_fn
         return self.wrap_phase(
             phase=phase,
             audio=audio,
@@ -3989,7 +3994,7 @@ class PerPhaseMusicalGoalsGate:
             audio, sr, duration_s=_sample_dur, defect_locations=_defect_locs, phase_id=phase_id
         )
         if scores_before is None:
-            scores_before = _measure_quick(sample_before, sr)
+            scores_before = (self._measure_fn or _measure_quick)(sample_before, sr)
         # §v10.17: 2s snippet for A/B comparison
         _snippet_n = min(len(sample_before), sr * 2)
         _snippet_start = (len(sample_before) - _snippet_n) // 2
@@ -4633,7 +4638,7 @@ class PerPhaseMusicalGoalsGate:
             )
             return audio_out, scores_before, "passed", initial_strength
 
-        scores_after = _measure_quick(
+        scores_after = (self._measure_fn or _measure_quick)(
             _extract_sample(
                 audio_out, sr, duration_s=sample_duration_s, defect_locations=_defect_locs, phase_id=phase_id
             ),
@@ -4785,8 +4790,8 @@ class PerPhaseMusicalGoalsGate:
             control_start, control_end, target_coverage, control_coverage = _control_window
             control_before = audio[control_start:control_end]
             control_after = audio_out[control_start:control_end]
-            control_scores_before = _measure_quick(control_before, sr)
-            control_scores_after = _measure_quick(control_after, sr, reference=control_before)
+            control_scores_before = (self._measure_fn or _measure_quick)(control_before, sr)
+            control_scores_after = (self._measure_fn or _measure_quick)(control_after, sr, reference=control_before)
             control_regression = self._max_regression(
                 control_scores_before,
                 control_scores_after,
@@ -5128,7 +5133,9 @@ class PerPhaseMusicalGoalsGate:
                     defect_locations=_defect_locs,
                     phase_id=phase_id,
                 )
-                scores_t = _measure_quick(_t_sample, sr, reference=_ref_sample, precise_override=False)
+                scores_t = (self._measure_fn or _measure_quick)(
+                    _t_sample, sr, reference=_ref_sample, precise_override=False
+                )
                 regression_t = self._max_regression(
                     effective_scores_before, scores_t, _goals_for_regression, goal_weights=goal_weights
                 )
@@ -5242,7 +5249,9 @@ class PerPhaseMusicalGoalsGate:
                 defect_locations=_defect_locs,
                 phase_id=phase_id,
             )
-            scores_retry = _measure_quick(_retry_sample, sr, reference=_ref_sample, precise_override=False)
+            scores_retry = (self._measure_fn or _measure_quick)(
+                _retry_sample, sr, reference=_ref_sample, precise_override=False
+            )
             regression_retry = self._max_regression(
                 effective_scores_before, scores_retry, _goals_for_regression, goal_weights=goal_weights
             )
@@ -5382,7 +5391,9 @@ class PerPhaseMusicalGoalsGate:
                     defect_locations=_defect_locs,
                     phase_id=phase_id,
                 )
-                scores_em = _measure_quick(_em_sample, sr, reference=_ref_sample, precise_override=False)
+                scores_em = (self._measure_fn or _measure_quick)(
+                    _em_sample, sr, reference=_ref_sample, precise_override=False
+                )
                 regression_em = self._max_regression(
                     effective_scores_before, scores_em, _goals_for_regression, goal_weights=goal_weights
                 )

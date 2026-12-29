@@ -97,14 +97,14 @@ def test_best_effort_action_sets_recovery_attempted_in_log_entry() -> None:
             "authentizitaet": 0.72,  # clearly below 0.90
         }
 
-    with patch("backend.core.per_phase_musical_goals_gate._measure_quick", side_effect=_always_regressed):
-        _result, _scores_out, log_entry = gate.check_phase(
-            phase,
-            audio,
-            sr=48_000,
-            scores_before=scores_before,
-            effective_goals=["natuerlichkeit", "authentizitaet"],
-        )
+    gate._measure_fn = _always_regressed  # Injizierbarer Mock (PMGG-Flaky-Fix 2026-12-29)
+    _result, _scores_out, log_entry = gate.check_phase(
+        phase,
+        audio,
+        sr=48_000,
+        scores_before=scores_before,
+        effective_goals=["natuerlichkeit", "authentizitaet"],
+    )
 
     # The action must be a best_effort variant
     assert log_entry.action.startswith("best_effort"), f"Expected best_effort* action, got: {log_entry.action!r}"
@@ -141,14 +141,14 @@ def test_passed_action_does_not_set_recovery_metadata() -> None:
             "authentizitaet": 0.94,
         }
 
-    with patch("backend.core.per_phase_musical_goals_gate._measure_quick", side_effect=_always_improved):
-        _result, _scores_out, log_entry = gate.check_phase(
-            phase,
-            audio,
-            sr=48_000,
-            scores_before=scores_before,
-            effective_goals=["natuerlichkeit", "authentizitaet"],
-        )
+    gate._measure_fn = _always_improved  # Injizierbarer Mock (PMGG-Flaky-Fix 2026-12-29)
+    _result, _scores_out, log_entry = gate.check_phase(
+        phase,
+        audio,
+        sr=48_000,
+        scores_before=scores_before,
+        effective_goals=["natuerlichkeit", "authentizitaet"],
+    )
 
     assert log_entry.action in {
         "passed",
