@@ -48795,7 +48795,7 @@ class UnifiedRestorerV3:
                     raise ValueError(str(details.get("reason") or details.get("error") or "measurement_skipped"))
                 if not all(math.isfinite(value) for value in _goosebumps_metrics(result).values()):
                     raise ValueError("Nicht endliche Goosebumps-Messung")
-            return result
+            return result  # type: ignore[no-any-return]
 
         initial = measure(restored)
         score = float(initial.goosebumps_score)

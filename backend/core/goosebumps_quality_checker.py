@@ -54,6 +54,8 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.quality_check_cache import cached_quality_check
+
 logger = logging.getLogger(__name__)
 
 # ─── Dimension Weights (§8.3 Gänsehaut-Formel) ──────────────────────────────
@@ -610,6 +612,7 @@ def _measure_artifact_penalty(original: np.ndarray, restored: np.ndarray, sr: in
     return float(max(0.0, min(1.0, penalty))), details
 
 
+@cached_quality_check
 def measure_goosebumps(
     original: np.ndarray,
     restored: np.ndarray,
@@ -753,7 +756,7 @@ class GoosebumpsQualityChecker:
         musical_goal_scores: dict[str, float] | None = None,
     ) -> GoosebumpsResult:
         """Misst goosebumps quality of restored audio vs. original."""
-        return measure_goosebumps(original, restored, sr, musical_goal_scores)
+        return measure_goosebumps(original, restored, sr, musical_goal_scores)  # type: ignore[no-any-return]
 
 
 def get_goosebumps_checker() -> GoosebumpsQualityChecker:

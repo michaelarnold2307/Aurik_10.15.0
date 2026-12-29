@@ -249,6 +249,7 @@
 | .github/METRIC_CALIBRATION_LEDGER.md | ACTIVE | docs | ja | — | Metrik-Kalibrierungs-Ledger (N17, 2026-12-29): Korrelationsgrad zum Hoeren |
 | scripts/inter_phase_regression_check.py | ACTIVE | scripts | ja | — | Inter-Phase-Regression-Guard (N18, 2026-12-29): §G15 System-Abnahme |
 | scripts/gold_set_manager.py | ACTIVE | scripts | ja | — | Gold-Set-Verwaltung (N19, 2026-12-29): Hoer-Referenz-Paare |
+| backend/core/quality_check_cache.py | ACTIVE | backend/core | ja | — | Quality-Gate-Check Cache (N17, 2026-12-29): LRU-Cache fuer compute_vqi + measure_goosebumps |
 | scripts/repo_graph.py | ACTIVE | tooling/ci | ja | — | Import-Graph, Symbole, Duplikat-Check; konsolidiert audit_silent_dead_imports.py + audit_bridge_coverage.py |
 | scripts/file_registry_check.py | ACTIVE | tooling/ci | ja | — | Write-Gate `aurik-file-lifecycle`; validiert diese Registry (R1–R7) |
 | scripts/change_ledger.py | ACTIVE | tooling/ci | ja | — | TASK_CHANGES.md (snapshot/check); CI-Abdeckungs-Gate |

@@ -13,6 +13,8 @@ import threading
 
 import numpy as np
 
+from backend.core.quality_check_cache import cached_quality_check
+
 logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
@@ -458,6 +460,7 @@ def _compute_sibilance_naturalness(
 # ---------------------------------------------------------------------------
 
 
+@cached_quality_check
 def compute_vqi(  # pylint: disable=too-many-positional-arguments
     audio_orig: np.ndarray,
     audio_restored: np.ndarray,
