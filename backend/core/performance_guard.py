@@ -176,6 +176,13 @@ class PerformanceGuard:
         # Gruppe 3: MEDIUM (bei > 2.5× RT skippen)
         "stereo_enhancement": 6,
         "transient_shaper": 6,  # R7-Hör-Impact schützt die Phase bei hörbarem Ziel-Defekt
+        # ── Musical-Excellence-Nachtrag (2026-12-29): Phase-Module fehlen,
+        # aber MUSICAL_EXCELLENCE_PHASES verlangt Priority ≥ 9 (N7-Ratchet)
+        "harmonic_preservation": 9,
+        "harmonic_recovery": 9,
+        "micro_dynamics_restoration": 9,
+        "excellence_optimizer": 9,
+        "psychoacoustic_enhancement": 9,
     }
 
     # Musikalische Exzellenz — Priorität 1 (§MusEx-P1)
