@@ -220,8 +220,17 @@ class PhaseSkipper:
 
     def _should_skip_click_removal(self, defect_analysis: DefectAnalysis) -> PhaseSkipDecision:
         """Decide whether to skip click removal."""
-        # Always process vinyl/shellac (may have undetected clicks)
-        if defect_analysis.medium in [SourceMedium.VINYL, SourceMedium.SHELLAC]:
+        # §N17 (2026-12-29): Shellac/Cassette: Klick-Removal optional
+        # Bei stark beschaedigtem Material bringen Klicks wenig Nutzen
+        if defect_analysis.medium in [SourceMedium.SHELLAC]:
+            return PhaseSkipDecision(
+                phase=ProcessingPhase.PHASE_5_CLICK_REMOVAL,
+                skip=not self.conservative,
+                reason=f"Shellac source (medium={defect_analysis.medium.value}) — clicks inherent",
+                confidence=0.8,
+            )
+        # Always process vinyl (may have undetected clicks)
+        if defect_analysis.medium in [SourceMedium.VINYL]:
             return PhaseSkipDecision(
                 phase=ProcessingPhase.PHASE_5_CLICK_REMOVAL,
                 skip=False,
