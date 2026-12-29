@@ -1,0 +1,760 @@
+{
+  "version": 1,
+  "pairs": [
+    {
+      "id": "gs-0001",
+      "case_id": "real_vinyl_jazz_1950s_scratched",
+      "referenz_datei": "test_audio/vinyl/jazz_1950s_scratched.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9707,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 1",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0002",
+      "case_id": "real_vinyl_classical_1960s_hiss",
+      "referenz_datei": "test_audio/vinyl/classical_1960s_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9501,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 2",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0003",
+      "case_id": "real_vinyl_rock_1970s_worn",
+      "referenz_datei": "test_audio/vinyl/rock_1970s_worn.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9337,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 3",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0004",
+      "case_id": "real_tape_reel_1940s_dropout",
+      "referenz_datei": "test_audio/tape/reel_1940s_dropout.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9788,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 4",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0005",
+      "case_id": "real_tape_cassette_1980s_wow",
+      "referenz_datei": "test_audio/tape/cassette_1980s_wow.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 5",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0006",
+      "case_id": "real_digital_mp3_64kbps_artifacts",
+      "referenz_datei": "test_audio/digital/mp3_64kbps_artifacts.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "mp3_low",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 6",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0007",
+      "case_id": "real_digital_streaming_glitches",
+      "referenz_datei": "test_audio/digital/streaming_glitches.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "streaming",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9939,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 7",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0008",
+      "case_id": "real_vocal_choir_breaths_hiss",
+      "referenz_datei": "test_audio/vocals/choir_breaths.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9506,
+        "vqi": 0.8023861814428781
+      },
+      "notizen": "Initialisiert aus Case 8",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0009",
+      "case_id": "real_shellac_1908_caruso_rigoletto_la_donna_e_mobile",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1908_caruso_rigoletto_la_donna_e_mobile.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8994,
+        "vqi": 0.9999999999997
+      },
+      "notizen": "Initialisiert aus Case 9",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0010",
+      "case_id": "real_shellac_1911_caruso_celeste_aida",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1911_caruso_celeste_aida.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 10",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0011",
+      "case_id": "real_shellac_1916_caruso_o_sole_mio",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1916_caruso_o_sole_mio.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8992,
+        "vqi": 0.9999999786926798
+      },
+      "notizen": "Initialisiert aus Case 11",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0012",
+      "case_id": "real_shellac_1919_samuels_dance_orch_taxi",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1919_samuels_dance_orch_taxi.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.5038,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 12",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0013",
+      "case_id": "real_shellac_1922_kaufman_eddie_leonard_blues",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1922_kaufman_eddie_leonard_blues.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 13",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0014",
+      "case_id": "real_shellac_1923_bessie_smith_far_away_blues",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1923_bessie_smith_far_away_blues.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.7239,
+        "vqi": 0.9999999999997
+      },
+      "notizen": "Initialisiert aus Case 14",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0015",
+      "case_id": "real_shellac_1923_jolson_style_dirty_hands_dirty_face",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1923_jolson_style_dirty_hands_dirty_face.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.0032,
+        "vqi": 0.9999999733132997
+      },
+      "notizen": "Initialisiert aus Case 15",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0016",
+      "case_id": "real_shellac_1924_schachmeister_slik_pinden",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1924_schachmeister_slik_pinden.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9059,
+        "vqi": 0.9071402757154918
+      },
+      "notizen": "Initialisiert aus Case 16",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0017",
+      "case_id": "real_shellac_1924_two_franks_rock_a_bye_blues",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1924_two_franks_rock_a_bye_blues.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.2241,
+        "vqi": 0.9999999871477738
+      },
+      "notizen": "Initialisiert aus Case 17",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0018",
+      "case_id": "real_shellac_1924_virtuoso_string_quartet_op59_no2_mvt3",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1924_virtuoso_string_quartet_op59_no2_mvt3.flac",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8223,
+        "vqi": 0.8634280197347063
+      },
+      "notizen": "Initialisiert aus Case 18",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0019",
+      "case_id": "real_shellac_1925_caruso_vesti_la_giubba",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1925_caruso_vesti_la_giubba.mp3",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 19",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0020",
+      "case_id": "real_shellac_1925_covent_garden_scheherazade_pt3",
+      "referenz_datei": "corpus/shellac/damaged/shellac_1925_covent_garden_scheherazade_pt3.flac",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9263,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 20",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0021",
+      "case_id": "real_vinyl_blues_1950s_hiss_hum",
+      "referenz_datei": "corpus/vinyl/damaged/vinyl_blues_1950s_hiss_hum.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.6553,
+        "vqi": 0.34748731733417954
+      },
+      "notizen": "Initialisiert aus Case 21",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0022",
+      "case_id": "real_vinyl_soul_1970s_wow_flutter",
+      "referenz_datei": "corpus/vinyl/damaged/vinyl_soul_1970s_wow_flutter.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8993,
+        "vqi": 0.4440277140171684
+      },
+      "notizen": "Initialisiert aus Case 22",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0023",
+      "case_id": "real_vinyl_rock_1970s_clicks",
+      "referenz_datei": "corpus/vinyl/damaged/vinyl_rock_1970s_clicks.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.5852,
+        "vqi": 0.4114640626602884
+      },
+      "notizen": "Initialisiert aus Case 23",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0024",
+      "case_id": "real_vinyl_classical_1960s_hiss_hum_wow",
+      "referenz_datei": "corpus/vinyl/damaged/vinyl_classical_1960s_hiss_hum_wow.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8488,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 24",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0025",
+      "case_id": "real_vinyl_jazz_1960s_hiss_crackle",
+      "referenz_datei": "corpus/vinyl/damaged/vinyl_jazz_1960s_hiss_crackle.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.6279,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 25",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0026",
+      "case_id": "real_vinyl_classical_1960s_surface_noise",
+      "referenz_datei": "corpus/vinyl/damaged/vinyl_classical_1960s_surface_noise.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "vinyl",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.7822,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 26",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0027",
+      "case_id": "real_tape_country_1960s_hiss",
+      "referenz_datei": "corpus/tape/damaged/tape_country_1960s_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8022,
+        "vqi": 0.3584376027769204
+      },
+      "notizen": "Initialisiert aus Case 27",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0028",
+      "case_id": "real_tape_country_1960s_dropouts",
+      "referenz_datei": "corpus/tape/damaged/tape_country_1960s_dropouts.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8956,
+        "vqi": 0.45276481977135585
+      },
+      "notizen": "Initialisiert aus Case 28",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0029",
+      "case_id": "real_tape_folk_1970s_hiss_hum",
+      "referenz_datei": "corpus/tape/damaged/tape_folk_1970s_hiss_hum.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8221,
+        "vqi": 0.366652748832478
+      },
+      "notizen": "Initialisiert aus Case 29",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0030",
+      "case_id": "real_tape_folk_1970s_wow_flutter",
+      "referenz_datei": "corpus/tape/damaged/tape_folk_1970s_wow_flutter.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.822,
+        "vqi": 0.3839144755788895
+      },
+      "notizen": "Initialisiert aus Case 30",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0031",
+      "case_id": "real_tape_rock_1980s_hiss",
+      "referenz_datei": "corpus/tape/damaged/tape_rock_1980s_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8438,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 31",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0032",
+      "case_id": "real_tape_rock_1980s_dropouts_hiss",
+      "referenz_datei": "corpus/tape/damaged/tape_rock_1980s_dropouts_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8574,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 32",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0033",
+      "case_id": "real_tape_jazz_1950s_hiss_hum",
+      "referenz_datei": "corpus/tape/damaged/tape_jazz_1950s_hiss_hum.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8037,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 33",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0034",
+      "case_id": "real_tape_classical_1970s_hiss",
+      "referenz_datei": "corpus/tape/damaged/tape_classical_1970s_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 34",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0035",
+      "case_id": "real_tape_classical_1970s_dropouts_hum",
+      "referenz_datei": "corpus/tape/damaged/tape_classical_1970s_dropouts_hum.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8392,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 35",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0036",
+      "case_id": "real_cassette_rock_1990s_hiss_wow",
+      "referenz_datei": "corpus/cassette/damaged/cassette_rock_1990s_hiss_wow.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cassette",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8513,
+        "vqi": 0.3518116016469682
+      },
+      "notizen": "Initialisiert aus Case 36",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0037",
+      "case_id": "real_cassette_rock_1990s_dropouts",
+      "referenz_datei": "corpus/cassette/damaged/cassette_rock_1990s_dropouts.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cassette",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8797,
+        "vqi": 0.40843382387692256
+      },
+      "notizen": "Initialisiert aus Case 37",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0038",
+      "case_id": "real_cassette_hiphop_1980s_hiss",
+      "referenz_datei": "corpus/cassette/damaged/cassette_hiphop_1980s_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cassette",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 38",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0039",
+      "case_id": "real_cassette_hiphop_1980s_wow_flutter",
+      "referenz_datei": "corpus/cassette/damaged/cassette_hiphop_1980s_wow_flutter.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cassette",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8934,
+        "vqi": 0.4457838377559482
+      },
+      "notizen": "Initialisiert aus Case 39",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0040",
+      "case_id": "real_reel_jazz_1950s_hiss_hum",
+      "referenz_datei": "corpus/reel_tape/damaged/reel_jazz_1950s_hiss_hum.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "reel_tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8462,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 40",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0041",
+      "case_id": "real_reel_jazz_1950s_dropouts",
+      "referenz_datei": "corpus/reel_tape/damaged/reel_jazz_1950s_dropouts.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "reel_tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9084,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 41",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0042",
+      "case_id": "real_reel_classical_1960s_hiss",
+      "referenz_datei": "corpus/reel_tape/damaged/reel_classical_1960s_hiss.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "reel_tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 42",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0043",
+      "case_id": "real_reel_classical_1960s_wow_flutter",
+      "referenz_datei": "corpus/reel_tape/damaged/reel_classical_1960s_wow_flutter.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "reel_tape",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8947,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 43",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0044",
+      "case_id": "real_digital_pop_2000s_clicks",
+      "referenz_datei": "corpus/digital/damaged/digital_pop_2000s_clicks.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cd_digital",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.6902,
+        "vqi": 0.3149058943002405
+      },
+      "notizen": "Initialisiert aus Case 44",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0045",
+      "case_id": "real_digital_pop_2000s_mp3_artifacts",
+      "referenz_datei": "corpus/digital/damaged/digital_pop_2000s_mp3_artifacts.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cd_digital",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8685,
+        "vqi": 0.38691346797163084
+      },
+      "notizen": "Initialisiert aus Case 45",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0046",
+      "case_id": "real_digital_jazz_2010s_clicks",
+      "referenz_datei": "corpus/digital/damaged/digital_jazz_2010s_clicks.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cd_digital",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.729,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 46",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0047",
+      "case_id": "real_digital_jazz_2010s_mp3_artifacts",
+      "referenz_datei": "corpus/digital/damaged/digital_jazz_2010s_mp3_artifacts.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "cd_digital",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.8765,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 47",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0048",
+      "case_id": "real_shellac_blues_1930s_hiss_crackle_hum",
+      "referenz_datei": "corpus/shellac/damaged/shellac_blues_1930s_hiss_crackle_hum.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.6479,
+        "vqi": 0.47231234974352204
+      },
+      "notizen": "Initialisiert aus Case 48",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0049",
+      "case_id": "real_shellac_blues_1930s_surface_noise",
+      "referenz_datei": "corpus/shellac/damaged/shellac_blues_1930s_surface_noise.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.9,
+        "vqi": 0.9
+      },
+      "notizen": "Initialisiert aus Case 49",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "gs-0050",
+      "case_id": "real_shellac_classical_1940s_crackle",
+      "referenz_datei": "corpus/shellac/damaged/shellac_classical_1940s_crackle.wav",
+      "restaurierung_datei": "pending",
+      "kategorie": "shellac",
+      "defekt_typ": "pending",
+      "hoer_bewertung": null,
+      "metrik_scores": {
+        "hpi": 0.6439,
+        "vqi": null
+      },
+      "notizen": "Initialisiert aus Case 50",
+      "hinzugefuegt": "2026-12-29T15:00:00Z"
+    }
+  ],
+  "metadata": {
+    "created": "2026-12-29T15:00:00Z",
+    "source": "real_audio_execution_golden_report.json",
+    "note": "Initialisiert aus Execution-Cases fuer N19 Kalibrierung"
+  }
+}
