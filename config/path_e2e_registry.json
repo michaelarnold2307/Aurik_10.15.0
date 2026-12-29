@@ -44,15 +44,15 @@
     {
       "id": "hifigan_plugin_fallback",
       "layer": "ml",
-      "status": "productive",
+      "status": "k0",
       "role": "Resynthese-Rettungs-Fallback in plugins/bigvgan_v2_plugin.py + audioldm2_plugin.py",
       "domain": "unbekannt",
-      "artifacts": ["models/hifi_gan/hifi_gan.onnx"],
+      "artifacts": [],
       "call_path": "plugins/hifigan_plugin.py via bigvgan_v2_plugin.py:614 / audioldm2_plugin.py:458",
       "evidence": [".github/SOTA_DEFICIT_REGISTER.md (D-K2-1)"],
       "e2e_test": null,
       "e2e_gap": true,
-      "gap_reason": "Fallback-Zweig; kein ausgeführter E2E-Nachweis (sota_speech_superres-Konsument ist Phantom)"
+      "gap_reason": "Modell models/hifi_gan/hifi_gan.onnx existiert nicht (2026-12-29)"
     },
     {
       "id": "nvsr_sbr_phase06",

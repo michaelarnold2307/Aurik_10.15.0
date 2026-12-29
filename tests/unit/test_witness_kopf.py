@@ -98,7 +98,7 @@ def test_training_without_selected_checkpoint_fails_explicitly(monkeypatch: pyte
     monkeypatch.setattr(wk, "_ROOT", tmp_path)
     checkpoint_dir = tmp_path / "models" / "witness_groove_echo"
     checkpoint_dir.mkdir(parents=True)
-    witness = wk.WitnessKopf(wk.N_MELS)
+    witness = wk.WitnessKopf(hidden=2, stufen=1)
     wk.torch.save({"n_mels": wk.N_MELS, "state_dict": witness.state_dict()}, checkpoint_dir / "witness.pt")
 
     audio = np.zeros(wk.FENSTER, dtype=np.float32)

@@ -757,9 +757,12 @@ def trainiere(
     R_s_ho = torch.tensor(r_s_ho, dtype=torch.float32) if r_s_ho else torch.zeros(0)
     R_c_ho = torch.tensor(r_c_ho, dtype=torch.float32) if r_c_ho else torch.zeros(0)
 
-    wdaten = torch.load(str(w_ckpt), map_location="cpu", weights_only=False)
-    witness = lade_witness(wdaten)
-    witness.load_state_dict(wdaten["state_dict"])
+    try:
+        wdaten = torch.load(str(w_ckpt), map_location="cpu", weights_only=False)
+        witness = lade_witness(wdaten)
+        witness.load_state_dict(wdaten["state_dict"])
+    except Exception as e:
+        raise RuntimeError(f"Kein gültiger Witness-Kopf-Checkpoint für {klasse}: {e}") from e
     # MIOpen/CUDA: der GRU-Backward braucht den Training-Modus („miopen RNN backward
     # can only be called in training mode", Befund 2026-11-15, venv_rocm72). Deshalb
     # train() fürs RNN — die BatchNorm-Layer bleiben einzeln auf eval (running stats,
