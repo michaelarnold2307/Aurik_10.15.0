@@ -24234,6 +24234,13 @@ class UnifiedRestorerV3:
         if self._song_calibration_profile:
             _flow_meta["song_calibration"] = dict(self._song_calibration_profile)
 
+        # §2.49 Artifact-Freedom in Metadata (Execution-Gate)
+        _flow_meta["artifact_freedom"] = {
+            "score": float(getattr(self, "_artifact_freedom_score", 1.0)),
+            "passed": float(getattr(self, "_artifact_freedom_score", 1.0)) >= 0.95,
+            "detail": dict(getattr(self, "_artifact_freedom_detail", {})),
+        }
+
         # §Fix (2026-09-06): Mid-flow Diagnose-Metadaten (Einladungs-Gate,
         # Anti-Fatigue, Wohlklang-Ordnung, …) in das finale Ergebnis mergen —
         # vorher gingen sie durch NameError still verloren
