@@ -557,6 +557,14 @@ RULES: dict[str, dict] = {
         "skip": {"test_", "scripts/", "docs/"},
         "sev": "WARNING",
     },
+    # ── V60: Cache-Rückgabe ohne deepcopy (D-K3-112) ─────────────────
+    "V60": {
+        "p": r"return\s+(?:_scan_cache|_cached|_wf_feature_cache|_scan_welch_cache)\[",
+        "negate": r"deepcopy",
+        "d": "Cache-Rückgabe eines mutierbaren Objekts ohne copy.deepcopy() (V60, D-K3-112) — Mutation kontaminiert den Cache",
+        "skip": {"test_", "scripts/", "docs/", "tests/"},
+        "sev": "ERROR",
+    },
 }
 
 SKIP_DIRS = {

@@ -27,7 +27,7 @@ Musikwiederherstellung mit deterministischer Reproduzierbarkeit und natürlichem
    `[RELEASE_MUST]`-Anforderungen, §0a verbotene Phasen, Performance-Budget,
    Bug-Klassen. Dokumentierte Vorrangregel: **Spec > Code > Kommentar**.
    Wird von CI und Tests geparst.
-2. **`.github/VERBOTEN.md`** — Normative Quelle der Linter-Regeln **V01–V52**
+2. **`.github/VERBOTEN.md`** — Normative Quelle der Linter-Regeln **V01–V60**
    (Teil A: Grundregeln, Teil B: Anti-Patterns mit Produktions-Evidenz).
 3. **`.github/instructions/hoerordnung.instructions.md`** — Psychoakustische
    Wahrheits-Ordnung. Normative Spitze für **Hör-Entscheidungen**: Hör-Invarianten
@@ -200,6 +200,10 @@ Details immer in der normativen Kette (§1) nachlesen.
   Klang- oder Paritätsnachweis.
 - Conventional Commits (Pre-Commit-erzwungen): feat/fix/docs/style/refactor/
   perf/test/chore/spec/build/ci.
+- **Abnahme-Tier (N7, §G15): Jeder Commit-BODY MUSS die Zeile `Abnahme-Tier: 0`
+  (bit-identisch) oder `Abnahme-Tier: 1` (klangwirksam) enthalten.** Enforced
+  durch `scripts/check_abnahme_tier.py` (commit-msg-Hook). Ohne diese Zeile
+  wird der Commit blockiert.
 - Spec-Referenzen (§G1, §V1, …) sind in Code-Kommentaren zu verwenden (§G9).
 
 ## 5. ID-Zitierdisziplin — Pflicht
@@ -219,7 +223,7 @@ Kollisions-Karte und Bereinigungsplan `docs/ID_COLLISION_MAP.md`.
 ## 6. Veraltet oder doppelt — nicht als normativ behandeln
 
 - `.github/VERBOTE.md` — trägt einen Veraltet-Banner; normativ ist nur
-  `VERBOTEN.md` (V01–V52). Die §V-IDs hier kollidieren mit anderen Dokumenten.
+  `VERBOTEN.md` (V01–V60). Die §V-IDs hier kollidieren mit anderen Dokumenten.
 - `.github/GEBOTEN.md` — trägt einen Referenz-Banner; von keinem Tool enforced.
 - `.agents/skills/*` — überwiegend Stubs oder veraltete Kopien von
   Root-Dokumenten; `claude/SKILL.md` und `spec/SKILL.md` verweisen jetzt auf
