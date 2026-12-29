@@ -104,6 +104,7 @@ from .bridge_audio import (
     get_audio_exporter_status,
     get_cleanup_after_file_fn,
     get_clipping_classifier,
+    get_live_preview,
     get_load_audio_fn,
     get_lyrics_guided_enhancement_fn,
     get_pipeline_health_state_enum,
