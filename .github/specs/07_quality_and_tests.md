@@ -1850,3 +1850,60 @@ Teil der perzeptuellen Architektur:
 | P2 | Bark/LUFS-Utility | §G102, §G103 |
 | P3 | JND-Gate in ProfiledPhaseCall | §G104, §V37 |
 | P4 | Perzeptuelle Konsistenz | §G100–§G112 |
+
+## §9.11 Ratchet-Baseline-Verfahren (2026-12-29, N14)
+
+Ratchet-Tests (`test_assertion_ratchet.py`, `test_beleg_build_ratchet.py`)
+verhindern Regression durch monoton steigende Qualitätszähler. Baseline-Updates
+sind nur unter folgenden Bedingungen erlaubt:
+
+1. **Begründung im Commit-Body**: Warum ist die Zahl gestiegen? (z.B. „23 neue
+   Tests hinzugefügt, davon 16 ohne Assertion — werden nachgereicht")
+2. **Nur anheben, nie senken**: Die Baseline darf nur erhöht werden, nie
+   reduziert. Eine gesenkte Baseline versteckt Regression.
+3. **Pflichtfeld**: `reports/test_assertion_baseline.json` und
+   `reports/beleg_build_baseline.json` sind Pflichtfelder im Commit-Body
+   (N8-Ratchet: `beleg_meta(schema=…)` aus `scripts/change_ledger.py`).
+
+**Automatisierung:** `scripts/update_ratchet_baseline.py` (geplant) fragt die
+Begründung ab und validiert die Richtung (nur ↑).
+
+## §9.12 Quality-Gate-Datenvertrag (2026-12-29, N15)
+
+Quality-Gate-Tests in `tests/normative/test_real_audio_restoration_quality_gate.py`
+haben zwei Klassen:
+
+| Klasse | Verhalten bei fehlenden Daten | Beispiel |
+|---|---|---|
+| **Release-Gate** | NIEMALS skippen — Fail ist korrekt | `test_gate_passed` |
+| **Datenverfügbarkeit** | `pytest.skip()` mit Begründung erlaubt | `test_external_benchmark_case_count` |
+
+**Regel:** Ein `pytest.skip()` ist KEIN Bestehen. Der Test wird als
+„übersprungen" gezählt, nicht als „bestanden". Release-Gates müssen auch
+bei fehlenden Daten failen — ein stiller Skip würde Qualitätslücken verstecken.
+
+**Datenquellen:**
+
+- `audit/real_audio_restoration_quality_report.json` — wird von
+  `audit/real_audio_restoration_quality_gate.py` generiert
+- `audit/daily_real_audio_gate_status.json` — täglicher Gate-Status
+- `--external-benchmark-cases N` — CLI-Flag für externe Vergleichsevidenz
+
+## §9.13 Metrik-Erwartungs-Vertrag (2026-12-29, N16)
+
+Metrik-Tests (`test_musical_goals_metrics.py::TestRegressionPrevention`)
+prüfen `baseline_scores` gegen berechnete Werte. Bei Algorithmus-Änderungen:
+
+1. **Gleichzeitige Aktualisierung**: Wenn sich ein Metrik-Algorithmus ändert
+   (z.B. §9.7.13 Crest → §9.7.25 Flatness), MÜSSEN die `baseline_scores`
+   im SELBEN Commit aktualisiert werden (§G9 eine Quelle).
+2. **Kommentar-Pflicht**: Jede `baseline_scores`-Zeile braucht einen Kommentar
+   mit: Algorithmus (§-Referenz), Version (v10.x), und warum der Wert korrekt ist.
+3. **Keine stillen Anpassungen**: Ein geänderter Baseline-Wert ohne Kommentar
+   ist ein Verstoß gegen §G8 (Transparenz).
+
+**Beispiel (D-K3-112, 2026-12-28):** Transparenz-Test erwartete (0.40, 0.65)
+basierend auf altem Blending (_neutral_prior=0.50 für 2s). Nach §9.7.25
+Flatness (250-8000 Hz) war der korrekte Wert 0.062 — die 100/8000 Hz-Töne
+des Test-Signals lagen AUSSERHALB der Messbänder. Erwartung auf (0.0, 0.15)
+korrigiert mit Kommentar.

@@ -238,3 +238,31 @@ Jede hat EIN kanonisches Muster — keine Ad-hoc-Kopien:
    `backend.core.ml_memory_budget.is_system_thrashing` deterministisch stubben (Muster:
    `tests/unit/test_song_context_map_wiring.py::_deterministic_host`). Beleg: derselbe Test
    bestand einzeln und scheiterte im Gesamtlauf, weil ein paralleles Training den Swap füllte.
+
+4. **Kombinations-Flaky (2026-12-29)**: Tests die einzeln bestehen aber in
+   Kombination mit anderen Tests fehlschlagen, haben fast immer einen
+   Shared-State-Polluter. Diagnose: Test isoliert laufen lassen
+   (`pytest tests/path/to/test.py::test_name -x`) — wenn er besteht, ist es
+   Isolation. Fix: Polluter finden (Binary Search über Test-Reihenfolge) und
+   dessen Fixture reparieren. Beispiel: `test_best_effort_action_sets_recovery_
+   attempted_in_log_entry` (PMGG) — besteht einzeln, schlägt in Kombination fehl.
+
+## Timeout-Policy (2026-12-29, N13)
+
+Jeder Test MUSS einen expliziten Timeout haben (`@pytest.mark.timeout(N)`).
+Die Timeout-Dauer richtet sich nach der Test-Klasse:
+
+| Test-Klasse | Timeout | Beispiel |
+|---|---|---|
+| Unit-Test (kein ML/IO) | 60s | `test_flag_freigabe_witness_kanaele.py` |
+| Unit-Test mit ML-Import | 120s | `test_whisper_hf_device_selection.py` |
+| Integrations-Test (Pipeline-Vollaufruf) | 300s | `test_transfer_chain_reaches_export_metadata` |
+| End-to-End-Test | 600s | `test_e2e_pipeline_steering.py` |
+
+**Begründung:** `test_transfer_chain_reaches_export_metadata` hatte `timeout(90)`
+brauchte aber ~93s für den vollen `restore()`-Aufruf → Timeout-Fail statt
+Logik-Fail. Timeout-Fails sind diagnostisch wertlos.
+
+**Regel:** Wenn ein Test seinen Timeout überschreitet, wird der Timeout
+erhöht (nicht der Test abgekürzt). Ein Timeout-Fail ist ein Performance-Hinweis,
+kein Qualitätsurteil.
