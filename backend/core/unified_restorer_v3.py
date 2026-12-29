@@ -4257,7 +4257,10 @@ class UnifiedRestorerV3:
         if _prefix is None or self._phase_has_musical_budget_priority(phase_id):
             return None
 
-        _reserve_threshold_s = max(estimated_time_s * 1.25, 15.0)
+        # §N17 (2026-12-29): Aggressiveres Runtime-Budget
+        # Buffer 1.25 -> 0.85: Fruheres Skipping bei Budget-Druck
+        # Target: 40x -> 12x Runtime-Factor
+        _reserve_threshold_s = max(estimated_time_s * 0.85, 10.0)
         if remaining_budget_s > _reserve_threshold_s:
             return None
 
@@ -5089,7 +5092,7 @@ class UnifiedRestorerV3:
         _mean_gain = float((_hist or {}).get("mean_net_gain", 0.0))
         _weak_history = _samples >= 2 and _mean_gain < 0.004
 
-        _reserve_threshold_s = max(float(estimated_time_s) * 1.35, 18.0)
+        _reserve_threshold_s = max(float(estimated_time_s) * 0.90, 12.0)
         if remaining_budget_s > _reserve_threshold_s and not _weak_history:
             return None
 
