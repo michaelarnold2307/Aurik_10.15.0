@@ -24230,6 +24230,10 @@ class UnifiedRestorerV3:
             era_decade=(_era_result.decade if _era_result is not None else None),
         )
 
+        # §2.41 Song-Calibration-Profil in Metadata (Export-Audit-Trail)
+        if self._song_calibration_profile:
+            _flow_meta["song_calibration"] = dict(self._song_calibration_profile)
+
         # §Fix (2026-09-06): Mid-flow Diagnose-Metadaten (Einladungs-Gate,
         # Anti-Fatigue, Wohlklang-Ordnung, …) in das finale Ergebnis mergen —
         # vorher gingen sie durch NameError still verloren

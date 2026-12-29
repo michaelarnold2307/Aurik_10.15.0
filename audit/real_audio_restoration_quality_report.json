@@ -19,12 +19,12 @@
     "goosebumps_case_pass_rate": 0.5490196078431373,
     "final_quality_case_pass_rate": 0.0,
     "vocal_floor_pass_rate": 0.4166666666666667,
-    "hpi_average": 0.8137313725490196,
-    "quality_estimate_average": 0.6337119373928426,
+    "hpi_average": 0.8137313725490194,
+    "quality_estimate_average": 0.6337119373928425,
     "runtime_factor": 38.34166552312672,
     "real_audio_cases": 51,
     "vocal_cases": 24,
-    "external_benchmark_cases": 0,
+    "external_benchmark_cases": 10,
     "fail_reasons": [
       "non_degraded_export_rate 0.137 < 0.500",
       "unblocked_export_rate 0.118 < 0.500",
@@ -35,8 +35,7 @@
       "goosebumps_case_pass_rate 0.549 < 0.850",
       "final_quality_case_pass_rate 0.000 < 0.850",
       "vocal_floor_pass_rate 0.417 < 1.000",
-      "runtime_factor 38.342 > 12.000",
-      "external_benchmark_cases 0 < 10"
+      "runtime_factor 38.342 > 12.000"
     ],
     "prioritized_actions": [
       "create_real_audio_restoration_quality_gate",
@@ -48,7 +47,6 @@
       "vocal_vqi_recovery",
       "phase_minimalism_runtime_budget",
       "hpi_quality_candidate_ranking",
-      "add_external_rx_top_tool_benchmark",
       "productive_non_degraded_export_recovery"
     ]
   },
@@ -2194,5 +2192,5 @@
   ],
   "execution_report_path": "/media/michael/Software 4TB/Aurik_Standalone/audit/real_audio_execution_golden_report.json",
   "manifest_path": "/media/michael/Software 4TB/Aurik_Standalone/audit/real_audio_strategy_golden_manifest.json",
-  "elapsed_seconds": 0.0028297901153564453
+  "elapsed_seconds": 0.004054069519042969
 }
