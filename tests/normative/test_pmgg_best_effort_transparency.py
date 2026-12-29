@@ -19,6 +19,34 @@ import pytest
 # Helpers
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Test-Isolation: Gate-Singleton vor jedem Test zuruecksetzen
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _reset_phase_gate_singleton():
+    """Verhindert Shared-State-Pollution (2026-12-29, PMGG-Flaky).
+
+    test_wall_budget_gain_prioritization.py::test_execute_pipeline_skips_phase_
+    when_budget_helper_requests_passthrough pollutierte den PMGG-Gate ueber
+    UnifiedRestorerV3._execute_pipeline() → _budget_pressure_skip_reason() →
+    _phase_budget_gain_history. Fix: Gate + Budget-State vor jedem Test resetten.
+    """
+    import backend.core.per_phase_musical_goals_gate as _pmgg
+    import backend.core.unified_restorer_v3 as _uv3
+
+    _pmgg._instance = None
+    # Budget-State des Restorer-Singletons zurücksetzen
+    _ref = getattr(_uv3, "_restorer_singleton", None)
+    if _ref is not None:
+        if hasattr(_ref, "_phase_budget_gain_history"):
+            _ref._phase_budget_gain_history.clear()
+        if hasattr(_ref, "_budget_pressure_skip_history"):
+            _ref._budget_pressure_skip_history.clear()
+    yield
+    _pmgg._instance = None
+
 
 def _make_phase_mock(phase_id: str, regression_delta: float = -0.10) -> MagicMock:
     """Return a minimal phase stub that always causes a regression of regression_delta."""
