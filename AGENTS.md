@@ -96,6 +96,14 @@ Die Markdown-Dokumente beschreiben die Regeln; die Gates sind:
   Feature-Branch (`fix/pre-existing-welle-N`), nicht direkt auf `main`.
   Vorteil: Review-Möglichkeit, Rollback-Punkt, kein gebrochener main-Zustand.
 
+### Schnellreferenz — die 5 wichtigsten Regeln (2026-12-29)
+
+1. **Abnahme-Tier (§4):** Jeder Commit-BODY braucht `Abnahme-Tier: 0` oder `Abnahme-Tier: 1`.
+2. **Cache-Mutationsschutz (V60):** Cache-Rückgaben mit `copy.deepcopy()` bei mutierbaren Objekten.
+3. **Timeout-Policy (N13):** Integration-Tests `timeout(300)`, Unit-Tests `timeout(60)`.
+4. **Test-Isolation (N16):** Kein Shared-State zwischen Tests. Singletons in Fixtures zurücksetzen.
+5. **Session-Disziplin (§3):** Ziel + Abbruchkriterium vor jeder Arbeitseinheit.
+
 Details immer in der normativen Kette (§1) nachlesen.
 
 - **⛔ Wohlklang-Maximierungs-Pflicht (§G14 (copilot-instructions.md), seit
