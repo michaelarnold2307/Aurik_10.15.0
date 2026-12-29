@@ -86,6 +86,16 @@ Die Markdown-Dokumente beschreiben die Regeln; die Gates sind:
 
 ## 3. Nicht verhandelbar — Schnell-Referenz
 
+- **Session-Disziplin (2026-12-29):** Jede Arbeitseinheit beginnt mit einem
+  **expliziten Ziel + Abbruchkriterium** (z.B. „Behebe alle Pre-Existing-Fails;
+  Abbruch wenn 52+ bestehen"). Ohne Ziel: keine Tool-Calls. Das reduziert
+  redundante Status-Checks um ~50%. Bei Unklarheit: eine einzige gezielte
+  Rückfrage statt iteratives Ausprobieren.
+- **Feature-Branches für Wellen (2026-12-29):** Größere Änderungs-Wellen
+  (10+ Commits, neue Regeln, Schema-Änderungen) laufen auf einem
+  Feature-Branch (`fix/pre-existing-welle-N`), nicht direkt auf `main`.
+  Vorteil: Review-Möglichkeit, Rollback-Punkt, kein gebrochener main-Zustand.
+
 Details immer in der normativen Kette (§1) nachlesen.
 
 - **⛔ Wohlklang-Maximierungs-Pflicht (§G14 (copilot-instructions.md), seit

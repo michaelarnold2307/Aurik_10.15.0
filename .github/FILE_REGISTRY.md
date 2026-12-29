@@ -240,6 +240,7 @@
 | backend/core/dsp/ultra_low_latency.py | ACTIVE | dsp/latency | ja | — | Ultra-Low-Latenz-Kern (2026-10-02): stream-sichere Fensterverarbeitung für Echtzeit-Declick, deterministisch, Layout-invariant |
 | backend/core/dsp/declick_core.py | ACTIVE | dsp/declick | ja | — | Kanonischer Impuls-Kern der Declicker-Familie (robuste Residuum-Textur-Erkennung + AR-Interpolation Burg/Levinson-Durbin, Identitäts-Guard, layout-sicher, ML-Modell-Lader ONNX-CPU/Torch mit §V6-Fallbacks); ersetzt die dezentralen Median-Ersatz-Implementierungen in automatic_declicker/-multiband/-decrackler/shellac_declicker/riaa_declicker (2026-10-02) |
 | scripts/utf8_hygiene_check.py | ACTIVE | tooling/ci | ja | — | UTF-8-Hygiene-Guard (P2-1): BOM/NUL-Fenster/invalide-UTF-8 fail-closed im Pre-Commit |
+| scripts/sync_bridge_exports.py | ACTIVE | scripts | ja | — | Bridge-Re-Export-Sync (§V4, 2026-12-29) |
 | scripts/repo_graph.py | ACTIVE | tooling/ci | ja | — | Import-Graph, Symbole, Duplikat-Check; konsolidiert audit_silent_dead_imports.py + audit_bridge_coverage.py |
 | scripts/file_registry_check.py | ACTIVE | tooling/ci | ja | — | Write-Gate `aurik-file-lifecycle`; validiert diese Registry (R1–R7) |
 | scripts/change_ledger.py | ACTIVE | tooling/ci | ja | — | TASK_CHANGES.md (snapshot/check); CI-Abdeckungs-Gate |

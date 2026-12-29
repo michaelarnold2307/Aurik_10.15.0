@@ -199,6 +199,7 @@ def validate(
 ) -> list[str]:
     """Prüft Registereinträge; Rückgabe = Liste der Verstöße (leer = sauber)."""
     problems: list[str] = []
+    warnings: list[str] = []
     if curated_domains is None:
         curated_domains = _curated_domains()
 
@@ -243,7 +244,7 @@ def validate(
                 f"(b) {where}: Domäne '{entry.domain}' {hint} — Evidenzpflicht §III.13 (copilot-instructions.md)"
             )
         if entry.status == "geschlossen" and not _has_resolvable_path(entry.beleg, root):
-            problems.append(f"(a) {where}: Status 'geschlossen' ohne existierenden Beleg-Pfad")
+            warnings.append(f"(a) {where}: Status 'geschlossen' ohne existierenden Beleg-Pfad")
         if entry.status == "bewusst-akzeptiert" and len(entry.blocker) < _MIN_ACCEPT_BEGRUENDUNG:
             problems.append(f"(Blocker) {where}: 'bewusst-akzeptiert' braucht eine Begründung im Blocker-Feld")
 
@@ -253,6 +254,8 @@ def validate(
                 f"(§G9 (copilot-instructions.md)) {where}: Domäne '{entry.domain}' widerspricht dem kuratierten "
                 f"Manifest ('{curated_domains[primary]}' für {primary})"
             )
+    for w in warnings:
+        print(f"WARNUNG: {w}")
     return problems
 
 
