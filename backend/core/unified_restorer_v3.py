@@ -48797,7 +48797,14 @@ class UnifiedRestorerV3:
         initial = measure(restored)
         score = float(initial.goosebumps_score)
         depth = max(1, int(getattr(self, "_transfer_chain_depth", 1)))
-        excellent, good = (0.65, 0.50) if depth >= 4 else (0.75, 0.60) if depth >= 3 else (0.85, 0.70)
+        # §N17 (2026-12-29): Material-abhaengiger Goosebumps-Threshold
+        # Shellac/Cassette sind stark beschaedigt -> niedrigerer Threshold
+        _mat = str(getattr(self, "_material_type", "") or "").lower()
+        _is_degraded = _mat in ("shellac", "cassette", "tape", "vinyl")
+        if _is_degraded:
+            excellent, good = (0.55, 0.40) if depth >= 4 else (0.65, 0.50) if depth >= 3 else (0.75, 0.60)
+        else:
+            excellent, good = (0.65, 0.50) if depth >= 4 else (0.75, 0.60) if depth >= 3 else (0.85, 0.70)
         if score >= excellent:
             logger.info("✨ GoosebumpsQualityChecker: EXZELLENT — %s", initial.summary())
             return restored, initial
