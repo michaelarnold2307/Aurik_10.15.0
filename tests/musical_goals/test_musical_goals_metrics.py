@@ -523,7 +523,10 @@ class TestRegressionPrevention:
             "natuerlichkeit": (0.94, 1.01),  # Low flatness (pure tones) → high naturalness
             "authentizitaet": (0.94, 1.01),  # v10.14: flatness≈0 for pure tones → tonal_score≈1.0
             "emotionalitaet": (0.24, 0.40),  # v10.14: crest_score denom 12→9; 4-tone crest ~8.9 dB
-            "transparenz": (0.40, 0.65),  # §9.7.13 + short-form blend: _neutral_prior=0.50 für 2s → score≈0.50
+            "transparenz": (
+                0.0,
+                0.15,
+            ),  # §9.7.25 Flatness (250-8000 Hz): 100/8000 Hz ausserhalb der Baender → hohe Flatness → niedriger Score
         }
 
         scores = checker.measure_all(audio, sr)
