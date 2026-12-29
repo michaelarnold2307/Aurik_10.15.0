@@ -1907,3 +1907,33 @@ basierend auf altem Blending (_neutral_prior=0.50 für 2s). Nach §9.7.25
 Flatness (250-8000 Hz) war der korrekte Wert 0.062 — die 100/8000 Hz-Töne
 des Test-Signals lagen AUSSERHALB der Messbänder. Erwartung auf (0.0, 0.15)
 korrigiert mit Kommentar.
+
+## §9.14 Metrik-Kalibrierungs-Ledger (N17, 2026-12-29)
+
+Der Kalibrierungs-Status jeder Metrik wird in `.github/METRIC_CALIBRATION_LEDGER.md`
+dokumentiert. Regeln:
+
+1. **Kein Gate ohne Kalibrierung:** Metriken mit Status UNKALIBRIERT (r < 0.60)
+   dürfen NICHT für automatische Gates verwendet werden.
+2. **Bei Algorithmus-Wechsel:** Neu kalibrieren (N16 Pflicht).
+3. **Gold-Set-Mindestgröße:** 50 Paare für Kalibrierung, 100 für DRT-16.
+
+## §9.15 Inter-Phase-Regression-Guards (N18, 2026-12-29)
+
+Wenn sich eine Phase ändert, müssen die abhängigen Phasen mitvalidiert werden.
+Verfahren: `scripts/inter_phase_regression_check.py --changed`
+
+Regel (§G15): System-Abnahme vor Modul-Abnahme. Wohlklang entsteht im
+Zusammenspiel der Module, nicht in einzelnen Phasen.
+
+## §9.16 Gold-Set-Verwaltung (N19, 2026-12-29)
+
+Hör-Referenz-Paare werden in `config/gold_set.json` verwaltet.
+Tool: `scripts/gold_set_manager.py`
+
+Regeln:
+
+1. **Mindestgröße:** 50 Paare für Kalibrierung, 100 für DRT-16
+2. **Kategorien:** vinyl, cassette, cd, reel2reel, other
+3. **Hör-Bewertung:** Mindestens 3 unabhängige Hörer, Likert 1-5
+4. **Bei Algorithmus-Wechsel:** Gold-Set beibehalten, Metriken neu kalibrieren

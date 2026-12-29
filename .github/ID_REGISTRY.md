@@ -102,3 +102,6 @@ NICHT auto-fixiert — sie müssen von Hand korrekt qualifiziert werden
   Zitate bleiben auflösbar, nichts hängt in der Luft.
 - **Entfernen:** erst wenn kein Zitat im Repo mehr existiert
   (`scripts/id_registry_check.py` im Report-Modus zeigt Treffer).
+| N17 | 07_quality_and_tests.md §9.14 | Metrik-Kalibrierungs-Ledger | 2026-12-29 |
+| N18 | 07_quality_and_tests.md §9.15 | Inter-Phase-Regression-Guards | 2026-12-29 |
+| N19 | 07_quality_and_tests.md §9.16 | Gold-Set-Verwaltung | 2026-12-29 |

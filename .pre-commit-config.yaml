@@ -76,8 +76,8 @@ repos:
         files: (\.py$|(^|/)(requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|Pipfile(\.lock)?|setup\.cfg|package(-lock)?\.json)$|^\.pre-commit-config\.yaml$)
 
       - id: aurik-auto-fix
-        name: "Auto-Fix (ruff format + ruff --fix, staged automatisch)"
-        entry: bash -c '.venv_aurik/bin/python -m ruff format "$@" && .venv_aurik/bin/python -m ruff check --fix "$@"; git add -u' --
+        name: "Auto-Fix (ruff format + ruff --fix)"
+        entry: .venv_aurik/bin/python -m ruff check --fix
         language: system
         files: \.py$
         pass_filenames: true

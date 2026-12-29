@@ -246,6 +246,9 @@
 | scripts/check_timeout_policy.py | ACTIVE | scripts | ja | — | Timeout-Policy Enforcement (N13, 2026-12-29) |
 | tests/KNOWN_POLLUTERS.md | ACTIVE | tests | ja | — | Polluter-Lexikon fuer Kombinations-Flaky (N16, 2026-12-29) |
 | docs/adr/PMGG-FLAKY-PERCEPTUAL-VALIDATOR.md | ACTIVE | docs/adr | ja | — | ADR: PMGG-Flaky Root-Cause (PerceptualValidator, 2026-12-29) |
+| .github/METRIC_CALIBRATION_LEDGER.md | ACTIVE | docs | ja | — | Metrik-Kalibrierungs-Ledger (N17, 2026-12-29): Korrelationsgrad zum Hoeren |
+| scripts/inter_phase_regression_check.py | ACTIVE | scripts | ja | — | Inter-Phase-Regression-Guard (N18, 2026-12-29): §G15 System-Abnahme |
+| scripts/gold_set_manager.py | ACTIVE | scripts | ja | — | Gold-Set-Verwaltung (N19, 2026-12-29): Hoer-Referenz-Paare |
 | scripts/repo_graph.py | ACTIVE | tooling/ci | ja | — | Import-Graph, Symbole, Duplikat-Check; konsolidiert audit_silent_dead_imports.py + audit_bridge_coverage.py |
 | scripts/file_registry_check.py | ACTIVE | tooling/ci | ja | — | Write-Gate `aurik-file-lifecycle`; validiert diese Registry (R1–R7) |
 | scripts/change_ledger.py | ACTIVE | tooling/ci | ja | — | TASK_CHANGES.md (snapshot/check); CI-Abdeckungs-Gate |
