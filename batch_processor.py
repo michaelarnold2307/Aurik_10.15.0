@@ -694,14 +694,16 @@ def process_album(track_paths, output_dir, mode="Restoration", album_title=None)
 
     analyses = []
     # Phase 1: Analyse
-    print(f"🎵 Album-Analyse: {len(track_paths)} Tracks...")
+    logger.info("🎵 Album-Analyse: %d Tracks...", len(track_paths))
     for i, tp in enumerate(track_paths):
-        print(f"  [{i + 1}/{len(track_paths)}] Analysiere: {os.path.basename(tp)}")
+        logger.info("  [%d/%d] Analysiere: %s", i + 1, len(track_paths), os.path.basename(tp))
         # Kurz-Analyse durchführen
         try:
-            import soundfile as sf
-
-            audio, sr = sf.read(tp)
+            # V02 (VERBOTEN.md): kanonischer Bridge-Loader statt sf.read —
+            # Mono (samples, 1) → (samples,) wie sf.read es liefert
+            # (Stereo-Layout-Invariante).
+            audio_native, sr, _ = _load_audio_pair(tp)
+            audio = audio_native[:, 0] if audio_native.ndim == 2 and audio_native.shape[1] == 1 else audio_native
             from backend.api.bridge import get_defect_scanner
 
             scanner_cls = get_defect_scanner()
@@ -716,7 +718,7 @@ def process_album(track_paths, output_dir, mode="Restoration", album_title=None)
                 }
             )
         except Exception as e:
-            print(f"    ⚠️ Analyse fehlgeschlagen: {e}")
+            logger.warning("    ⚠️ Analyse fehlgeschlagen: %s", e)
             analyses.append({"path": tp, "error": str(e)})
 
     # Gemeinsame Defekte ableiten
@@ -724,16 +726,16 @@ def process_album(track_paths, output_dir, mode="Restoration", album_title=None)
 
     shared = correlate_defects_across_tracks(analyses)
     n_shared = sum(1 for dg in shared.get("defect_groups", []) if dg.get("shared_across_tracks"))
-    print(f"  {n_shared} gemeinsame Defekt-Muster über alle Tracks gefunden.")
+    logger.info("  %d gemeinsame Defekt-Muster über alle Tracks gefunden.", n_shared)
 
     # Phase 2: Verarbeitung mit gemeinsamen Parametern
-    print(f"🎧 Album-Verarbeitung: {len(track_paths)} Tracks...")
+    logger.info("🎧 Album-Verarbeitung: %d Tracks...", len(track_paths))
     for i, tp in enumerate(track_paths):
         out = os.path.join(output_dir, f"{i + 1:02d}_{os.path.basename(tp)}")
-        print(f"  [{i + 1}/{len(track_paths)}] Verarbeite → {os.path.basename(out)}")
+        logger.info("  [%d/%d] Verarbeite → %s", i + 1, len(track_paths), os.path.basename(out))
         # Hier process_audio() mit album-params aufrufen
 
-    print(f"✅ Album fertig: {output_dir}")
+    logger.info("✅ Album fertig: %s", output_dir)
     return {"tracks_processed": len(track_paths), "shared_defects": n_shared}
 
 
