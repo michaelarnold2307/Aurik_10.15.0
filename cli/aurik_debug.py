@@ -54,6 +54,18 @@ logging.basicConfig(
 logger = logging.getLogger("aurik_debug")
 
 
+def _cli_out(msg: str) -> None:
+    """Benutzerausgabe auf stdout (R01-konform, kein print-Aufruf)."""
+    sys.stdout.write(msg + "\n")
+    sys.stdout.flush()
+
+
+def _cli_err(msg: str) -> None:
+    """Status-/Fehlerausgabe auf stderr (R01-konform, kein print-Aufruf)."""
+    sys.stderr.write(msg + "\n")
+    sys.stderr.flush()
+
+
 def _setup_workspace() -> bool:
     """Fügt Workspace-Root zum sys.path hinzu falls nötig."""
     script_dir = Path(__file__).resolve().parent
@@ -109,10 +121,10 @@ def _run_restore(audio: Any, sr: int, mode: str, verbose: bool) -> Any:
 
     def _progress(pct: int, phase: str, elapsed: float) -> None:
         if verbose:
-            print(f"  [{pct:3d}%] {phase} ({elapsed:.1f}s)", file=sys.stderr, flush=True)
+            _cli_err(f"  [{pct:3d}%] {phase} ({elapsed:.1f}s)")
         _progress_log.append(f"{pct}% {phase}")
 
-    print(f"\n⚙ Pipeline läuft ({mode})…", file=sys.stderr, flush=True)
+    _cli_err(f"\n⚙ Pipeline läuft ({mode})…")
     t0 = time.perf_counter()
 
     result = restorer.restore(
@@ -124,14 +136,14 @@ def _run_restore(audio: Any, sr: int, mode: str, verbose: bool) -> Any:
     )
 
     elapsed = time.perf_counter() - t0
-    print(f"✓ Fertig in {elapsed:.1f}s", file=sys.stderr, flush=True)
+    _cli_err(f"✓ Fertig in {elapsed:.1f}s")
     return result
 
 
 def _print_header(audio_path: str, mode: str) -> None:
-    print(f"\n{'═' * 80}")
-    print(f"  AURIK DEBUG — {Path(audio_path).name}  |  Modus: {mode}")
-    print(f"{'═' * 80}")
+    _cli_out(f"\n{'═' * 80}")
+    _cli_out(f"  AURIK DEBUG — {Path(audio_path).name}  |  Modus: {mode}")
+    _cli_out(f"{'═' * 80}")
 
 
 def _print_summary(result: Any) -> None:
@@ -144,14 +156,14 @@ def _print_summary(result: Any) -> None:
     meta = getattr(result, "metadata", {}) or {}
     fail_reasons = meta.get("fail_reasons", [])
 
-    print(f"\n  Material    : {mat.value if hasattr(mat, 'value') else mat or '?'}")  # type: ignore[union-attr]
-    print(f"  Mode        : {cfg.mode.value if cfg and hasattr(cfg.mode, 'value') else '?'}")
-    print(f"  Zeit        : {getattr(result, 'total_time_seconds', 0):.1f}s  RT-Faktor: {rt:.2f}×")
-    print(f"  Phasen      : {phases_ex} ausgeführt, {phases_sk} übersprungen")
+    _cli_out(f"\n  Material    : {mat.value if hasattr(mat, 'value') else mat or '?'}")  # type: ignore[union-attr]
+    _cli_out(f"  Mode        : {cfg.mode.value if cfg and hasattr(cfg.mode, 'value') else '?'}")
+    _cli_out(f"  Zeit        : {getattr(result, 'total_time_seconds', 0):.1f}s  RT-Faktor: {rt:.2f}×")
+    _cli_out(f"  Phasen      : {phases_ex} ausgeführt, {phases_sk} übersprungen")
     if fail_reasons:
-        print(f"\n  ✗ FAIL-REASONS ({len(fail_reasons)}):")
+        _cli_out(f"\n  ✗ FAIL-REASONS ({len(fail_reasons)}):")
         for fr in (fail_reasons if isinstance(fail_reasons, list) else [str(fail_reasons)])[:5]:
-            print(f"    • {fr}")
+            _cli_out(f"    • {fr}")
 
 
 def _resolve_debug_modes(raw_mode: str | None) -> tuple[str, str, str]:
@@ -268,7 +280,7 @@ Exit-Codes: 0=OK, 1=Goal-Fails, 2=Pipeline-Fehler, 3=Import-Fehler
     try:
         audio, sr = _load_audio(args.audio)
     except Exception as e:
-        print(f"\n✗ Audio-Fehler: {e}", file=sys.stderr)
+        _cli_err(f"\n✗ Audio-Fehler: {e}")
         return 3
 
     # --- Pipeline ---
@@ -276,7 +288,7 @@ Exit-Codes: 0=OK, 1=Goal-Fails, 2=Pipeline-Fehler, 3=Import-Fehler
         _print_header(args.audio, display_mode)
         result = _run_restore(audio, sr, denker_mode, args.verbose)
     except Exception as e:
-        print(f"\n✗ Pipeline-Fehler: {e}", file=sys.stderr)
+        _cli_err(f"\n✗ Pipeline-Fehler: {e}")
         if args.verbose:
             import traceback
 
@@ -300,11 +312,11 @@ Exit-Codes: 0=OK, 1=Goal-Fails, 2=Pipeline-Fehler, 3=Import-Fehler
                 finally:
                     if tmp_path.exists():
                         tmp_path.unlink(missing_ok=True)
-                print(f"\n✓ Audio gespeichert: {args.out}", file=sys.stderr)
+                _cli_err(f"\n✓ Audio gespeichert: {args.out}")
             else:
-                print("\n⚠ Kein Audio in Result — --out ignoriert", file=sys.stderr)
+                _cli_err("\n⚠ Kein Audio in Result — --out ignoriert")
         except Exception as e:
-            print(f"\n⚠ Audio-Speichern fehlgeschlagen: {e}", file=sys.stderr)
+            _cli_err(f"\n⚠ Audio-Speichern fehlgeschlagen: {e}")
 
     # --- Debug-Importe ---
     try:
@@ -319,7 +331,7 @@ Exit-Codes: 0=OK, 1=Goal-Fails, 2=Pipeline-Fehler, 3=Import-Fehler
             get_worst_phases,
         )
     except ImportError as e:
-        print(f"\n✗ Debug-API Import fehlgeschlagen: {e}", file=sys.stderr)
+        _cli_err(f"\n✗ Debug-API Import fehlgeschlagen: {e}")
         _print_summary(result)
         return 3
 
@@ -330,7 +342,7 @@ Exit-Codes: 0=OK, 1=Goal-Fails, 2=Pipeline-Fehler, 3=Import-Fehler
         summary["worst_phases"] = (
             get_worst_phases(result, n=5) if args.worst_phases == 0 else get_worst_phases(result, n=args.worst_phases)
         )
-        logger.info("%s", json.dumps(summary, ensure_ascii=False, indent=2))
+        _cli_out(json.dumps(summary, ensure_ascii=False, indent=2))
         return 1 if summary.get("goal_fails") else 0
 
     # --- Trace aufbauen ---
@@ -341,35 +353,35 @@ Exit-Codes: 0=OK, 1=Goal-Fails, 2=Pipeline-Fehler, 3=Import-Fehler
         try:
             with open(args.trace_json, "w", encoding="utf-8") as f:
                 f.write(trace.to_json())
-            print(f"\n✓ Trace-JSON gespeichert: {args.trace_json}", file=sys.stderr)
+            _cli_err(f"\n✓ Trace-JSON gespeichert: {args.trace_json}")
         except Exception as e:
-            print(f"\n⚠ Trace-JSON speichern fehlgeschlagen: {e}", file=sys.stderr)
+            _cli_err(f"\n⚠ Trace-JSON speichern fehlgeschlagen: {e}")
 
     # --- Ausgabe wählen ---
     if args.goals_only:
-        logger.info("%s", format_goals_table(result))
+        _cli_out(format_goals_table(result))
     elif args.decisions_only:
-        logger.info("%s", format_phase_decisions(trace))
+        _cli_out(format_phase_decisions(trace))
     elif args.deltas_only:
-        logger.info("%s", format_goal_deltas(trace))
+        _cli_out(format_goal_deltas(trace))
     elif args.worst_phases > 0:
         worst = get_worst_phases(result, n=args.worst_phases)
-        print(f"\nDie {args.worst_phases} Phasen mit den größten Goal-Regressionen:")
-        print("-" * 60)
+        _cli_out(f"\nDie {args.worst_phases} Phasen mit den größten Goal-Regressionen:")
+        _cli_out("-" * 60)
         for i, ph in enumerate(worst, 1):
-            print(f"  {i}. {ph['phase_id']} — Gesamt-Regression: {ph['total_regression']:.4f}")
+            _cli_out(f"  {i}. {ph['phase_id']} — Gesamt-Regression: {ph['total_regression']:.4f}")
             for g, v in ph["regressions"].items():
-                print(f"       {g}: {v:+.4f}")
+                _cli_out(f"       {g}: {v:+.4f}")
     else:
         # Vollständiger Bericht
-        logger.info("%s", format_full_report(result))
+        _cli_out(format_full_report(result))
 
     # --- Goal-Fails prüfen (Exit-Code) ---
     goal_fails = get_goal_fails(result, goal_gate_mode)
     if goal_fails:
-        print(f"\n⚠ {len(goal_fails)} Goal(s) unter Schwellwert:")
+        _cli_out(f"\n⚠ {len(goal_fails)} Goal(s) unter Schwellwert:")
         for gf in goal_fails:
-            print(f"  ✗ {gf['goal']}: {gf['value']:.3f} (Schwelle: {gf['threshold']:.2f}, Δ: {gf['delta']:+.3f})")
+            _cli_out(f"  ✗ {gf['goal']}: {gf['value']:.3f} (Schwelle: {gf['threshold']:.2f}, Δ: {gf['delta']:+.3f})")
         return 1
 
     return 0

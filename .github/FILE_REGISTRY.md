@@ -962,6 +962,7 @@
 | scripts/audit_maskierung_stopp.py | ACTIVE | scripts | nein | — | D-K4-21a Audit-Skript Maskierungs-Stopp-Kriterium (2026-12-27) |
 | scripts/witness_retrain_kette_13.py | ACTIVE | scripts | ja | — | Serielle Witness-Re-Train-Kette (13 Klassen, Variante C; 2026-12-09, D-K3-154/§0b): strikt seriell NACH Sweep-Ende, Start nur bei ≥ 12 GB RAM frei und ohne laufenden Sweep (fail-closed am Start UND vor jeder Klasse). |
 | scripts/wohlklang_modul_audit_pair.py | ACTIVE | scripts | ja | — | Paar-Ablations-Runner D-K4-14 (Modus B2, Mess-Werkzeug, kein Flag): Interaktions-Beweis für die 15 Phasen mit Modus-B-Delta sub-0,001 als ungeordnete Paar-Ablation. |
+| tests/unit/test_aurik_debug_r01_compliance.py | ACTIVE | tests/unit | ja | — | R01-Compliance + Silent-Loss-Schutz für cli/aurik_debug.py (2026-12-29): kein print() (R01-Pattern \\bprint\\s*\\(); --summary-json auf stdout (Maschinen-Interface); fünf Berichts-Ausgaben sichtbar statt logger.info/WARNING (stiller Verlust-Test). |
 
 ## Pflege-Regeln
 
