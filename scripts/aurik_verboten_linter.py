@@ -144,7 +144,9 @@ RULES: dict[str, dict] = {
     "V05": {
         "p": r"\bgriffinlim\s*\(",
         "d": "griffinlim() — PGHI/Vocos verwenden",
-        "skip": {"test_", "VERBOTEN", "docs", "spec", "scripts/"},
+        # .agents/ = Werkzeuge/Such-Muster-Definitionen (bug-prevention-Scanner
+        # referenziert die verbotenen Muster als Strings) — kein Produktionscode
+        "skip": {"test_", "VERBOTEN", "docs", "spec", "scripts/", ".agents/"},
         "sev": "ERROR",
     },
     # ── V08: np.max(np.abs(audio)) in Gain-Pfad ────────────────────────
