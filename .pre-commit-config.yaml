@@ -80,6 +80,9 @@ repos:
         entry: .venv_aurik/bin/python -m ruff check --fix
         language: system
         files: \.py$
+        # AGENTS.md §3: plugins/_vendor_* = unverändert kopierter Drittanbieter-Code
+        # (MIT, LICENSE beiliegend) — nie umstylen; analog VERBOTEN-Linter SKIP_DIRS.
+        exclude: ^plugins/_vendor_
         pass_filenames: true
         always_run: false
 
