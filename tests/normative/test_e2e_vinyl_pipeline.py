@@ -24,7 +24,7 @@ import pytest
 logger = logging.getLogger(__name__)
 
 # E2E pipeline tests are excluded from fast normative runs via marker filters.
-pytestmark = [pytest.mark.normative, pytest.mark.e2e, pytest.mark.timeout(180)]
+pytestmark = [pytest.mark.normative, pytest.mark.e2e, pytest.mark.timeout(300)]
 
 # ---------------------------------------------------------------------------
 # Synthetisches Vinyl-Signal

@@ -9,8 +9,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pandas as pd
 import pytest
+
+pd = pytest.importorskip("pandas")  # CI-Minimal-Umgebung (cross-platform) — venv-only Dependency
 
 
 def test_finetune_set_deterministisch_und_struktur(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

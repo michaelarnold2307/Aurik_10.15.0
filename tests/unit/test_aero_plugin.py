@@ -22,6 +22,7 @@ def test_plugin_importable_without_model() -> None:
 
 
 @pytest.mark.skipif(not _MODEL.exists(), reason="AERO-Checkpoint nicht vorhanden")
+@pytest.mark.timeout(60)  # N13: Unit-Tests timeout(60) — kalter Modell-Load > 20 s
 def test_plugin_loads_and_upsamples_deterministically() -> None:
     pytest.importorskip("torch")
     pytest.importorskip("omegaconf")

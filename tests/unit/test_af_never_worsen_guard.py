@@ -12,6 +12,7 @@ Autor: Aurik Testing Team
 """
 
 import numpy as np
+import pytest
 
 from backend.core.dsp.artifact_freedom_guard import af_fast_never_worsen, fast_af_proxy
 from scripts.artifact_freedom_diagnosis import compute_fail_delta_violations
@@ -81,6 +82,7 @@ class TestAfFastNeverWorsen:
 
 
 class TestPhaseWiring:
+    @pytest.mark.timeout(60)  # N13: Unit-Tests timeout(60) — kalte Phasen-Modell-Loads
     def test_phases_report_af_guard_metadata(self):
         from backend.core.defect_scanner import MaterialType
 
