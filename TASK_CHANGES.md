@@ -1,32 +1,24 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-26 04:27 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-29 23:38 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
 
 | Status | Pfad | Art |
 |---|---|---|
-| M | `.github/SOTA_DEFICIT_REGISTER.md` | modifiziert |
-| ?? | `docs/reports/current/2026-12-22_studio2026_ablations_erstbeleg.jsonl` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_clicks.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_compression_artifacts.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dropout_head_contact.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dropout_oxide.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dropouts.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_dynamic_compression_excess.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_groove_echo.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_hum.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_jitter_artifacts.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_phase_rotation.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_sibilance.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_sticky_shed_residue.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_head_clog.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_head_level_dip.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_tape_splice_artifact.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_transport_bump.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-25_witness_kopf_gate_wow.json` | ungetrackt |
-| ?? | `docs/reports/current/2026-12-26_sota2026_sechs_muster_audit.md` | ungetrackt |
+| M | `.github/FILE_REGISTRY.md` | modifiziert |
+| M | `TASK_CHANGES.md` | modifiziert |
+| M | `audit/spec_integration_report.json` | modifiziert |
+| M | `audit/spec_integration_report.md` | modifiziert |
+| M | `batch_processor.py` | modifiziert |
+| M | `cli/aurik_debug.py` | modifiziert |
+| M | `scripts/aurik_verboten_linter.py` | modifiziert |
+| M | `tests/normative/test_e2e_vinyl_pipeline.py` | modifiziert |
+| M | `tests/unit/test_aero_plugin.py` | modifiziert |
+| M | `tests/unit/test_af_never_worsen_guard.py` | modifiziert |
+| M | `tests/unit/test_dk4_4_utmos_finetune_set.py` | modifiziert |
+| ?? | `tests/unit/test_aurik_debug_r01_compliance.py` | ungetrackt |
 
 ## Entscheidungen
 
