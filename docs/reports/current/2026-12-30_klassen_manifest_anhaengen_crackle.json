@@ -1,0 +1,11 @@
+{
+  "schema": "aurik.klassen_manifest_anhaengen/1",
+  "datum": "2026-12-30",
+  "klasse": "crackle",
+  "quelle": "data/klassen_paare_crackle_expansion/manifest.jsonl",
+  "ziel": "/media/michael/Software 4TB/Aurik_Standalone/data/klassen_paare/manifest.jsonl",
+  "quelle_zeilen": 3115,
+  "neu_angehaengt": 3115,
+  "uebersprungen_duplikat": 0,
+  "blockiert_unausgerichtet": 0
+}

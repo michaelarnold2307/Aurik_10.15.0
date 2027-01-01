@@ -123,8 +123,18 @@ class HighFrequencyExtender:
         audio_extended = audio_extended[:min_len]
         audio_original_resampled = audio_original_resampled[:min_len]
 
-        # Blend
-        audio_blended = (1 - strength) * audio_original_resampled + strength * audio_extended
+        # Blend — D-K3-188: Residual-Pfad hinter `use_flashsr_f4_residual` (Default AUS
+        # ⇒ bit-identisch zum bisherigen Parallel Mix). AN: `flashsr_residual_blend`
+        # (High-Pass-Disjunktion < 2 kHz, Hart-Trennung, LEQ-Norm auf das Ziel-Hochband) —
+        # Modell-Hochband wird nur ueber dem DSP-Passband addiert (§G5).
+        from backend.core.music_model_flags import use_flashsr_f4_residual
+
+        if use_flashsr_f4_residual:
+            from backend.core.dsp.flashsr_residual import flashsr_residual_blend
+
+            audio_blended = flashsr_residual_blend(audio_original_resampled, audio_extended, float(strength), sr_target)
+        else:
+            audio_blended = (1 - strength) * audio_original_resampled + strength * audio_extended
 
         # NaN/Inf-Guard + Clipping
         audio_blended = np.nan_to_num(audio_blended, nan=0.0, posinf=0.0, neginf=0.0)

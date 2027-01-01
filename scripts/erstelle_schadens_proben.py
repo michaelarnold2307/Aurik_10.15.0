@@ -24,6 +24,9 @@ Rezepte:
   clicks       Nadel-Klicks ohne weitere Alterung (Declick-Disziplin)
   pitch_drift  Langsame Tonhöhen-/Geschwindigkeitsdrift (+1 % Resample)
   dropout      Kurze Signal-Aussetzer (Riss-/Dropout-Disziplin)
+  dropout_head_contact   Kopf-Kontakt-Dropout (50-200 ms, moduliert) — DefectType DROPOUT_HEAD_CONTACT
+  dropout_oxide          Oxid-Dropout (2-20 ms, 30-70 % Verlust) — DefectType DROPOUT_OXIDE
+  tape_splice_artifact   Tape-Splice (Klick + Pegelsprung) — DefectType TAPE_SPLICE_ARTIFACT
   raum         Synthetischer Nachhall (0,5 s, exponentiell, pegelerhaltend — Dereverb-Disziplin)
   lautheit     Überlaute Quelle (Lautheits-/Master-Finish-Disziplin)
   amp_drift    Tremolo/Amplituden-Drift (Pegel-Wogen)
@@ -90,6 +93,9 @@ REZEPTE = (
     "clicks",
     "pitch_drift",
     "dropout",
+    "dropout_head_contact",
+    "dropout_oxide",
+    "tape_splice_artifact",
     "raum",
     "lautheit",
     "amp_drift",
@@ -305,7 +311,7 @@ def _warne_uebersteuerung(audio: np.ndarray, pfad: Path) -> None:
         )
 
 
-def schaden_rezept(x: np.ndarray, rezept: str, rng) -> np.ndarray:
+def schaden_rezept(x: np.ndarray, rezept: str, rng, sr: int = 48000) -> np.ndarray:
     """Komposit-Schaden + End-Peak-Decke 0,99 (D-K3-187-Wurzel, D-K3-181-Muster).
 
     Deterministisch über rng (§G5 (copilot-instructions.md)). Klicker/Rauschen
@@ -314,14 +320,14 @@ def schaden_rezept(x: np.ndarray, rezept: str, rng) -> np.ndarray:
     1,27). Lineare Skalierung statt Hard-Clip: keine neuen Flat-Tops; das
     Clipping-Rezept (kalibrierter Peak 0,9) bleibt unberührt.
     """
-    y = _schaden_rezept_roh(x, rezept, rng)
+    y = _schaden_rezept_roh(x, rezept, rng, sr)
     _pk = float(np.max(np.abs(y)))
     if _pk > 0.99:
         y = (y / _pk * 0.99).astype(np.float32)
     return y
 
 
-def _schaden_rezept_roh(x: np.ndarray, rezept: str, rng) -> np.ndarray:
+def _schaden_rezept_roh(x: np.ndarray, rezept: str, rng, sr: int = 48000) -> np.ndarray:
     """Roh-Rezepte ohne Decke — wird nur über schaden_rezept aufgerufen."""
     from scripts.ohr_panel import defekt_variante
 
@@ -399,6 +405,76 @@ def _schaden_rezept_roh(x: np.ndarray, rezept: str, rng) -> np.ndarray:
             s = int(rng.integers(0, max(1, y.shape[-1] - 240)))
             ln = int(rng.integers(24, 240))
             y[s : s + ln] = 0.0
+        return y
+    if rezept == "dropout_head_contact":
+        # D-K3-151 (Detektor-Lücke SOTA 2026): Kopf-Kontakt-Dropout der k398-Bänder —
+        # kurzer Amplituden-Einbruch (NICHT stille) + Kopf-Rauschen + Uebergangs-Artefakt.
+        # Die synthetische Signatur traegt die Trigger-Merkmale des gelernten Witness.
+        y = x.copy()
+        for _ in range(8):
+            # DefectType-Doku (DROPOUT_HEAD_CONTACT): 50-200 ms, MODULIERT
+            s = int(rng.integers(0, max(1, y.shape[-1] - 9600)))
+            ln = int(rng.integers(2400, 9600))  # 50-200 ms @ 48 kHz
+            # Kopf-Kontakt-Modulation (langsame Amplituden-Schwankung, 2-6 Hz)
+            t_ = np.arange(ln, dtype=np.float32)
+            modulation = 1.0 - 0.85 * (0.5 + 0.5 * np.sin(2 * np.pi * float(rng.uniform(2.0, 6.0)) * t_ / sr))
+            # Amplituden-Einbruch auf 5-20 % (Kopf-Kontakt verliert, aber nicht stille)
+            faktor = float(rng.uniform(0.05, 0.20))
+            y[s : s + ln] *= faktor * modulation
+            # Kopf-Rauschen im Aussetzer (schmales Rauschband)
+            rauschen = rng.standard_normal(ln).astype(np.float32) * float(rng.uniform(0.002, 0.012))
+            y[s : s + ln] += rauschen
+            # Uebergangs-Artefakt (kurzer Klick an der Kante)
+            kante = int(rng.integers(1, 4))
+            y[s : s + kante] += rng.standard_normal(kante).astype(np.float32) * 0.15
+        # Peak-Deckel (§0a + PCM-Schreib-Schutz, analog raum-Rezept D-K3-181)
+        peak = float(np.max(np.abs(y))) if y.size else 0.0
+        if peak > 0.99:
+            y = y * (0.99 * (1.0 - 1e-6) / peak)
+        return y
+    if rezept == "dropout_oxide":
+        # D-K3-151: Oxid-Dropout — Aussetzer mit spektraler Daempfung (hohe Frequenzen
+        # fallen aus, Oxid-Ablagerung) + Rausch-Anteil.
+        from scipy.signal import butter, lfilter  # pylint: disable=import-outside-toplevel
+
+        y = x.copy()
+        for _ in range(12):
+            s = int(rng.integers(0, max(1, y.shape[-1] - 480)))
+            ln = int(rng.integers(96, 960))
+            segment = y[s : s + ln].astype(np.float64)
+            # Tiefpass 2-4 kHz (Oxid daempft die Hoehen)
+            cutoff = float(rng.uniform(2000.0, 4000.0))
+            b, a = butter(2, min(0.99, cutoff / (sr / 2.0)), btype="low")
+            segment = lfilter(b, a, segment)
+            # Amplituden-Einbruch + Rauschen
+            segment *= float(rng.uniform(0.30, 0.70))  # Doku: 30-70 % Verlust
+            segment += rng.standard_normal(ln) * float(rng.uniform(0.003, 0.015))
+            y[s : s + ln] = segment.astype(np.float32)
+        # Peak-Deckel (§0a + PCM-Schreib-Schutz, analog raum-Rezept D-K3-181)
+        peak = float(np.max(np.abs(y))) if y.size else 0.0
+        if peak > 0.99:
+            y = y * (0.99 * (1.0 - 1e-6) / peak)
+        return y
+    if rezept == "tape_splice_artifact":
+        # D-K3-151: Tape-Splice-Artefakt (Klebestelle) — Klick + Amplituden-Sprung
+        # + Uebergangs-Artefakt.
+        y = x.copy()
+        for _ in range(8):
+            s = int(rng.integers(480, max(481, y.shape[-1] - 480)))
+            # Klick (kurzer Impuls)
+            klick_ln = int(rng.integers(2, 12))
+            y[s : s + klick_ln] += rng.standard_normal(klick_ln).astype(np.float32) * float(rng.uniform(0.2, 0.7))
+            # Amplituden-Sprung (Pegel-Aenderung nach der Splice)
+            sprung_ln = int(rng.integers(480, 4800))
+            faktor = float(rng.uniform(0.55, 1.45))
+            y[s : s + sprung_ln] *= faktor
+            # Uebergangs-Artefakt (kurze Phasen-Unruhe an der Kante)
+            kante = int(rng.integers(2, 8))
+            y[s : s + kante] += rng.standard_normal(kante).astype(np.float32) * 0.12
+        # Peak-Deckel (§0a + PCM-Schreib-Schutz, analog raum-Rezept D-K3-181)
+        peak = float(np.max(np.abs(y))) if y.size else 0.0
+        if peak > 0.99:
+            y = y * (0.99 * (1.0 - 1e-6) / peak)
         return y
     if rezept == "raum":
         # D-K3-181 (SOTA_DEFICIT_REGISTER.md): Die Peak-normierte IR verstärkte um +22,5…+23,9 dB

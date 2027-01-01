@@ -167,6 +167,14 @@ use_witness_kopf_dropouts: bool = False
 use_witness_kopf_dropout_oxide: bool = False
 use_witness_kopf_tape_splice_artifact: bool = False
 use_witness_kopf_wow: bool = False
+# Witness-Kanal 1 (D-K3-189, Buchung 2026-12-28): Reserve-Kanal fuer die
+# Witness-Kopf-Erweiterung. Träger: `backend/core/dsp/` — Verdrahtung ausstehend
+# (Buchung ohne Konsum; §V7: wirkt erst nach Verdrahtung, kein stiller Flip).
+use_witness_kanal_1: bool = False
+# Witness-Kanal 2 (D-K3-190, Buchung 2026-12-28): Reserve-Kanal fuer die
+# Witness-Kopf-Erweiterung. Träger: `backend/core/dsp/` — Verdrahtung ausstehend
+# (Buchung ohne Konsum; §V7: wirkt erst nach Verdrahtung, kein stiller Flip).
+use_witness_kanal_2: bool = False
 # Phase-14-Korrelations-Deckel (UAT-R5, Befund 2026-11-15/23: Vocals-Segment corr
 # 0,595→0,758, MUST-FAIL gegen Segment-Deckel +0,10 / Global-Deckel +0,08): deckelt
 # den Gesamt-Korrelations-Zuwachs der Phasenkorrektur auf 0,08 (die schaerfere R5-

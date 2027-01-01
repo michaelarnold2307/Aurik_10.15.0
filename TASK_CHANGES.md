@@ -1,6 +1,6 @@
 # TASK_CHANGES — Live-Ledger der aktuellen Aufgabe
 
-> Generiert von `scripts/change_ledger.py snapshot` (Base: `HEAD`, Stand: 2026-12-29 23:38 CET).
+> Generiert von `scripts/change_ledger.py snapshot` (Base: `455f75a2`, Stand: 2026-12-30 12:47 CET).
 > CI (`ci-lite.yml` pr-evidence-gate) erzwingt Abdeckung: jede geänderte Code-Datei muss hier stehen.
 
 ## Geänderte Dateien
@@ -8,17 +8,24 @@
 | Status | Pfad | Art |
 |---|---|---|
 | M | `.github/FILE_REGISTRY.md` | modifiziert |
+| M | `.pre-commit-config.yaml` | modifiziert |
 | M | `TASK_CHANGES.md` | modifiziert |
+| M | `audit/real_audio_execution_golden_report.json` | modifiziert |
 | M | `audit/spec_integration_report.json` | modifiziert |
 | M | `audit/spec_integration_report.md` | modifiziert |
 | M | `batch_processor.py` | modifiziert |
 | M | `cli/aurik_debug.py` | modifiziert |
+| R | `docs/ARCHITECTURE_v10_1_0.md` | umbenannt |
+| M | `docs/SOTA_HANDOVER.md` | modifiziert |
+| M | `reports/spec_drift_baseline.json` | modifiziert |
 | M | `scripts/aurik_verboten_linter.py` | modifiziert |
 | M | `tests/normative/test_e2e_vinyl_pipeline.py` | modifiziert |
 | M | `tests/unit/test_aero_plugin.py` | modifiziert |
 | M | `tests/unit/test_af_never_worsen_guard.py` | modifiziert |
+| A | `tests/unit/test_aurik_debug_r01_compliance.py` | neu |
 | M | `tests/unit/test_dk4_4_utmos_finetune_set.py` | modifiziert |
-| ?? | `tests/unit/test_aurik_debug_r01_compliance.py` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-30_klassen_manifest_anhaengen_vocal_harshness.json` | ungetrackt |
+| ?? | `docs/reports/current/2026-12-30_produktreife_roadmap_sota2026.md` | ungetrackt |
 
 ## Entscheidungen
 

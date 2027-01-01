@@ -36006,6 +36006,22 @@ class UnifiedRestorerV3:
                 # §v10.303.8 Tuple→ndarray Type Guard: 70× 'tuple' object has no
                 # attribute 'ndim' pro Run. Zentralisiert alle Normalisierung.
                 result = self._normalize_phase_result(result, phase_metadata.phase_id, audio)
+                # Natuerlichkeits-Guard (§G14, D-K3-197, 2026-12-31): prueft nach
+                # jeder Reparatur-Phase ob die NATUERLICHKEIT gewahrt bleibt.
+                # Report-only (Tier 0/1): Warnung bei Ueber-Restaurierung.
+                try:
+                    from backend.core.natuerlichkeits_guard import bewerte_natuerlichkeit as _natuerlich
+                    if audio is not None and getattr(result, "audio", None) is not None:
+                        _v = _natuerlich(audio, result.audio, 48000, phase_metadata.phase_id)
+                        if not _v.natuerlich:
+                            logger.info(
+                                "Natuerlichkeits-Guard %s: %s (%s)",
+                                phase_metadata.phase_id,
+                                _v.hinweis,
+                                "; ".join(_v.gruende),
+                            )
+                except Exception:
+                    pass  # §V6: Guard darf die Phase nie crashen
                 # §v10.31: Normalize result audio to channels-first (2,N) to match pipeline.
                 # Phases like phase_15 convert to channels-last (N,2) internally and
                 # return results in that format, but the pipeline expects (2,N).

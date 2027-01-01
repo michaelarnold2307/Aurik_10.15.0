@@ -47,6 +47,9 @@ repos:
         args: [--allow-multiple-documents]
       - id: check-toml
       - id: check-json
+        # VS Code tasks.json/settings.json sind offiziell JSONC (Kommentare) —
+        # striktes JSON ist dort unzulässig; analog .markdownlintignore (D-K4-13).
+        exclude: ^\.vscode/
       - id: check-ast
       - id: check-merge-conflict
       - id: check-case-conflict

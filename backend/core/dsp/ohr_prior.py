@@ -54,6 +54,30 @@ FEATURE_NAMEN = [
     "loudness_phon",
     "fluctuation_vacil",
     "sii",
+    # 19 Wohlklang-Dimensionen (psychoakustische Kern-Erweiterung 2026-12-30):
+    # die Metrik-Dimensionen werden als Features ins Ohr-Orakel uebernommen —
+    # damit die Wohlklang-Struktur (Spec 01) direkt am Ohr-Urteil kalibriert wird
+    # (Loesung der Metrik-Ohr-Diskrepanz D-K3-154). Alle als Qualitaets-Werte
+    # (hoeher = besser), Richtung 1.0.
+    "timbre",
+    "formant_fidelity",
+    "waerme",
+    "natuerlichkeit",
+    "transparenz",
+    "artikulation",
+    "separation_fidelity",
+    "tonal_center",
+    "authentizitaet",
+    "vocal_quality",
+    "transient_energie",
+    "bass_kraft",
+    "raumtiefe",
+    "spatial_depth",
+    "timbre_authentizitaet",
+    "emotionalitaet",
+    "brillanz",
+    "groove",
+    "micro_dynamics",
 ]
 # Richtung je Feature: "hoeher_besser" = Rohwert ist bereits Qualität,
 # "niedriger_besser" = Rohwert wird in 1 - x gedreht, "band" = Nähe zum Ziel.
@@ -65,6 +89,25 @@ FEATURE_RICHTUNG: dict[str, str] = {
     "loudness_phon": "band",
     "fluctuation_vacil": "niedriger_besser",
     "sii": "hoeher_besser",
+    "timbre": "hoeher = besser",
+    "formant_fidelity": "hoeher = besser",
+    "waerme": "hoeher = besser",
+    "natuerlichkeit": "hoeher = besser",
+    "transparenz": "hoeher = besser",
+    "artikulation": "hoeher = besser",
+    "separation_fidelity": "hoeher = besser",
+    "tonal_center": "hoeher = besser",
+    "authentizitaet": "hoeher = besser",
+    "vocal_quality": "hoeher = besser",
+    "transient_energie": "hoeher = besser",
+    "bass_kraft": "hoeher = besser",
+    "raumtiefe": "hoeher = besser",
+    "spatial_depth": "hoeher = besser",
+    "timbre_authentizitaet": "hoeher = besser",
+    "emotionalitaet": "hoeher = besser",
+    "brillanz": "hoeher = besser",
+    "groove": "hoeher = besser",
+    "micro_dynamics": "hoeher = besser",
 }
 # Musik-typisches Loudness-Band für die Band-Güte (Prior, kein Gate):
 # 70 phon Ziel, 50 phon halbe Bandbreite ⇒ 20 bzw. 120 phon = 0.0.
@@ -72,7 +115,7 @@ LOUDNESS_ZIEL_PHON = 70.0
 LOUDNESS_BAND_PHON = 50.0
 # Start-Prior: die zwei richtungszertifizierten Metriken dominieren; die
 # übrigen sind feine persönliche Korrekturen (Summe = 1).
-OHR_PRIOR_WEIGHTS = np.array([0.40, 0.30, 0.05, 0.04, 0.08, 0.03, 0.10], dtype=np.float64)
+OHR_PRIOR_WEIGHTS = np.array([0.40, 0.30, 0.05, 0.04, 0.08, 0.03, 0.10, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float64)
 PSEUDO_COUNT_DEFAULT = 10
 FIT_SEED = 42
 
@@ -133,6 +176,20 @@ def feature_vector(audio: np.ndarray, sr: int) -> np.ndarray:
         roh["defektlast"] = _clamp01(float(defektlast(audio, sr)))
     except Exception as exc:
         logger.debug("ohr_prior: defektlast nicht verfügbar: %s", exc)
+    try:
+        from backend.core.dsp.wohlklang_zeuge import messe_wohlklang_zeuge
+
+        zeuge = messe_wohlklang_zeuge(audio, sr)
+        for dim in (
+            "timbre", "formant_fidelity", "waerme", "natuerlichkeit", "transparenz",
+            "artikulation", "separation_fidelity", "tonal_center", "authentizitaet",
+            "vocal_quality", "transient_energie", "bass_kraft", "raumtiefe",
+            "spatial_depth", "timbre_authentizitaet", "emotionalitaet", "brillanz",
+            "groove", "micro_dynamics",
+        ):
+            roh[dim] = _clamp01(float(zeuge.get(dim, 0.5)))
+    except Exception as exc:
+        logger.debug("ohr_prior: Wohlklang-Dimensionen nicht verfuegbar: %s", exc)
     try:
         from backend.core.dsp.zwicker_metrics import compute_roughness_asper
 

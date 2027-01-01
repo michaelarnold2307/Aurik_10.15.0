@@ -114,7 +114,7 @@ messbar: (a) Rest ≤ Maskierungsschwelle − 6 dB Marge (`objective_met`),
 (c) Kontrollregionen Δ ≈ 0, (d) Frage B „kein hörbares Musikmaterial
 entfernt" NIE OK — die Hör-Invarianten (Ebene 1) dominieren jede
 Verbesserung. Konsistente Erreichbarkeit über das kanonische Messprotokoll
-(Seed 42, ≥ 6 Paare, p25-Pegelmatching, JND 0,05) und die Coverage-Gates
+(Seed 42, ≥ 6 Paare, p25-Pegelmatching, JND 0,05). **Pegel-Gemachtheit ist Gueltigkeits-Voraussetzung jedes A/B-Urteils (2026-12-30):** nur Paare mit einer Pegel-Abweichung ≤ 0,5 dB (RMS) duerfen ein Hör-Urteil tragen oder das Ohr-Orakel kalibrieren — Lautheit ist der dominante Bias jeder Praeferenz (Lautheits-Konfundierung 2026-11-28: 50/149 MUSHRA-Paare ungematcht, 7,6–9,4 dB durch den Saettigungs-Pegel-Bias; `scripts/ohr_kalibrieren.py` verwirft solche Paare fail-closed). Ungematchte Paare sind gueltigkeitsfaehig nicht. und die Coverage-Gates
 (`scripts/defect_coverage_check.py`): ohne Messung ist eine Klasse offen,
 nie „bestanden". Physikalisch irreduzible Reste werden klassifiziert (§G10
 (copilot-instructions.md)). Stärke-Änderungen aus Q-Befunden nur über §4.

@@ -1,0 +1,11 @@
+{
+  "schema": "aurik.klassen_manifest_anhaengen/1",
+  "datum": "2026-12-30",
+  "klasse": "vocal_harshness",
+  "quelle": "data/klassen_paare_vocal_harshness_expansion/manifest.jsonl",
+  "ziel": "/media/michael/Software 4TB/Aurik_Standalone/data/klassen_paare/manifest.jsonl",
+  "quelle_zeilen": 14,
+  "neu_angehaengt": 0,
+  "uebersprungen_duplikat": 14,
+  "blockiert_unausgerichtet": 0
+}

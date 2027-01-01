@@ -58,6 +58,23 @@ def _load_audio(path: str, sr: int) -> np.ndarray:
     return x.astype(np.float32)
 
 
+def _rms_db(x: np.ndarray) -> float:
+    """Pegel in dBFS (RMS) — Grundlage der Pegel-Gemachtheit."""
+    rms = float(np.sqrt(np.mean(np.square(x, dtype=np.float64)))) if x.size else 0.0
+    return 20.0 * np.log10(rms + 1e-12)
+
+
+def _pegel_abweichung_db(a: np.ndarray, b: np.ndarray) -> float:
+    """Absolute Pegel-Differenz zweier Paar-Seiten in dB."""
+    return abs(_rms_db(a) - _rms_db(b))
+
+
+# Pegel-Gemachtheit (psychoakustische Abstimmung, Lektion Lautheits-Konfundierung
+# 2026-11-28: ungematchte A/B-Urteile sind gueltigkeitsfaehig NICHT — Lautheit ist
+# der dominante Bias jeder Praeferenz-Bewertung). Harte Toleranz 0.5 dB.
+PEGEL_GEMATCHT_TOLERANZ_DB = 0.5
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Ohr-Prior aus persönlichen A/B-Urteilen fitten")
     ap.add_argument("--urteile", required=True, help="Urteils-JSON (aurik.ohr_urteile/1)")
@@ -72,12 +89,36 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     sr = int(session.get("sr_hint", 48000))
     pairs = []
+    verworfen = 0
     for p in session.get("pairs", []):
         a = _load_audio(p["a"], sr)
         b = _load_audio(p["b"], sr)
+        # Pegel-Gemachtheit (psychoakustische Gueltigkeits-Voraussetzung, §4 Hörordnung):
+        # nur pegel-gematchte Paare duerfen das Ohr-Modell kalibrieren — sonst lernt
+        # der Fit Lautheits-Praeferenzen statt Klang-Praeferenzen (D-K4-9, 2026-11-28).
+        abw = _pegel_abweichung_db(a, b)
+        if abw > PEGEL_GEMATCHT_TOLERANZ_DB:
+            verworfen += 1
+            logger.warning(
+                "ohr_kalibrieren: Paar %s|%s verworfen (Pegel-Abweichung %.2f dB > %.2f dB) — "
+                "nicht pegel-gematcht, Urteil gueltigkeitsfaehig nicht (§4 Hörordnung)",
+                p.get("a", "?"),
+                p.get("b", "?"),
+                abw,
+                PEGEL_GEMATCHT_TOLERANZ_DB,
+            )
+            continue
         label = 1.0 if str(p["choice"]).upper() == "A" else 0.0
         pairs.append((a, b, label))
 
+    if verworfen:
+        logger.warning(
+            "ohr_kalibrieren: %d von %d Paaren nicht pegel-gematcht (Toleranz %.2f dB) — verworfen "
+            "(psychoakustische Abstimmung, §4 Hörordnung)",
+            verworfen,
+            verworfen + len(pairs),
+            PEGEL_GEMATCHT_TOLERANZ_DB,
+        )
     if not pairs:
         logger.error("Keine Urteile in der Sitzung (§V6 (copilot-instructions.md))")
         return 2

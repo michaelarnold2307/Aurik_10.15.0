@@ -155,6 +155,26 @@ Bestands-Pipeline OHNE Kanäle 4/4 besser; MIT Kanälen 0/4. Vor jeder Aktivieru
 braucht der Kanal eine Kontext-Sperre (nur auf detektiertem k398-Material feuern,
 sonst Bypass) — die Sperre ist Teil der Verdrahtung, nicht des Trainings.
 
+**DRT-11a — Kontinuierliche vs. transiente Defekt-Semantik (2026-12-31):** Die
+Anteil-Sperre (`_MAX_TRIGGER_ANTEIL`) darf nicht defekt-übergreifend gleich sein.
+Ein **kontinuierlicher** Defekt (hum 50/60 Hz, Pitch-Drift/wow, statisches Rauschen,
+DC) triggert LEGITIM alle Fenster (anteil = 1.00, gemessen k398 hum 8/8 Fenster);
+jede Sperre < 1.0 löscht damit jeden wahren Treffer (hum: 0% Produktion vs 96%
+Kalibrierung — Befund 2026-12-31). Für kontinuierliche Defekte ist der
+Material-Kontext-Schutz der Anteil-Sperre ÜBERFLÜSSIG, weil die kalibrierte
+Witness-Schwelle selbst diskriminiert (FPR 0/23 auf clean k398, P_c < Schwelle).
+**Regel:** kontinuierliche Defekte ⇒ `_MAX_TRIGGER_ANTEIL = 1.0` (Sperre inaktiv,
+Schutz via Schwelle); transiente Defekte (clicks, crackle, splices, dropouts)
+⇒ 0.5 (breiter Trigger = echter Material-Kontext). Vor jedem Flip ist die
+Produktions-Trigger-Rate (TPR/FPR auf echtem k398, `scripts/sota95_verifikation.py`)
+zu messen — Modell-Wahrscheinlichkeit ≠ Produktions-Trigger.
+
+**DRT-11b — Schwelle kalibrieren auf Produktions-Inferenz (2026-12-31):** Die
+Trigger-Schwelle ist auf die PRODUKTIONS-Inferenz zu kalibrieren (max-P je Datei
+über die Fenster), nicht auf Modell-Mittelwerte. Befund sibilance: Mittelwert-
+Kalibrierung (0.79) lag über BEIDEN max-P-Verteilungen (schaden 0.638–0.778,
+clean 0.553–0.764) ⇒ 0% Trigger; korrekt (FPR ≤5%) ist θ=0.74 ⇒ TPR 44%.
+
 ## DRT-13 — Phasen-Attribution & Teil-Rollback statt Ganz-Titel-Vernichtung
 
 DRT-10/M1 schreibt bei Überrestauration den Identitäts-Rollback des ganzen
@@ -373,3 +393,41 @@ Beleg: Trennung 2026-11-24 — 17/17 Witness-Kanäle Weizen
 (`docs/reports/current/2026-11-24_spreu_weizen_trennung.json`; ts q 1,0893,
 jitter 1,0063, dropouts 1,0027, dhc 1,0732). Kein Flag-Flip, keine
 Schwellenänderung (DRT-5).
+
+## DRT-18 — Trainings-Stabilitaet: Gradient-Clipping (D-K3-198, 2026-12-31)
+
+Das resize_linear_skip_v2-Training zeigt Loss-Explosionen (Befund tape_head_clog
+ep 12: loss 23.86). **Pflicht:** Gradient-Clipping `max_norm=1.0` in
+`train_witness_kopf.py` (deterministisch, §G5). Ohne Clipping sind die
+Trainings-Laeufe instabil und die Modell-Qualitaet nicht reproduzierbar.
+
+## DRT-19 — Authentische Defekt-Rezepte: 6 Luecken-Klassen (D-K3-194, 2026-12-31)
+
+Die DefectType-Taxonomie (65 Typen) hatte 6 Defektarten OHNE Reparatur:
+PRINT_THROUGH, DOLBY_NR_MISMATCH, CROSSTALK, STYLUS_DAMAGE, ROOM_MODE_RESONANCE,
+NR_BREATHING_ARTIFACT. **Pflicht fuer alle neuen Rezepte:** die Physik des realen
+Defekts modellieren (nicht nur mathematisch-artefaktisch):
+
+| Rezept | Physikalisches Modell | Trigger-Semantik |
+|---|---|---|
+| print_through | magnetische Windungs-Kopplung (vor+zurueck, Hochton) | kontinuierlich |
+| dolby_nr_mismatch | Kompandierer (pegelabhaengige Nichtlinearitaet) | kontinuierlich |
+| crosstalk | kapazitive Kopplung (frequenzabhaengig) | kontinuierlich |
+| stylus_damage | mechanischer Kratzer (periodisch 33 rpm, breitbandig) | transient |
+| room_mode_resonance | stehende Wellen f=c/(2L) (Raumgeometrie) | kontinuierlich |
+| nr_breathing_artifact | signal-gekoppelte NR-Schwelle (Huellkurve) | kontinuierlich |
+
+**Verifizierung:** Jedes Rezept muss gegen die Physik geprueft werden (Audit-Frage:
+Wuerde ein echtes Medium genau so klingen?). Die Trigger-Semantik folgt DRT-11a.
+
+## DRT-20 — Natuerlichkeits-Guard (D-K3-197, 2026-12-31)
+
+Jede Reparatur-Phase wird nach `_normalize_phase_result` auf Natuerlichkeit geprueft
+(`backend/core/natuerlichkeits_guard.py`):
+
+1. **Klangfarbe-Drift** (spektraler Schwerpunkt) ≤ 22%
+2. **Band-Energie-Drift** ≤ 6 dB (log-Maß)
+3. **Wellenform-Korrelation** (musikalische Struktur) Abweichung ≤ 15%
+
+Bei Ueberschreitung: Warnung ueber-restauriert (§G14: mehr Bearbeitung als noetig
+ist ein **Verstoss**, kein Optimum). Report-only (Tier 0/1), kein Signal-Eingriff.

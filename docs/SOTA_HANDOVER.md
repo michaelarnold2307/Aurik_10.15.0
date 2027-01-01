@@ -136,16 +136,24 @@ Keine alten Hörpakete nach Code- oder Modelländerungen umetikettieren.
   (Chunk 32) für die eval/no_grad-Gesamtstapel-Forwards; clicks-Volltraining
   läuft durch (q_witness_holdout 1,62); 4 neue Pin-Tests. **Kette-3b läuft**
   (12 OOM-Klassen voll + Treue-Gates, Log `/tmp/kette3b_20261226.log`).
-  **Kette-4** (Studio-2026-Ablation): alle 48 Messungen wertlos
+  **Status-Verifikation 2026-12-30:** kette3b-Log **nicht vorhanden** (auch
+  kein Prozess) — die 12 OOM-Klassen sind damit **nicht nachweisbar trainiert**;
+  als offen in die Roadmap (3.2) übernommen. **Kette-4** (Studio-2026-Ablation): alle 48 Messungen wertlos
   (ModuleNotFoundError `backend` — Kette lief ohne Repo-Pfad; alter Beleg
   umbenannt auf `*_fehlschlag_archiv.jsonl`). **Kette-4b läuft** (cd +
   PYTHONPATH, CPU, frischer Beleg `2026-12-26_studio2026_ablations_erstbeleg.jsonl`,
-  Log `/tmp/kette4b_20261226.log`). **Detektor-Datenlücken (offen):**
-  crackle weiterhin 1 Titel (391 Regionen ⇒ Holdout-Leak-Schutz blockiert;
-  Crackle-Expansion von 2026-11-19 kam nicht im Haupt-Manifest an),
-  vocal_harshness nur 3 Zeilen (2 Titel; Quellen `data/vocal_harshness_expand_*`
-  vorhanden, nicht überführt), bandwidth_loss 0 Zeilen im Haupt-Manifest
-  (Paare liegen separat in `data/klassen_paare_bandlimit`).
+  Log `/tmp/kette4b_20261226.log`). **Status-Verifikation 2026-12-30:** kette4b-Log
+  vorhanden (31 kB, endet 27.12.), aber der Beleg ist **0 bytes** — die
+  Ablations-Messungen sind damit **nicht dokumentiert**; Materialpaket steht
+  (6 Titel, `~/Musik/ablation_studio2026_paket`), Messung ausstehend (Roadmap 3.1).
+  **Detektor-Datenlücken (Stand 2026-12-30,
+  gemessen):** bandwidth_loss **1482 Zeilen** (voll überführt —
+  `data/klassen_paare_bandlimit` → Haupt-Manifest), vocal_harshness **17 Zeilen
+  / 5 Titel** (Holdout-Leak-Schutz erfüllt; `data/vocal_harshness_expand_*`
+  überführt, Dedup bestätigt), crackle weiterhin 1 Titel (391 Regionen) —
+  6-Titel-Expansion läuft (`erstelle_crackle_expansion.py --titel 6`,
+  deterministisch Seed 42; Titel 2/6 fertig, ~2–2,5 h je Titel-Restaurierung).
+  Fahrplan: `docs/reports/current/2026-12-30_produktreife_roadmap_sota2026.md`.
 - **Tiefenanalyse 2026-12-24 (read-only) + Dither-Fix (Tier 0):** Befund:
   §V5-Verstöße in 4 Stimulus-Generatoren — gefixt über `quantize_to_int`
   (POW-r/TPDF, Seed 42; Produktion und Sweep-Evidenz unberührt); §V6-Pass
