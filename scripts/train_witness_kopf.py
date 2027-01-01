@@ -887,6 +887,8 @@ def trainiere(
             )
             opt.zero_grad()
             loss.backward()
+            # D-K3-198: Gradient-Clipping (gegen Loss-Explosion, deterministisch)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             opt.step()
             total += float(loss.item())
         # Holdout-Score (Gate-Ziel) für die Modellauswahl — inklusive Identitäts-Anker:
@@ -1246,6 +1248,17 @@ def main(argv: list[str] | None = None) -> int:
         "--erlaube-unausgerichtet",
         action="store_true",
         help="Altbestand ohne Ausrichtungsnachweis zulassen (nur zur Reproduktion; D-K3-183)",
+    )
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="Vorherigen Epochen-Zustand fortsetzen (keine Epoche geht verloren)",
+    )
+    ap.add_argument(
+        "--lambda-ohr",
+        type=float,
+        default=0.0,
+        help="Ohr-Orakel-Gewicht (psychoakustische Kalibrierung)",
     )
     args = ap.parse_args(argv)
     if args.nw_min is not None and not 0.0 <= args.nw_min <= 1.0:
