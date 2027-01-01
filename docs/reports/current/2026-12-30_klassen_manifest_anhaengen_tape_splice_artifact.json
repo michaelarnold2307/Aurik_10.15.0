@@ -1,0 +1,11 @@
+{
+  "schema": "aurik.klassen_manifest_anhaengen/1",
+  "datum": "2026-12-30",
+  "klasse": "tape_splice_artifact",
+  "quelle": "data/klassen_paare_detektor_fix/manifest.jsonl",
+  "ziel": "/media/michael/Software 4TB/Aurik_Standalone/data/klassen_paare/manifest.jsonl",
+  "quelle_zeilen": 0,
+  "neu_angehaengt": 0,
+  "uebersprungen_duplikat": 0,
+  "blockiert_unausgerichtet": 0
+}

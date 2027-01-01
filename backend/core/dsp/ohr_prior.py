@@ -115,7 +115,37 @@ LOUDNESS_ZIEL_PHON = 70.0
 LOUDNESS_BAND_PHON = 50.0
 # Start-Prior: die zwei richtungszertifizierten Metriken dominieren; die
 # übrigen sind feine persönliche Korrekturen (Summe = 1).
-OHR_PRIOR_WEIGHTS = np.array([0.40, 0.30, 0.05, 0.04, 0.08, 0.03, 0.10, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float64)
+OHR_PRIOR_WEIGHTS = np.array(
+    [
+        0.40,
+        0.30,
+        0.05,
+        0.04,
+        0.08,
+        0.03,
+        0.10,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+    ],
+    dtype=np.float64,
+)
 PSEUDO_COUNT_DEFAULT = 10
 FIT_SEED = 42
 
@@ -181,11 +211,25 @@ def feature_vector(audio: np.ndarray, sr: int) -> np.ndarray:
 
         zeuge = messe_wohlklang_zeuge(audio, sr)
         for dim in (
-            "timbre", "formant_fidelity", "waerme", "natuerlichkeit", "transparenz",
-            "artikulation", "separation_fidelity", "tonal_center", "authentizitaet",
-            "vocal_quality", "transient_energie", "bass_kraft", "raumtiefe",
-            "spatial_depth", "timbre_authentizitaet", "emotionalitaet", "brillanz",
-            "groove", "micro_dynamics",
+            "timbre",
+            "formant_fidelity",
+            "waerme",
+            "natuerlichkeit",
+            "transparenz",
+            "artikulation",
+            "separation_fidelity",
+            "tonal_center",
+            "authentizitaet",
+            "vocal_quality",
+            "transient_energie",
+            "bass_kraft",
+            "raumtiefe",
+            "spatial_depth",
+            "timbre_authentizitaet",
+            "emotionalitaet",
+            "brillanz",
+            "groove",
+            "micro_dynamics",
         ):
             roh[dim] = _clamp01(float(zeuge.get(dim, 0.5)))
     except Exception as exc:

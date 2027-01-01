@@ -1,0 +1,87 @@
+{
+  "schema": "aurik.crackle_expansion/1",
+  "datum": "2026-12-31",
+  "seed": 42,
+  "titel_anzahl": 6,
+  "bank": "data/vinyl_noise_bank",
+  "eintraege": [
+    {
+      "titel": "Alexander Ross - Goodbye Bolero",
+      "quelle": "data/schadens_quellen/Alexander Ross - Goodbye Bolero.wav",
+      "schaden": "data/klassen_paare_expand_src/Alexander Ross - Goodbye Bolero (vinyl).wav",
+      "restauriert": "data/klassen_paare_expand_src/Alexander Ross - Goodbye Bolero (vinyl)_restauriert.wav",
+      "rezept_params": {
+        "klicks_dichte": 3.0,
+        "scratch": 0.0,
+        "quelle": "vinyl_fs_266786_deleted_user_2906614.wav",
+        "start_sample": 0.0,
+        "snr_db": 11.267
+      }
+    },
+    {
+      "titel": "Alexander Ross - Velvet Curtain",
+      "quelle": "data/schadens_quellen/Alexander Ross - Velvet Curtain.wav",
+      "schaden": "data/klassen_paare_expand_src/Alexander Ross - Velvet Curtain (vinyl).wav",
+      "restauriert": "data/klassen_paare_expand_src/Alexander Ross - Velvet Curtain (vinyl)_restauriert.wav",
+      "rezept_params": {
+        "klicks_dichte": 3.0,
+        "scratch": 0.0,
+        "quelle": "vinyl_fs_719879_TheSurfboardingGiraffe.wav",
+        "start_sample": 0.0,
+        "snr_db": 6.525
+      }
+    },
+    {
+      "titel": "ANiMAL - Clinic A",
+      "quelle": "data/schadens_quellen/ANiMAL - Clinic A.wav",
+      "schaden": "data/klassen_paare_expand_src/ANiMAL - Clinic A (vinyl).wav",
+      "restauriert": "data/klassen_paare_expand_src/ANiMAL - Clinic A (vinyl)_restauriert.wav",
+      "rezept_params": {
+        "klicks_dichte": 3.0,
+        "scratch": 0.0,
+        "quelle": "vinyl_fs_725597_WhiteNoiseSleeper.wav",
+        "start_sample": 0.0,
+        "snr_db": 9.097
+      }
+    },
+    {
+      "titel": "Angela Thomas Wade - Milk Cow Blues",
+      "quelle": "data/schadens_quellen/Angela Thomas Wade - Milk Cow Blues.wav",
+      "schaden": "data/klassen_paare_expand_src/Angela Thomas Wade - Milk Cow Blues (vinyl).wav",
+      "restauriert": "data/klassen_paare_expand_src/Angela Thomas Wade - Milk Cow Blues (vinyl)_restauriert.wav",
+      "rezept_params": {
+        "klicks_dichte": 3.0,
+        "scratch": 1.0,
+        "quelle": "vinyl_fs_837986_Artem_Zaitsev.wav",
+        "start_sample": 0.0,
+        "snr_db": 12.342
+      }
+    },
+    {
+      "titel": "Actions - South Of The Water",
+      "quelle": "data/schadens_quellen/Actions - South Of The Water.wav",
+      "schaden": "data/klassen_paare_expand_src/Actions - South Of The Water (vinyl).wav",
+      "restauriert": "data/klassen_paare_expand_src/Actions - South Of The Water (vinyl)_restauriert.wav",
+      "rezept_params": {
+        "klicks_dichte": 3.0,
+        "scratch": 1.0,
+        "quelle": "vinyl_fs_719879_TheSurfboardingGiraffe.wav",
+        "start_sample": 1311300.0,
+        "snr_db": 6.927
+      }
+    },
+    {
+      "titel": "ANiMAL - Rockshow",
+      "quelle": "data/schadens_quellen/ANiMAL - Rockshow.wav",
+      "schaden": "data/klassen_paare_expand_src/ANiMAL - Rockshow (vinyl).wav",
+      "restauriert": "data/klassen_paare_expand_src/ANiMAL - Rockshow (vinyl)_restauriert.wav",
+      "rezept_params": {
+        "klicks_dichte": 3.0,
+        "scratch": 0.0,
+        "quelle": "vinyl_fs_266786_deleted_user_2906614.wav",
+        "start_sample": 0.0,
+        "snr_db": 15.044
+      }
+    }
+  ]
+}
