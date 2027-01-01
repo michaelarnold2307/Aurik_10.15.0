@@ -5,6 +5,7 @@ Validiert dass der Guard:
 2. Ueber-Restaurierung (Klangfarbe-Aenderung) als un-natuerlich erkennt
 3. Identitaet korrekt als natuerlich bewertet
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -12,9 +13,9 @@ import pytest
 
 from backend.core.natuerlichkeits_guard import (
     NatuerlichkeitsGuard,
-    bewerte_natuerlichkeit,
     _band_energien,
     _spektraler_schwerpunkt,
+    bewerte_natuerlichkeit,
 )
 
 SR = 48000

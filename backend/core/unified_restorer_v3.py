@@ -36011,6 +36011,7 @@ class UnifiedRestorerV3:
                 # Report-only (Tier 0/1): Warnung bei Ueber-Restaurierung.
                 try:
                     from backend.core.natuerlichkeits_guard import bewerte_natuerlichkeit as _natuerlich
+
                     if audio is not None and getattr(result, "audio", None) is not None:
                         _v = _natuerlich(audio, result.audio, 48000, phase_metadata.phase_id)
                         if not _v.natuerlich:

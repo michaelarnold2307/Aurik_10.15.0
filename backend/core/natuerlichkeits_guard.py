@@ -16,6 +16,7 @@ Nie der alleinige Ausschlag — die Hör-Instanz (§4/Hörordnung) entscheidet
 letztlich; dieser Guard ist der maschinelle Früh-Indikator (Metriken sind
 Zeugen, §G9).
 """
+
 from __future__ import annotations
 
 import logging
@@ -113,9 +114,7 @@ def bewerte_natuerlichkeit(
         drift = 0.0
 
     if drift > _MAX_CENTROID_DRIFT:
-        gruende.append(
-            f"Klangfarbe-Drift {drift:.2%} > {_MAX_CENTROID_DRIFT:.0%} — Reparatur faerbt den Charakter um"
-        )
+        gruende.append(f"Klangfarbe-Drift {drift:.2%} > {_MAX_CENTROID_DRIFT:.0%} — Reparatur faerbt den Charakter um")
         ueberrestauriert = True
 
     # 2. Band-Energie-Drift (Broadband-Klangfarbe)
@@ -140,11 +139,7 @@ def bewerte_natuerlichkeit(
             ueberrestauriert = True
 
     natuerlich = not ueberrestauriert
-    hinweis = (
-        "natuerlich (minimal-invasiv)"
-        if natuerlich
-        else "ueber-restauriert (§G14: mehr Bearbeitung als noetig)"
-    )
+    hinweis = "natuerlich (minimal-invasiv)" if natuerlich else "ueber-restauriert (§G14: mehr Bearbeitung als noetig)"
     return NatuerlichkeitsVerdict(
         natuerlich=natuerlich,
         klangfarbe_drift=float(drift),
